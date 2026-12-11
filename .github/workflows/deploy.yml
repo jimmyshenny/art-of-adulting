@@ -1,0 +1,65 @@
+name: Build & deploy to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install
+        run: npm install --no-audit --no-fund
+
+      - name: Secret scan (source)
+        run: |
+          if grep -rEn "sb_secret_[A-Za-z0-9]" --exclude-dir=node_modules --exclude-dir=.git --exclude-dir=.github . ; then
+            echo "::error::Found a Supabase secret key in the repository. Rotate it in Supabase immediately."
+            exit 1
+          fi
+
+      - name: Type check
+        run: npm run typecheck
+        continue-on-error: true
+
+      - name: Build
+        run: npm run build
+
+      - name: Secret scan (bundle)
+        run: |
+          if grep -rEn "sb_secret_[A-Za-z0-9]" dist ; then
+            echo "::error::Secret key found in the frontend bundle."
+            exit 1
+          fi
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

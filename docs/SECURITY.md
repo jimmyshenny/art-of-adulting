@@ -1,0 +1,50 @@
+# Security checklist · Phase 1
+
+狀態：PASS（已實際測試通過）／FAIL／NOT TESTED（尚未測試）。
+**還沒有任何一項標成 PASS 之前，請不要放入真實的財務或保險資料。**
+
+## A. Phase 1 SQL 審查（2026/12/11）
+
+| 項目 | 結果 |
+|---|---|
+| 5 張表都啟用 RLS | ✅ 有 |
+| anon（未登入）沒有任何表格權限 | ✅ `revoke all ... from anon` |
+| 欄位層級授權（invitation 的 `code_hash` 前端讀不到） | ✅ |
+| 建立家、邀請、加入都走 security definer 函式，並設定 `search_path = ''` | ✅ |
+| `owner_id`／`household_id` 建立後不可修改（trigger） | ✅ |
+| 個人任務只有擁有者看得到；共同任務只限同一個家 | ✅ |
+| 指派對象必須是同一個家的成員 | ✅ |
+| 邀請碼只存 SHA-256 雜湊、7 天有效、只能用一次、最多 3 組 | ✅ |
+| Realtime 只發布 household_tasks，仍受 RLS 保護 | ✅ |
+
+**低風險、暫不處理（記錄下來）：**
+1. `is_household_member`、`is_user_in_household`、`shares_household_with` 開放給已登入者呼叫，理論上可以用來確認「某個 ID 是否屬於某個家」。需要先知道對方的 UUID，風險很低。
+2. 共同任務另一半也可以刪除（符合「共同資料雙方都可編輯」的規格），前端有確認視窗。
+3. `accept_invitation` 沒有次數限制，但邀請碼有約 59 bits 的隨機性，無法暴力猜中。
+4. 任何人都能註冊帳號（但看不到你們的資料）。建議兩人註冊完後關閉註冊，見 SETUP.md。
+
+## B. 前端安全措施
+- 只使用 Publishable key；程式啟動時偵測到 `sb_secret_` 會拒絕執行。
+- GitHub Actions 會掃描原始碼與建置結果，發現 Secret key 就停止部署。
+- 正式網站加上 Content-Security-Policy：只能連到自己的 Supabase 專案。
+- 所有權限判斷都在資料庫（RLS），前端隱藏按鈕只是介面輔助。
+- 更新任務只送出有授權的欄位；邀請碼明碼只顯示一次。
+- 不在 console 印出 token 或個人資料。
+
+## C. 上線前測試（需要兩個真實帳號）
+
+| # | 測試 | 狀態 |
+|---|---|---|
+| 1 | Jimmy 看不到 Shenny 的「只有我」任務 | NOT TESTED |
+| 2 | Shenny 看不到 Jimmy 的「只有我」任務 | NOT TESTED |
+| 3 | 未登入者讀不到任何資料表 | NOT TESTED |
+| 4 | 其他家的使用者讀不到我們的共同任務 | NOT TESTED |
+| 5 | 改 ID 也無法修改別人的個人任務 | NOT TESTED |
+| 6 | 保險文件無公開網址（Phase 3） | NOT TESTED |
+| 7 | 無法自行修改成員、owner 或 household_id | NOT TESTED |
+| 8 | GitHub 與前端 bundle 沒有 Secret key | 自動掃描（每次部署） |
+| 9 | 所有資料表都有 RLS（Supabase Security Advisor） | NOT TESTED |
+| 10 | 重設密碼與邀請連結：過期、重複使用會失敗 | NOT TESTED |
+
+## D. 備份
+免費方案沒有每日自動備份。Phase 2 開始存入財務資料前，要建立手動匯出的流程並測試還原。GitHub 不是資料庫備份。

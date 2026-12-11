@@ -1,0 +1,74 @@
+@import "tailwindcss";
+
+@theme {
+  --color-cream: #F7F4EC;
+  --color-paper: #FFFDF8;
+  --color-sage: #879477;
+  --color-olive: #59664F;
+  --color-olive-dark: #4A5541;
+  --color-linen: #DCD8C9;
+  --color-wood: #9B8067;
+  --color-ink: #393B35;
+  --color-clay: #8A4B3C;
+
+  --font-serif: "Cormorant Garamond", "Noto Serif TC", Georgia, serif;
+  --font-sans: "DM Sans", "Noto Sans TC", -apple-system, "PingFang TC", system-ui, sans-serif;
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
+  }
+  body {
+    background-color: var(--color-cream);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    min-height: 100dvh;
+  }
+  input,
+  textarea,
+  select {
+    /* iOS 小於 16px 會自動放大畫面 */
+    font-size: 16px;
+  }
+  ::selection {
+    background: color-mix(in srgb, var(--color-sage) 35%, transparent);
+  }
+}
+
+@utility eyebrow {
+  font-size: 11px;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--color-wood);
+  font-weight: 500;
+}
+
+@utility hairline {
+  border-color: color-mix(in srgb, var(--color-ink) 12%, transparent);
+}
+
+@utility pb-safe {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+@utility pt-safe {
+  padding-top: env(safe-area-inset-top);
+}
+
+@keyframes sheet-up {
+  from { transform: translateY(16px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.animate-sheet { animation: sheet-up 0.22s ease-out; }
+.animate-fade { animation: fade-in 0.18s ease-out; }
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-sheet, .animate-fade { animation: none; }
+}

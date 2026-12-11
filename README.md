@@ -1,0 +1,27 @@
+# THE ART OF ADULTING
+**Jimmy & Shenny · Our Marriage Handbook**
+
+兩個人一起建立生活的數位手冊。React + TypeScript + Vite + Tailwind CSS + Supabase，部署在 GitHub Pages。
+
+- 設定步驟：[docs/SETUP.md](docs/SETUP.md)
+- 安全檢查：[docs/SECURITY.md](docs/SECURITY.md)
+- 資料庫：[supabase/phase1.sql](supabase/phase1.sql)
+
+## 資料夾結構
+```
+src/
+  lib/          supabase 連線、型別、日期、錯誤訊息、邀請碼工具
+  context/      登入狀態（AuthContext）、家庭與成員（HouseholdContext）
+  components/   UI 元件、版面（側邊欄／底部導覽）、Toast
+  features/     各功能模組（tasks：待辦 + 即時同步）
+  pages/        登入、重設密碼、建立／加入家、首頁、設定、尚未開放的章節
+supabase/       資料庫 SQL（依 Phase 編號）
+docs/           設定與安全文件
+```
+
+## 開發進度
+- [x] Phase 1：登入／註冊／Email 驗證／重設密碼、建立家、邀請碼加入、個人與共同權限、首頁 Dashboard、共同待辦（即時同步）
+- [ ] Phase 2：財務、預算、家庭任務、採買清單、筆記
+- [ ] Phase 3：料理、保險、文件儲存
+- [ ] Phase 4：Grow Together
+- [ ] Phase 5：完整測試、PWA 離線、部署文件

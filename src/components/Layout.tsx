@@ -1,0 +1,155 @@
+import { useEffect, useState, type ReactNode } from 'react'
+import { CookingPot, House, Settings, ShieldCheck, Sofa, Sprout, Wallet, WifiOff } from 'lucide-react'
+import { Brand } from './Brand'
+import { Avatar, cx } from './ui'
+import { useHousehold } from '../context/HouseholdContext'
+
+export type View = 'home' | 'finances' | 'life' | 'cooking' | 'insurance' | 'grow' | 'settings'
+
+export const NAV: { view: Exclude<View, 'settings'>; label: string; zh: string; icon: typeof House }[] = [
+  { view: 'home', label: 'Home', zh: '首頁', icon: House },
+  { view: 'finances', label: 'Finances', zh: '財務', icon: Wallet },
+  { view: 'life', label: 'Home & Life', zh: '生活', icon: Sofa },
+  { view: 'cooking', label: 'Cooking', zh: '料理', icon: CookingPot },
+  { view: 'insurance', label: 'Insurance', zh: '保險', icon: ShieldCheck },
+  { view: 'grow', label: 'Grow Together', zh: '成長', icon: Sprout },
+]
+
+const VIEWS: View[] = ['home', 'finances', 'life', 'cooking', 'insurance', 'grow', 'settings']
+
+function readView(): View {
+  const v = new URLSearchParams(window.location.search).get('view') as View | null
+  return v && VIEWS.includes(v) ? v : 'home'
+}
+
+/** 用 ?view= 記錄目前頁面，手機的「返回」也能用 */
+export function useView(): [View, (v: View) => void] {
+  const [view, setViewState] = useState<View>(readView)
+  useEffect(() => {
+    const onPop = () => setViewState(readView())
+    window.addEventListener('popstate', onPop)
+    return () => window.removeEventListener('popstate', onPop)
+  }, [])
+  const setView = (v: View) => {
+    if (v === view) return
+    const url = new URL(window.location.href)
+    if (v === 'home') url.searchParams.delete('view')
+    else url.searchParams.set('view', v)
+    history.pushState(null, '', url.pathname + url.search)
+    setViewState(v)
+    window.scrollTo({ top: 0 })
+  }
+  return [view, setView]
+}
+
+function useOnline(): boolean {
+  const [online, setOnline] = useState(() => navigator.onLine)
+  useEffect(() => {
+    const on = () => setOnline(true)
+    const off = () => setOnline(false)
+    window.addEventListener('online', on)
+    window.addEventListener('offline', off)
+    return () => {
+      window.removeEventListener('online', on)
+      window.removeEventListener('offline', off)
+    }
+  }, [])
+  return online
+}
+
+export function Layout({ view, setView, children }: { view: View; setView: (v: View) => void; children: ReactNode }) {
+  const { profile, household } = useHousehold()
+  const online = useOnline()
+  const me = profile?.display_name || '我'
+
+  return (
+    <div className="min-h-dvh lg:flex">
+      {/* 桌面：側邊欄 */}
+      <aside className="sticky top-0 hidden h-dvh w-72 shrink-0 flex-col border-r hairline bg-paper/60 px-7 py-9 lg:flex">
+        <Brand size="sm" />
+        <nav className="mt-12 flex flex-col gap-0.5" aria-label="主要功能">
+          {NAV.map(({ view: v, label, zh, icon: Icon }, i) => {
+            const active = view === v
+            return (
+              <button
+                key={v}
+                type="button"
+                onClick={() => setView(v)}
+                aria-current={active ? 'page' : undefined}
+                className={cx(
+                  'group flex items-center gap-3 border-l-2 py-2.5 pl-4 text-left transition-colors',
+                  active ? 'border-olive text-ink' : 'border-transparent text-ink/55 hover:text-ink',
+                )}
+              >
+                <span className="w-5 font-serif text-sm text-wood/80">{String(i + 1).padStart(2, '0')}</span>
+                <Icon className={cx('size-4', active ? 'text-olive' : 'text-ink/40')} aria-hidden />
+                <span className="whitespace-nowrap font-serif text-[18px]">{label}</span>
+                <span className="ml-auto whitespace-nowrap pr-1 text-xs text-ink/35">{zh}</span>
+              </button>
+            )
+          })}
+        </nav>
+        <button
+          type="button"
+          onClick={() => setView('settings')}
+          className={cx(
+            'mt-auto flex items-center gap-3 rounded-xl border px-3 py-3 text-left transition-colors',
+            view === 'settings' ? 'border-olive/40 bg-paper' : 'border-transparent hover:bg-paper',
+          )}
+        >
+          <Avatar name={me} />
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-sm font-medium">{me}</span>
+            <span className="block truncate text-xs text-ink/50">{household?.name}</span>
+          </span>
+          <Settings className="size-4 text-ink/40" aria-hidden />
+        </button>
+      </aside>
+
+      <div className="min-w-0 flex-1">
+        {/* 手機：上方列 */}
+        <header className="pt-safe sticky top-0 z-30 border-b hairline bg-cream/90 backdrop-blur lg:hidden">
+          <div className="flex h-14 items-center justify-between px-5">
+            <button type="button" onClick={() => setView('home')} className="font-serif text-[17px] font-semibold tracking-[0.14em]">
+              THE ART OF ADULTING
+            </button>
+            <button type="button" onClick={() => setView('settings')} aria-label="帳號與家庭設定" className="-mr-1.5 p-1.5">
+              <Avatar name={me} size="sm" />
+            </button>
+          </div>
+        </header>
+
+        {!online && (
+          <div className="flex items-center justify-center gap-2 bg-clay px-4 py-2 text-sm text-paper" role="status">
+            <WifiOff className="size-4" /> 目前沒有網路，變更可能無法儲存。
+          </div>
+        )}
+
+        <main className="mx-auto w-full max-w-5xl px-5 pb-[calc(96px+env(safe-area-inset-bottom))] pt-6 sm:px-8 lg:px-12 lg:pb-16 lg:pt-12">
+          {children}
+        </main>
+
+        {/* 手機：底部導覽列 */}
+        <nav className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t hairline bg-paper/95 backdrop-blur lg:hidden" aria-label="主要功能">
+          <div className="grid grid-cols-6">
+            {NAV.map(({ view: v, zh, icon: Icon }) => {
+              const active = view === v
+              return (
+                <button
+                  key={v}
+                  type="button"
+                  onClick={() => setView(v)}
+                  aria-current={active ? 'page' : undefined}
+                  className={cx('flex h-16 flex-col items-center justify-center gap-1 text-[11px] transition-colors', active ? 'text-olive' : 'text-ink/45')}
+                >
+                  <Icon className="size-[22px]" strokeWidth={active ? 2 : 1.6} aria-hidden />
+                  <span className={cx(active && 'font-medium')}>{zh}</span>
+                </button>
+              )
+            })}
+          </div>
+        </nav>
+      </div>
+    </div>
+  )
+}
