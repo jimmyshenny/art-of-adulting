@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { Home, KeyRound, LogOut } from 'lucide-react'
-import { Brand, Ornament } from '../components/Brand'
+import { Brand } from '../components/Brand'
 import { Button, Field } from '../components/ui'
 import { useToast } from '../components/Toast'
 import { useAuth } from '../context/AuthContext'
@@ -11,7 +11,7 @@ import { clearPendingInvite, formatCode, getPendingInvite, normalizeCode } from 
 
 export function OnboardingPage() {
   const { signOut, user } = useAuth()
-  const { reload, profile } = useHousehold()
+  const { reload } = useHousehold()
   const toast = useToast()
   const pending = getPendingInvite()
 
@@ -65,8 +65,7 @@ export function OnboardingPage() {
         <KeyRound className="size-5 text-wood" aria-hidden />
         <h2 className="font-serif text-[22px] font-semibold">用邀請碼加入</h2>
       </div>
-      <p className="text-sm leading-relaxed text-ink/65">另一半已經建立好了？輸入對方給你的邀請碼。</p>
-      <Field
+            <Field
         label="邀請碼"
         value={code}
         onChange={(e) => setCode(e.target.value.toUpperCase())}
@@ -93,8 +92,7 @@ export function OnboardingPage() {
         <Home className="size-5 text-wood" aria-hidden />
         <h2 className="font-serif text-[22px] font-semibold">建立我們的家</h2>
       </div>
-      <p className="text-sm leading-relaxed text-ink/65">第一次使用的人先建立，再產生邀請碼給另一半。</p>
-      <Field label="家的名稱" value={name} onChange={(e) => setName(e.target.value)} maxLength={60} />
+            <Field label="家的名稱" value={name} onChange={(e) => setName(e.target.value)} maxLength={60} />
       {createError && (
         <p className="text-sm text-clay" role="alert">
           {createError}
@@ -109,16 +107,8 @@ export function OnboardingPage() {
   return (
     <div className="pt-safe pb-safe mx-auto flex min-h-dvh max-w-3xl flex-col px-5 py-10">
       <Brand size="md" />
-      <div className="mt-10">
-        <p className="eyebrow">Welcome · Let’s set up our home</p>
-        <h1 className="mt-2 font-serif text-4xl font-semibold leading-tight">
-          {profile?.display_name ? `${profile.display_name}，` : ''}一起設定我們的家
-        </h1>
-        <p className="mt-3 max-w-md text-[15px] leading-relaxed text-ink/70">
-          兩個人只需要一個「家」。一個人建立，另一個人用邀請碼加入，之後共同的待辦和資料都會放在這裡。
-        </p>
-      </div>
-      <Ornament className="my-8" />
+      <h1 className="sr-only">建立或加入我們的家</h1>
+      <div className="mt-8" />
       <div className="grid gap-4 sm:grid-cols-2">
         {pending ? (
           <>

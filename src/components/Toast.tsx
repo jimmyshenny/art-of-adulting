@@ -33,7 +33,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             key={t.id}
             className={cx(
               'animate-sheet pointer-events-auto flex max-w-md items-start gap-2 rounded-full px-4 py-2.5 text-sm shadow-lg',
-              t.tone === 'success' ? 'bg-ink text-paper' : 'bg-clay text-paper',
+              t.tone === 'success' ? 'bg-ink text-cream' : 'bg-clay text-cream',
             )}
             role={t.tone === 'error' ? 'alert' : 'status'}
           >

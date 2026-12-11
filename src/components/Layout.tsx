@@ -120,7 +120,7 @@ export function Layout({ view, setView, children }: { view: View; setView: (v: V
         </header>
 
         {!online && (
-          <div className="flex items-center justify-center gap-2 bg-clay px-4 py-2 text-sm text-paper" role="status">
+          <div className="flex items-center justify-center gap-2 bg-clay px-4 py-2 text-sm text-cream" role="status">
             <WifiOff className="size-4" /> 目前沒有網路，變更可能無法儲存。
           </div>
         )}

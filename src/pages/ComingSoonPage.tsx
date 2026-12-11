@@ -1,4 +1,3 @@
-import { Ornament } from '../components/Brand'
 import type { View } from '../components/Layout'
 
 const CONTENT: Record<Exclude<View, 'home' | 'settings'>, { title: string; zh: string; phase: number; intro: string; items: string[] }> = {
@@ -43,12 +42,11 @@ export function ComingSoonPage({ view }: { view: Exclude<View, 'home' | 'setting
   const c = CONTENT[view]
   return (
     <div className="max-w-2xl">
-      <p className="eyebrow">Chapter · Phase {c.phase}</p>
-      <h1 className="mt-3 font-serif text-[44px] font-semibold leading-tight sm:text-[56px]">{c.zh}</h1>
-      <p className="mt-1 font-serif text-xl italic text-olive">{c.title}</p>
-      <p className="mt-8 text-[17px] leading-relaxed text-ink/75">{c.intro}</p>
-      <Ornament className="my-8" />
-      <p className="mb-3 font-medium text-ink/80">這一章會有</p>
+      <h1 className="sr-only">{c.zh}</h1>
+      <div className="mb-3 flex items-baseline justify-between gap-3">
+        <p className="eyebrow">{c.title}</p>
+        <p className="text-xs text-olive">Phase {c.phase} 開放</p>
+      </div>
       <ol className="border-t hairline">
         {c.items.map((item, i) => (
           <li key={item} className="flex gap-4 border-b hairline py-3.5">
@@ -57,7 +55,6 @@ export function ComingSoonPage({ view }: { view: Exclude<View, 'home' | 'setting
           </li>
         ))}
       </ol>
-      <p className="mt-6 text-sm text-ink/50">這一章會在 Phase {c.phase} 開放，完成後就能直接在這裡使用。</p>
     </div>
   )
 }

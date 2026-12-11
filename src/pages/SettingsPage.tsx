@@ -235,7 +235,7 @@ function InvitationsCard() {
       <Modal open={!!newCode} onClose={() => setNewCode(null)} eyebrow="Invitation" title="邀請碼已產生">
         {newCode && (
           <div className="space-y-5">
-            <p className="rounded-xl border border-dashed border-wood/40 bg-cream py-5 text-center font-mono text-2xl tracking-[0.18em] sm:text-3xl">
+            <p className="rounded-xl border border-dashed border-wood bg-cream py-5 text-center font-mono text-2xl tracking-[0.18em] sm:text-3xl">
               {formatCode(newCode.code)}
             </p>
             <p className="text-sm leading-relaxed text-ink/70">
@@ -255,7 +255,7 @@ function InvitationsCard() {
                 href={`https://line.me/R/msg/text/?${encodeURIComponent(shareText)}`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-olive px-5 text-sm font-medium text-paper hover:bg-olive-dark"
+                className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-olive px-5 text-sm font-medium text-cream hover:bg-olive-dark"
               >
                 <MessageCircle className="size-4" /> 用 LINE 傳送
               </a>
@@ -333,12 +333,9 @@ function AccountCard() {
 
 export function SettingsPage() {
   return (
-    <div className="space-y-12">
-      <div>
-        <p className="eyebrow">Settings</p>
-        <h1 className="mt-2 font-serif text-[40px] font-semibold">帳號與家庭</h1>
-      </div>
-      <div className="grid gap-12 lg:grid-cols-2">
+    <div>
+      <h1 className="sr-only">帳號與家庭</h1>
+      <div className="grid gap-10 lg:grid-cols-2 lg:gap-12">
         <ProfileCard />
         <HouseholdCard />
         <InvitationsCard />

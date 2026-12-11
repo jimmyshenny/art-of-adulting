@@ -10,10 +10,10 @@ export function cx(...c: (string | false | null | undefined)[]): string {
 type Variant = 'primary' | 'secondary' | 'ghost' | 'danger'
 
 const VARIANTS: Record<Variant, string> = {
-  primary: 'bg-olive text-paper hover:bg-olive-dark',
+  primary: 'bg-olive text-cream hover:bg-olive-dark',
   secondary: 'border border-ink/20 bg-paper text-ink hover:border-olive hover:text-olive',
   ghost: 'text-olive hover:bg-olive/10',
-  danger: 'bg-clay text-paper hover:bg-clay/90',
+  danger: 'bg-clay text-cream hover:bg-clay/90',
 }
 
 export function Button({
@@ -141,7 +141,7 @@ export function Segmented<T extends string>({
             onClick={() => onChange(o.value)}
             className={cx(
               'inline-flex min-h-9 items-center gap-1.5 rounded-full px-3.5 text-[13px] transition-colors',
-              active ? 'bg-olive text-paper' : 'text-ink/65 hover:text-ink',
+              active ? 'bg-olive text-cream' : 'text-ink/65 hover:text-ink',
             )}
           >
             {o.icon}
@@ -185,8 +185,8 @@ export function Modal({
   if (!open) return null
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-6" role="dialog" aria-modal="true" aria-label={title}>
-      <div className="animate-fade absolute inset-0 bg-ink/35" onClick={onClose} />
-      <div className="animate-sheet relative flex max-h-[92dvh] w-full flex-col rounded-t-2xl bg-paper shadow-xl sm:max-w-lg sm:rounded-2xl">
+      <div className="animate-fade absolute inset-0 bg-black/60" onClick={onClose} />
+      <div className="animate-sheet relative flex max-h-[92dvh] w-full flex-col rounded-t-2xl border-t border-ink/10 bg-paper shadow-2xl shadow-black/50 sm:border sm:max-w-lg sm:rounded-2xl">
         <div className="flex items-start justify-between gap-4 border-b hairline px-5 pb-3 pt-5">
           <div>
             {eyebrow && <p className="eyebrow mb-1">{eyebrow}</p>}
@@ -286,7 +286,7 @@ export function Badge({ children, tone = 'neutral' }: { children: ReactNode; ton
     neutral: 'border-ink/15 text-ink/60',
     shared: 'border-sage/60 bg-sage/15 text-sage-dark',
     personal: 'border-wood/50 bg-wood/10 text-olive',
-    warn: 'border-clay/30 bg-clay/5 text-clay',
+    warn: 'border-clay/40 bg-clay/10 text-clay',
     high: 'border-clay/40 text-clay',
   }
   return <span className={cx('inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] leading-4', tones[tone])}>{children}</span>
@@ -297,7 +297,7 @@ export function SectionHeader({ eyebrow, title, action }: { eyebrow?: string; ti
     <div className="mb-4 flex items-end justify-between gap-3 border-b hairline pb-2">
       <div>
         {eyebrow && <p className="eyebrow mb-0.5">{eyebrow}</p>}
-        <h2 className="font-serif text-2xl font-semibold leading-tight">{title}</h2>
+        <h2 className="font-serif text-lg font-semibold leading-tight">{title}</h2>
       </div>
       {action}
     </div>
@@ -309,7 +309,7 @@ export function Avatar({ name, size = 'md' }: { name: string; size?: 'sm' | 'md'
   return (
     <span
       className={cx(
-        'inline-grid shrink-0 place-items-center rounded-full border border-wood/30 bg-linen/60 font-serif text-wood',
+        'inline-grid shrink-0 place-items-center rounded-full border border-wood/60 bg-linen font-serif text-olive',
         size === 'sm' ? 'size-6 text-sm' : 'size-9 text-lg',
       )}
       aria-hidden

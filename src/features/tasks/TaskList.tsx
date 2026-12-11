@@ -38,7 +38,7 @@ function TaskRow({ task, api, onOpen }: { task: Task; api: TasksApi; onOpen: (t:
         aria-label={task.is_done ? `把「${task.title}」改回未完成` : `完成「${task.title}」`}
         className={cx(
           'mt-0.5 grid size-6 shrink-0 place-items-center rounded-full border transition-colors',
-          task.is_done ? 'border-olive bg-olive text-paper' : 'border-ink/30 hover:border-olive hover:bg-olive/10',
+          task.is_done ? 'border-olive bg-olive text-cream' : 'border-ink/30 hover:border-olive hover:bg-olive/10',
           busy && 'opacity-50',
         )}
       >
@@ -117,7 +117,7 @@ export function TaskSection({ api, formOpen, setFormOpen }: { api: TasksApi; for
   }
 
   return (
-    <section aria-labelledby="todo-title">
+    <section className="min-w-0" aria-label="待辦清單">
       <SectionHeader
         eyebrow="Shared to-do"
         title="待辦清單"

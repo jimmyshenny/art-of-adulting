@@ -1,6 +1,6 @@
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { MailCheck } from 'lucide-react'
-import { Brand, Ornament } from '../components/Brand'
+import { Brand } from '../components/Brand'
 import { Button, Field } from '../components/ui'
 import { useAuth } from '../context/AuthContext'
 import { appUrl, supabase } from '../lib/supabase'
@@ -19,10 +19,7 @@ export function AuthShell({ children }: { children: ReactNode }) {
   return (
     <div className="pt-safe pb-safe flex min-h-dvh items-center justify-center px-5 py-10">
       <div className="w-full max-w-sm">
-        <Brand size="lg" className="text-center" />
-        <p className="mt-7 text-center text-[16px] leading-relaxed text-ink/75">兩個人，一個家，一輩子一起學習的生活小事。</p>
-        <p className="mt-1.5 text-center font-serif text-sm italic text-olive">Two people, one home, a lifetime of little things to learn together.</p>
-        <Ornament className="my-8" />
+        <Brand size="lg" className="mb-10 text-center" />
         {children}
       </div>
     </div>
