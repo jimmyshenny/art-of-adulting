@@ -29,7 +29,7 @@ function cspPlugin(supabaseUrl: string): Plugin {
 }
 
 export default defineConfig(({ mode }) => {
-  const env = loadEnv(mode, process.cwd(), 'VITE_')
+  const env = loadEnv(mode, '.', 'VITE_')
   return {
     // 相對路徑：不論 repo 叫什麼名字，GitHub Pages 都能正確載入
     base: './',
