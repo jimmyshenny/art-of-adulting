@@ -59,6 +59,16 @@ export function useShopping(householdId: string | undefined) {
     [householdId, load],
   )
 
+  const addMany = useCallback(
+    async (rows: { name: string; quantity: string | null; category: ShopCategory; notes: string | null }[]) => {
+      if (!rows.length) return
+      const { error } = await supabase.from('shopping_items').insert(rows.map((r) => ({ ...r, household_id: householdId })))
+      if (error) throw error
+      await load()
+    },
+    [householdId, load],
+  )
+
   const toggle = useCallback(
     async (item: ShoppingItem) => {
       setItems((l) => l.map((x) => (x.id === item.id ? { ...x, is_bought: !x.is_bought } : x)))
@@ -93,7 +103,7 @@ export function useShopping(householdId: string | undefined) {
     await load()
   }, [householdId, load])
 
-  return { items, loading, error, reload: load, add, toggle, update, remove, clearBought }
+  return { items, loading, error, reload: load, add, addMany, toggle, update, remove, clearBought }
 }
 
 export interface NoteInput {

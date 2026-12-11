@@ -1,0 +1,218 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { supabase } from '../../lib/supabase'
+import { toMessage } from '../../lib/errors'
+import { addDaysISO } from '../../lib/dates'
+import {
+  MEAL_COLUMNS,
+  RECIPE_COLUMNS,
+  type CookingLog,
+  type Ingredient,
+  type Meal,
+  type MealPlanItem,
+  type Rating,
+  type Recipe,
+  type Step,
+} from '../../lib/cooking'
+
+export type RecipeInput = Omit<Recipe, 'id' | 'household_id' | 'owner_id' | 'updated_by' | 'created_at' | 'updated_at'>
+
+/** 食譜庫 + 評分 */
+export function useRecipes(householdId: string | undefined) {
+  const [recipes, setRecipes] = useState<Recipe[]>([])
+  const [ratings, setRatings] = useState<Rating[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+
+  const load = useCallback(async () => {
+    if (!householdId) return
+    const rRes = await supabase.from('recipes').select(RECIPE_COLUMNS).eq('household_id', householdId).order('title')
+    if (rRes.error) {
+      setError(toMessage(rRes.error))
+      setLoading(false)
+      return
+    }
+    const list = (rRes.data ?? []) as Recipe[]
+    const ids = list.map((r) => r.id)
+    const raRes = ids.length
+      ? await supabase.from('recipe_ratings').select('recipe_id, user_id, rating, comment, updated_at').in('recipe_id', ids)
+      : { data: [], error: null }
+    if (raRes.error) setError(toMessage(raRes.error))
+    else {
+      setError(null)
+      setRecipes(list)
+      setRatings((raRes.data ?? []) as Rating[])
+    }
+    setLoading(false)
+  }, [householdId])
+
+  useEffect(() => {
+    void load()
+  }, [load])
+
+  const avgRating = useCallback(
+    (id: string) => {
+      const rs = ratings.filter((r) => r.recipe_id === id)
+      return rs.length ? rs.reduce((t, r) => t + r.rating, 0) / rs.length : null
+    },
+    [ratings],
+  )
+
+  /** 新增或更新食譜（含食材與步驟）。回傳食譜 id */
+  const save = useCallback(
+    async (id: string | null, input: RecipeInput, ingredients: Ingredient[], steps: Step[], isOwner: boolean) => {
+      let rid = id
+      if (rid) {
+        const patch: Partial<RecipeInput> = { ...input }
+        if (!isOwner) delete patch.visibility
+        const { error } = await supabase.from('recipes').update(patch).eq('id', rid)
+        if (error) throw error
+        const d1 = await supabase.from('recipe_ingredients').delete().eq('recipe_id', rid)
+        if (d1.error) throw d1.error
+        const d2 = await supabase.from('recipe_steps').delete().eq('recipe_id', rid)
+        if (d2.error) throw d2.error
+      } else {
+        const { data, error } = await supabase.from('recipes').insert({ ...input, household_id: householdId }).select('id').single()
+        if (error) throw error
+        rid = (data as { id: string }).id
+      }
+      if (ingredients.length) {
+        const { error } = await supabase.from('recipe_ingredients').insert(
+          ingredients.map((g, i) => ({ recipe_id: rid, position: i, name: g.name, quantity: g.quantity, unit: g.unit, note: g.note })),
+        )
+        if (error) throw error
+      }
+      if (steps.length) {
+        const { error } = await supabase.from('recipe_steps').insert(
+          steps.map((s, i) => ({ recipe_id: rid, position: i, body: s.body, minutes: s.minutes, heat: s.heat, tip: s.tip })),
+        )
+        if (error) throw error
+      }
+      await load()
+      return rid!
+    },
+    [householdId, load],
+  )
+
+  const remove = useCallback(
+    async (id: string) => {
+      const { error } = await supabase.from('recipes').delete().eq('id', id)
+      if (error) throw error
+      await load()
+    },
+    [load],
+  )
+
+  const rate = useCallback(
+    async (recipeId: string, userId: string, rating: number, comment: string | null) => {
+      const exists = ratings.some((r) => r.recipe_id === recipeId && r.user_id === userId)
+      const res = exists
+        ? await supabase.from('recipe_ratings').update({ rating, comment, updated_at: new Date().toISOString() }).eq('recipe_id', recipeId).eq('user_id', userId)
+        : await supabase.from('recipe_ratings').insert({ recipe_id: recipeId, rating, comment })
+      if (res.error) throw res.error
+      await load()
+    },
+    [ratings, load],
+  )
+
+  return { recipes, ratings, loading, error, reload: load, avgRating, save, remove, rate }
+}
+
+export type RecipesApi = ReturnType<typeof useRecipes>
+
+/** 讀取單一食譜的食材、步驟、料理紀錄 */
+export async function fetchRecipeDetail(id: string) {
+  const [i, s, l] = await Promise.all([
+    supabase.from('recipe_ingredients').select('id, recipe_id, position, name, quantity, unit, note').eq('recipe_id', id).order('position'),
+    supabase.from('recipe_steps').select('id, recipe_id, position, body, minutes, heat, tip').eq('recipe_id', id).order('position'),
+    supabase.from('cooking_logs').select('id, recipe_id, user_id, cooked_on, adjust, created_at').eq('recipe_id', id).order('cooked_on', { ascending: false }).limit(20),
+  ])
+  const err = i.error ?? s.error ?? l.error
+  if (err) throw err
+  return {
+    ingredients: ((i.data ?? []) as Ingredient[]).map((g) => ({ ...g, quantity: g.quantity === null ? null : Number(g.quantity) })),
+    steps: (s.data ?? []) as Step[],
+    logs: (l.data ?? []) as CookingLog[],
+  }
+}
+
+export async function fetchIngredientsFor(recipeIds: string[]): Promise<Ingredient[]> {
+  if (!recipeIds.length) return []
+  const { data, error } = await supabase
+    .from('recipe_ingredients')
+    .select('id, recipe_id, position, name, quantity, unit, note')
+    .in('recipe_id', recipeIds)
+    .order('position')
+  if (error) throw error
+  return ((data ?? []) as Ingredient[]).map((g) => ({ ...g, quantity: g.quantity === null ? null : Number(g.quantity) }))
+}
+
+export async function addCookingLog(recipeId: string, cookedOn: string, adjust: string | null) {
+  const { error } = await supabase.from('cooking_logs').insert({ recipe_id: recipeId, cooked_on: cookedOn, adjust })
+  if (error) throw error
+}
+
+/** 某一週的菜單 */
+export function useMealPlan(householdId: string | undefined, start: string) {
+  const [items, setItems] = useState<MealPlanItem[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+  const timer = useRef<number | undefined>(undefined)
+
+  const load = useCallback(async () => {
+    if (!householdId) return
+    const { data, error } = await supabase
+      .from('meal_plan_items')
+      .select(MEAL_COLUMNS)
+      .eq('household_id', householdId)
+      .gte('plan_date', start)
+      .lt('plan_date', addDaysISO(start, 7))
+    if (error) setError(toMessage(error))
+    else {
+      setError(null)
+      setItems((data ?? []) as MealPlanItem[])
+    }
+    setLoading(false)
+  }, [householdId, start])
+
+  useEffect(() => {
+    void load()
+  }, [load])
+
+  useEffect(() => {
+    if (!householdId) return
+    const channel = supabase
+      .channel(`meal_plan:${householdId}:${start}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'meal_plan_items', filter: `household_id=eq.${householdId}` }, () => {
+        window.clearTimeout(timer.current)
+        timer.current = window.setTimeout(() => void load(), 250)
+      })
+      .subscribe()
+    return () => {
+      window.clearTimeout(timer.current)
+      void supabase.removeChannel(channel)
+    }
+  }, [householdId, start, load])
+
+  const addMany = useCallback(
+    async (rows: { plan_date: string; meal: Meal; recipe_id: string | null; custom_title: string | null; servings: number }[]) => {
+      if (!rows.length) return
+      const { error } = await supabase.from('meal_plan_items').insert(rows.map((r) => ({ ...r, household_id: householdId })))
+      if (error) throw error
+      await load()
+    },
+    [householdId, load],
+  )
+
+  const remove = useCallback(
+    async (id: string) => {
+      const { error } = await supabase.from('meal_plan_items').delete().eq('id', id)
+      if (error) throw error
+      await load()
+    },
+    [load],
+  )
+
+  return { items, loading, error, reload: load, addMany, remove }
+}
+
+export type MealPlanApi = ReturnType<typeof useMealPlan>

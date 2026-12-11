@@ -1,0 +1,604 @@
+import { useEffect, useMemo, useState } from 'react'
+import { ChevronLeft, ChevronRight, Clock, Plus, Search, ShoppingBasket, Sparkles, Star, X } from 'lucide-react'
+import { Button, EmptyState, ErrorState, Field, LoadingBlock, Modal, Segmented, cx } from '../components/ui'
+import { useToast } from '../components/Toast'
+import { useHousehold } from '../context/HouseholdContext'
+import { toMessage } from '../lib/errors'
+import { addDaysISO, formatShort, todayISO } from '../lib/dates'
+import { money } from '../lib/finance'
+import {
+  MEALS,
+  RECIPE_CATEGORIES,
+  costFor,
+  fmtQty,
+  mergeIngredients,
+  planByBudget,
+  recipeCategoryLabel,
+  weekDays,
+  weekStart,
+  type GroceryLine,
+  type Meal,
+  type PlanProposal,
+  type Recipe,
+} from '../lib/cooking'
+import { fetchIngredientsFor, useMealPlan, useRecipes, type MealPlanApi, type RecipesApi } from '../features/cooking/useCooking'
+import { RecipeForm } from '../features/cooking/RecipeForm'
+import { RecipeDetail } from '../features/cooking/RecipeDetail'
+import { useShopping } from '../features/life/useLife'
+
+type Tab = 'plan' | 'recipes'
+const mealLabel = (m: Meal) => MEALS.find((x) => x.value === m)?.label ?? ''
+
+/* ---------------- 加一餐 ---------------- */
+
+function SlotPicker({ date, recipes, plan, onClose }: { date: string | null; recipes: Recipe[]; plan: MealPlanApi; onClose: () => void }) {
+  const toast = useToast()
+  const [meal, setMeal] = useState<Meal>('dinner')
+  const [q, setQ] = useState('')
+  const [custom, setCustom] = useState('')
+  const [servings, setServings] = useState('2')
+  const [busy, setBusy] = useState(false)
+
+  useEffect(() => {
+    if (date) {
+      setQ('')
+      setCustom('')
+    }
+  }, [date])
+
+  const list = recipes.filter((r) => r.visibility === 'shared' && (!q.trim() || r.title.includes(q.trim())))
+
+  async function add(recipe_id: string | null, custom_title: string | null) {
+    if (!date) return
+    const sv = Math.min(50, Math.max(1, Number(servings) || 2))
+    setBusy(true)
+    try {
+      await plan.addMany([{ plan_date: date, meal, recipe_id, custom_title, servings: sv }])
+      toast('已排進菜單')
+      onClose()
+    } catch (e) {
+      toast(toMessage(e), 'error')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <Modal open={!!date} onClose={onClose} eyebrow="Add a meal" title={date ? `${formatShort(date)} 吃什麼` : ''}>
+      <div className="space-y-5">
+        <div className="flex flex-wrap items-center gap-3">
+          <Segmented<Meal> label="哪一餐" value={meal} onChange={setMeal} options={MEALS} />
+          <label className="flex items-center gap-2 text-sm text-ink/70">
+            <input
+              value={servings}
+              onChange={(e) => setServings(e.target.value.replace(/\D/g, ''))}
+              inputMode="numeric"
+              className="w-12 rounded-md border border-ink/15 bg-paper px-2 py-1.5 text-center focus:border-olive focus:outline-none"
+              aria-label="幾人份"
+            />
+            人份
+          </label>
+        </div>
+        <div className="flex items-center gap-2 rounded-lg border border-ink/15 bg-paper px-3 focus-within:border-olive">
+          <Search className="size-4 text-ink/40" />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="搜尋食譜" className="min-w-0 flex-1 bg-transparent py-2.5 focus:outline-none" aria-label="搜尋食譜" />
+        </div>
+        <ul className="max-h-64 divide-y divide-ink/10 overflow-y-auto border-y hairline">
+          {list.length === 0 ? (
+            <li className="py-4 text-sm text-ink/50">{recipes.length === 0 ? '食譜庫還是空的，可以先在下面直接輸入。' : '找不到符合的食譜。'}</li>
+          ) : (
+            list.map((r) => (
+              <li key={r.id}>
+                <button type="button" disabled={busy} onClick={() => void add(r.id, null)} className="flex w-full items-center gap-3 py-3 text-left hover:bg-ink/3">
+                  <span className="flex-1">{r.title}</span>
+                  <span className="text-xs text-ink/50">{recipeCategoryLabel(r.category)}</span>
+                  {r.est_cost != null && <span className="text-xs tabular-nums text-ink/50">{money(r.est_cost)}</span>}
+                </button>
+              </li>
+            ))
+          )}
+        </ul>
+        <div className="flex items-end gap-2">
+          <div className="flex-1">
+            <Field label="或直接輸入（不在食譜庫裡的）" value={custom} onChange={(e) => setCustom(e.target.value)} maxLength={80} placeholder="例如：外食、回家吃" />
+          </div>
+          <Button disabled={!custom.trim()} loading={busy} onClick={() => void add(null, custom.trim())}>
+            加入
+          </Button>
+        </div>
+      </div>
+    </Modal>
+  )
+}
+
+/* ---------------- 依預算排菜單 ---------------- */
+
+function BudgetPlanner({ open, start, recipesApi, plan, onClose }: { open: boolean; start: string; recipesApi: RecipesApi; plan: MealPlanApi; onClose: () => void }) {
+  const toast = useToast()
+  const [budget, setBudget] = useState(() => {
+    try {
+      return localStorage.getItem('aoa.weekBudget') ?? '3000'
+    } catch {
+      return '3000'
+    }
+  })
+  const [meals, setMeals] = useState<Meal[]>(['dinner'])
+  const [servings, setServings] = useState('2')
+  const [result, setResult] = useState<{ proposals: PlanProposal[]; total: number; unfilledCount: number } | null>(null)
+  const [saving, setSaving] = useState(false)
+
+  useEffect(() => {
+    if (open) setResult(null)
+  }, [open])
+
+  const priced = recipesApi.recipes.filter((r) => r.visibility === 'shared' && (r.est_cost ?? 0) > 0)
+  const unpriced = recipesApi.recipes.filter((r) => r.visibility === 'shared' && !r.est_cost).length
+  const today = todayISO()
+
+  function generate() {
+    const b = Number(budget)
+    if (!Number.isFinite(b) || b <= 0) return toast('請輸入預算金額。', 'error')
+    try {
+      localStorage.setItem('aoa.weekBudget', String(b))
+    } catch {
+      /* ignore */
+    }
+    const days = weekDays(start).filter((d) => d >= today)
+    const slots = days.flatMap((d) => meals.filter((m) => !plan.items.some((i) => i.plan_date === d && i.meal === m)).map((m) => ({ date: d, meal: m })))
+    // 已經排好的花費先扣掉
+    const spent = plan.items.reduce((t, i) => {
+      const r = recipesApi.recipes.find((x) => x.id === i.recipe_id)
+      return t + (r ? costFor(r, i.servings) : 0)
+    }, 0)
+    const sv = Math.min(50, Math.max(1, Number(servings) || 2))
+    const res = planByBudget(recipesApi.recipes, recipesApi.avgRating, slots, b - spent, sv, plan.items)
+    setResult({ proposals: res.proposals, total: res.total + spent, unfilledCount: res.unfilled.length })
+  }
+
+  async function confirm() {
+    if (!result) return
+    setSaving(true)
+    try {
+      const sv = Math.min(50, Math.max(1, Number(servings) || 2))
+      await plan.addMany(result.proposals.map((p) => ({ plan_date: p.date, meal: p.meal, recipe_id: p.recipe.id, custom_title: null, servings: sv })))
+      toast(`已排好 ${result.proposals.length} 餐`)
+      onClose()
+    } catch (e) {
+      toast(toMessage(e), 'error')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <Modal
+      open={open}
+      onClose={onClose}
+      eyebrow="Plan by budget"
+      title="依預算排菜單"
+      footer={
+        result ? (
+          <div className="flex justify-end gap-2">
+            <Button variant="secondary" onClick={generate}>
+              換一組
+            </Button>
+            <Button onClick={() => void confirm()} loading={saving} disabled={result.proposals.length === 0}>
+              排進菜單
+            </Button>
+          </div>
+        ) : (
+          <div className="flex justify-end">
+            <Button onClick={generate} disabled={priced.length === 0}>
+              <Sparkles className="size-4" /> 幫我排
+            </Button>
+          </div>
+        )
+      }
+    >
+      <div className="space-y-5">
+        {priced.length === 0 ? (
+          <p className="rounded-lg bg-clay/5 px-3 py-2.5 text-sm text-clay">
+            要先有填「大約花費」的共同食譜，才能依預算排。可以到「食譜庫」新增食譜並填上花費。
+          </p>
+        ) : (
+          <>
+            <div className="grid grid-cols-2 gap-3">
+              <Field label="這週的食物預算（NT$）" inputMode="numeric" value={budget} onChange={(e) => setBudget(e.target.value.replace(/\D/g, ''))} hint="每月 13,000 約等於每週 3,000" />
+              <Field label="每餐幾人份" inputMode="numeric" value={servings} onChange={(e) => setServings(e.target.value.replace(/\D/g, ''))} />
+            </div>
+            <div>
+              <p className="mb-2 text-sm font-medium text-ink/80">要排哪幾餐</p>
+              <div className="flex gap-2">
+                {MEALS.map((m) => (
+                  <label key={m.value} className="flex min-h-10 cursor-pointer items-center gap-2 rounded-full border border-ink/15 bg-paper px-3.5">
+                    <input
+                      type="checkbox"
+                      className="size-4 accent-olive"
+                      checked={meals.includes(m.value)}
+                      onChange={(e) => setMeals((l) => (e.target.checked ? [...l, m.value] : l.filter((x) => x !== m.value)))}
+                    />
+                    <span className="text-sm">{m.label}</span>
+                  </label>
+                ))}
+              </div>
+              <p className="mt-2 text-xs text-ink/50">只會填今天之後還空著的餐；已經排好的不會動。評分高的菜優先，同一道一週最多兩次、不會連續兩天。</p>
+            </div>
+            {unpriced > 0 && <p className="text-xs text-ink/45">有 {unpriced} 道食譜還沒填花費，這次不會被排進來。</p>}
+          </>
+        )}
+
+        {result && (
+          <div>
+            <div className="mb-2 flex items-baseline justify-between border-b hairline pb-2">
+              <p className="text-sm font-medium">建議菜單</p>
+              <p className="text-sm tabular-nums">
+                這週合計約 <span className="font-serif text-xl">{money(result.total)}</span> / {money(Number(budget))}
+              </p>
+            </div>
+            {result.proposals.length === 0 ? (
+              <p className="py-3 text-sm text-ink/55">預算內排不出來，或沒有空著的餐。可以提高預算，或新增便宜一點的食譜。</p>
+            ) : (
+              <ul className="divide-y divide-ink/10">
+                {result.proposals.map((p) => (
+                  <li key={`${p.date}-${p.meal}`} className="flex items-center gap-3 py-2.5 text-sm">
+                    <span className="w-28 shrink-0 whitespace-nowrap text-ink/55">
+                      {formatShort(p.date)} {mealLabel(p.meal)}
+                    </span>
+                    <span className="flex-1">{p.recipe.title}</span>
+                    <span className="tabular-nums text-ink/60">{money(p.cost)}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {result.unfilledCount > 0 && result.proposals.length > 0 && <p className="mt-2 text-xs text-ink/50">有 {result.unfilledCount} 餐在預算內排不進去，先留空。</p>}
+          </div>
+        )}
+      </div>
+    </Modal>
+  )
+}
+
+/* ---------------- 整理購買清單 ---------------- */
+
+function GroceryBuilder({ open, recipes, plan, onClose }: { open: boolean; recipes: Recipe[]; plan: MealPlanApi; onClose: () => void }) {
+  const { household } = useHousehold()
+  const shop = useShopping(open ? household?.id : undefined)
+  const toast = useToast()
+  const [lines, setLines] = useState<GroceryLine[] | null>(null)
+  const [pick, setPick] = useState<Set<string>>(new Set())
+  const [err, setErr] = useState<string | null>(null)
+  const [saving, setSaving] = useState(false)
+
+  const fromDate = todayISO()
+  const items = plan.items.filter((i) => i.recipe_id && i.plan_date >= fromDate)
+
+  useEffect(() => {
+    if (!open) return
+    setLines(null)
+    setErr(null)
+    const ids = [...new Set(items.map((i) => i.recipe_id!))]
+    fetchIngredientsFor(ids)
+      .then((ings) => {
+        const parts = items.map((i) => {
+          const r = recipes.find((x) => x.id === i.recipe_id)
+          return { recipeTitle: r?.title ?? '', scale: r ? i.servings / r.servings : 1, ingredients: ings.filter((g) => g.recipe_id === i.recipe_id) }
+        })
+        setLines(mergeIngredients(parts))
+      })
+      .catch((e) => setErr(toMessage(e)))
+  }, [open]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // 清單上已經有、還沒買的，預設不勾
+  const onList = useMemo(() => new Set(shop.items.filter((i) => !i.is_bought).map((i) => i.name.trim().toLowerCase())), [shop.items])
+  useEffect(() => {
+    if (lines) setPick(new Set(lines.filter((l) => !onList.has(l.name.toLowerCase())).map((l) => l.key)))
+  }, [lines, onList])
+
+  async function add() {
+    if (!lines) return
+    const rows = lines
+      .filter((l) => pick.has(l.key))
+      .map((l) => ({ name: l.name.slice(0, 80), quantity: fmtQty(l.quantity, l.unit).slice(0, 20) || null, category: 'groceries' as const, notes: `菜單：${l.from.join('、')}`.slice(0, 200) }))
+    setSaving(true)
+    try {
+      await shop.addMany(rows)
+      toast(`已加入 ${rows.length} 項到採買清單`)
+      onClose()
+    } catch (e) {
+      toast(toMessage(e), 'error')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <Modal
+      open={open}
+      onClose={onClose}
+      eyebrow="Grocery list"
+      title="從菜單整理購買清單"
+      footer={
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-sm text-ink/55">已選 {pick.size} 項</span>
+          <Button onClick={() => void add()} loading={saving} disabled={!lines || pick.size === 0}>
+            <ShoppingBasket className="size-4" /> 加入採買清單
+          </Button>
+        </div>
+      }
+    >
+      {err ? (
+        <ErrorState message={err} />
+      ) : !lines ? (
+        <LoadingBlock />
+      ) : lines.length === 0 ? (
+        <p className="text-sm text-ink/55">今天之後的菜單裡沒有填食材的食譜。可以先排菜，或到食譜裡補上食材。</p>
+      ) : (
+        <>
+          <p className="mb-3 text-xs text-ink/50">依今天之後的菜單和份量合併，同樣的食材已經加總。家裡已經有的，取消勾選就好。</p>
+          <ul className="divide-y divide-ink/10 border-y hairline">
+            {lines.map((l) => (
+              <li key={l.key}>
+                <label className="flex min-h-12 cursor-pointer items-center gap-3 py-2">
+                  <input
+                    type="checkbox"
+                    className="size-5 accent-olive"
+                    checked={pick.has(l.key)}
+                    onChange={() => setPick((s) => (s.has(l.key) ? new Set([...s].filter((x) => x !== l.key)) : new Set(s).add(l.key)))}
+                  />
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-[15px]">
+                      {l.name}
+                      {onList.has(l.name.toLowerCase()) && <span className="ml-1.5 text-xs text-olive">（清單上已經有）</span>}
+                    </span>
+                    <span className="block truncate text-xs text-ink/45">{l.from.join('、')}</span>
+                  </span>
+                  <span className="shrink-0 text-sm tabular-nums text-ink/70">{fmtQty(l.quantity, l.unit)}</span>
+                </label>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </Modal>
+  )
+}
+
+/* ---------------- 本週菜單 ---------------- */
+
+function WeekPlan({ recipesApi }: { recipesApi: RecipesApi }) {
+  const { household } = useHousehold()
+  const toast = useToast()
+  const [start, setStart] = useState(() => weekStart())
+  const plan = useMealPlan(household?.id, start)
+  const [slotDate, setSlotDate] = useState<string | null>(null)
+  const [budgetOpen, setBudgetOpen] = useState(false)
+  const [groceryOpen, setGroceryOpen] = useState(false)
+  const [viewing, setViewing] = useState<Recipe | null>(null)
+  const [editing, setEditing] = useState<Recipe | null>(null)
+  const today = todayISO()
+
+  const recipeOf = (id: string | null) => recipesApi.recipes.find((r) => r.id === id)
+  const weekCost = plan.items.reduce((t, i) => {
+    const r = recipeOf(i.recipe_id)
+    return t + (r ? costFor(r, i.servings) : 0)
+  }, 0)
+  const order: Record<Meal, number> = { breakfast: 0, lunch: 1, dinner: 2 }
+
+  return (
+    <section aria-label="本週菜單">
+      <div className="mb-3 flex items-center justify-between">
+        <div className="flex items-center gap-1">
+          <button type="button" onClick={() => setStart((s) => addDaysISO(s, -7))} className="grid size-10 place-items-center rounded-full hover:bg-ink/5" aria-label="上一週">
+            <ChevronLeft className="size-5" />
+          </button>
+          <p className="text-center text-[15px] font-medium">
+            {formatShort(start).split('（')[0]} – {formatShort(addDaysISO(start, 6)).split('（')[0]}
+          </p>
+          <button type="button" onClick={() => setStart((s) => addDaysISO(s, 7))} className="grid size-10 place-items-center rounded-full hover:bg-ink/5" aria-label="下一週">
+            <ChevronRight className="size-5" />
+          </button>
+        </div>
+        <p className="text-sm text-ink/60">
+          約 <span className="font-serif text-lg text-ink">{money(weekCost)}</span>
+        </p>
+      </div>
+      <div className="mb-5 grid grid-cols-2 gap-2">
+        <Button variant="secondary" onClick={() => setBudgetOpen(true)}>
+          <Sparkles className="size-4" /> 依預算排菜單
+        </Button>
+        <Button variant="secondary" onClick={() => setGroceryOpen(true)} disabled={!plan.items.some((i) => i.recipe_id)}>
+          <ShoppingBasket className="size-4" /> 整理購買清單
+        </Button>
+      </div>
+
+      {plan.loading ? (
+        <LoadingBlock />
+      ) : plan.error ? (
+        <ErrorState message={plan.error} onRetry={() => void plan.reload()} />
+      ) : (
+        <ol className="border-t hairline">
+          {weekDays(start).map((d) => {
+            const dayItems = plan.items.filter((i) => i.plan_date === d).sort((a, b) => order[a.meal] - order[b.meal])
+            const isToday = d === today
+            return (
+              <li key={d} className={cx('flex gap-3 border-b hairline py-3', d < today && 'opacity-55')}>
+                <div className="w-14 shrink-0 pt-0.5">
+                  <p className={cx('font-serif text-xl leading-none', isToday && 'text-olive')}>{formatShort(d).split('（')[0]}</p>
+                  <p className={cx('mt-1 text-xs', isToday ? 'font-medium text-olive' : 'text-ink/45')}>{isToday ? '今天' : `週${formatShort(d).slice(-2, -1)}`}</p>
+                </div>
+                <div className="min-w-0 flex-1 space-y-1.5">
+                  {dayItems.map((i) => {
+                    const r = recipeOf(i.recipe_id)
+                    return (
+                      <div key={i.id} className="flex items-center gap-2">
+                        <span className="w-9 shrink-0 text-xs text-ink/50">{mealLabel(i.meal)}</span>
+                        <button type="button" disabled={!r} onClick={() => r && setViewing(r)} className="min-w-0 flex-1 truncate text-left text-[15px] disabled:cursor-default">
+                          {r ? r.title : i.custom_title}
+                          {i.servings !== 2 && <span className="ml-1 text-xs text-ink/45">{i.servings} 人份</span>}
+                        </button>
+                        {r?.est_cost != null && <span className="text-xs tabular-nums text-ink/45">{money(costFor(r, i.servings))}</span>}
+                        <button
+                          type="button"
+                          onClick={() => void plan.remove(i.id).catch((e) => toast(toMessage(e), 'error'))}
+                          className="grid size-8 shrink-0 place-items-center rounded-full text-ink/35 hover:text-clay"
+                          aria-label="從菜單移除"
+                        >
+                          <X className="size-4" />
+                        </button>
+                      </div>
+                    )
+                  })}
+                  <button type="button" onClick={() => setSlotDate(d)} className="inline-flex min-h-8 items-center gap-1 text-sm text-olive/80 hover:text-olive">
+                    <Plus className="size-3.5" /> {dayItems.length ? '再加一餐' : '加一餐'}
+                  </button>
+                </div>
+              </li>
+            )
+          })}
+        </ol>
+      )}
+
+      <SlotPicker date={slotDate} recipes={recipesApi.recipes} plan={plan} onClose={() => setSlotDate(null)} />
+      <BudgetPlanner open={budgetOpen} start={start} recipesApi={recipesApi} plan={plan} onClose={() => setBudgetOpen(false)} />
+      <GroceryBuilder open={groceryOpen} recipes={recipesApi.recipes} plan={plan} onClose={() => setGroceryOpen(false)} />
+      <RecipeDetail
+        recipe={viewing}
+        api={recipesApi}
+        onClose={() => setViewing(null)}
+        onEdit={(r) => {
+          setViewing(null)
+          setEditing(r)
+        }}
+      />
+      <RecipeForm open={!!editing} recipe={editing} api={recipesApi} onClose={() => setEditing(null)} />
+    </section>
+  )
+}
+
+/* ---------------- 食譜庫 ---------------- */
+
+function RecipeLibrary({ api }: { api: RecipesApi }) {
+  const [q, setQ] = useState('')
+  const [cat, setCat] = useState<string>('all')
+  const [viewing, setViewing] = useState<Recipe | null>(null)
+  const [editing, setEditing] = useState<Recipe | null>(null)
+  const [creating, setCreating] = useState(false)
+
+  const list = api.recipes.filter((r) => (cat === 'all' || r.category === cat) && (!q.trim() || r.title.includes(q.trim())))
+
+  return (
+    <section aria-label="食譜庫">
+      <div className="mb-3 flex items-center gap-2">
+        <div className="flex min-w-0 flex-1 items-center gap-2 rounded-lg border border-ink/15 bg-paper px-3 focus-within:border-olive">
+          <Search className="size-4 text-ink/40" />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="搜尋食譜" className="min-w-0 flex-1 bg-transparent py-2.5 focus:outline-none" aria-label="搜尋食譜" />
+        </div>
+        <Button className="min-h-11 shrink-0 px-4" onClick={() => setCreating(true)}>
+          <Plus className="size-4" /> 新增
+        </Button>
+      </div>
+      <div className="-mx-5 mb-4 flex gap-1.5 overflow-x-auto px-5 pb-1 sm:mx-0 sm:flex-wrap sm:px-0">
+        {[{ value: 'all', label: '全部' }, ...RECIPE_CATEGORIES].map((c) => (
+          <button
+            key={c.value}
+            type="button"
+            onClick={() => setCat(c.value)}
+            aria-pressed={cat === c.value}
+            className={cx('min-h-9 shrink-0 rounded-full border px-3 text-[13px]', cat === c.value ? 'border-olive bg-olive text-cream' : 'border-ink/15 bg-paper text-ink/65')}
+          >
+            {c.label}
+          </button>
+        ))}
+      </div>
+
+      {api.loading ? (
+        <LoadingBlock />
+      ) : api.error ? (
+        <ErrorState message={api.error} onRetry={() => void api.reload()} />
+      ) : list.length === 0 ? (
+        <EmptyState
+          title={api.recipes.length === 0 ? '我們的第一道家常菜' : '找不到符合的食譜'}
+          en={api.recipes.length === 0 ? 'Your first family recipe starts here.' : undefined}
+          action={
+            api.recipes.length === 0 ? (
+              <Button onClick={() => setCreating(true)}>
+                <Plus className="size-4" /> 新增食譜
+              </Button>
+            ) : undefined
+          }
+        />
+      ) : (
+        <ul className="grid gap-3 sm:grid-cols-2">
+          {list.map((r) => {
+            const avg = api.avgRating(r.id)
+            const mins = (r.prep_minutes ?? 0) + (r.cook_minutes ?? 0)
+            return (
+              <li key={r.id}>
+                <button type="button" onClick={() => setViewing(r)} className="block h-full w-full rounded-xl border border-ink/10 bg-paper p-4 text-left hover:border-olive/40">
+                  <p className="text-xs text-ink/50">{recipeCategoryLabel(r.category)}</p>
+                  <p className="mt-0.5 text-[17px] font-medium">{r.title}</p>
+                  <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink/55">
+                    {avg !== null && (
+                      <span className="inline-flex items-center gap-0.5">
+                        <Star className="size-3.5 fill-olive text-olive" /> {avg.toFixed(1)}
+                      </span>
+                    )}
+                    {mins > 0 && (
+                      <span className="inline-flex items-center gap-0.5">
+                        <Clock className="size-3.5" /> {mins} 分
+                      </span>
+                    )}
+                    {r.est_cost != null && <span>{money(r.est_cost)} / {r.servings} 人份</span>}
+                    {r.visibility === 'personal' && <span>只有我</span>}
+                  </p>
+                </button>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+
+      <RecipeDetail
+        recipe={viewing}
+        api={api}
+        onClose={() => setViewing(null)}
+        onEdit={(r) => {
+          setViewing(null)
+          setEditing(r)
+        }}
+      />
+      <RecipeForm
+        open={creating || !!editing}
+        recipe={editing}
+        api={api}
+        onClose={() => {
+          setCreating(false)
+          setEditing(null)
+        }}
+      />
+    </section>
+  )
+}
+
+export function CookingPage() {
+  const { household } = useHousehold()
+  const recipesApi = useRecipes(household?.id)
+  const [tab, setTab] = useState<Tab>('plan')
+  return (
+    <div>
+      <h1 className="sr-only">料理</h1>
+      <div className="mb-6">
+        <Segmented<Tab>
+          label="料理"
+          value={tab}
+          onChange={setTab}
+          options={[
+            { value: 'plan', label: '本週菜單' },
+            { value: 'recipes', label: `食譜庫${recipesApi.recipes.length ? `（${recipesApi.recipes.length}）` : ''}` },
+          ]}
+        />
+      </div>
+      {tab === 'plan' ? <WeekPlan recipesApi={recipesApi} /> : <RecipeLibrary api={recipesApi} />}
+    </div>
+  )
+}

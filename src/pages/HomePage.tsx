@@ -10,6 +10,8 @@ import { useFinance } from '../features/finance/useFinance'
 import { ExpenseForm } from '../features/finance/ExpenseForm'
 import { money, thisMonth } from '../lib/finance'
 import { setLifeIntent } from '../lib/life'
+import { MEALS, weekStart } from '../lib/cooking'
+import { useMealPlan, useRecipes } from '../features/cooking/useCooking'
 
 function Stat({ value, label, tone }: { value: number; label: string; tone?: 'warn' }) {
   return (
@@ -24,6 +26,8 @@ export function HomePage({ setView }: { setView: (v: View) => void }) {
   const { household } = useHousehold()
   const api = useTasks(household?.id)
   const fin = useFinance(household?.id, thisMonth())
+  const mealPlan = useMealPlan(household?.id, weekStart())
+  const recipes = useRecipes(household?.id)
   const [formOpen, setFormOpen] = useState(false)
   const [expenseOpen, setExpenseOpen] = useState(false)
   const now = new Date()
@@ -66,6 +70,9 @@ export function HomePage({ setView }: { setView: (v: View) => void }) {
     return [...tasks, ...bills].sort((a, b) => a.date.localeCompare(b.date)).slice(0, 8)
   }, [api.open, fin.fixed, today])
 
+  const mealOrder = { breakfast: 0, lunch: 1, dinner: 2 } as const
+  const todayMeals = mealPlan.items.filter((m) => m.plan_date === today).sort((a, b) => mealOrder[a.meal] - mealOrder[b.meal])
+
   const sharedSpent = fin.expenses.filter((e) => e.visibility === 'shared').reduce((t, e) => t + e.amount, 0)
   const sharedBudget = fin.budgets.find((b) => b.visibility === 'shared' && b.category === null)
 
@@ -73,12 +80,11 @@ export function HomePage({ setView }: { setView: (v: View) => void }) {
     { label: 'Add Task', zh: '新增待辦', icon: Plus, onClick: () => setFormOpen(true) },
     { label: 'Add Expense', zh: '記一筆支出', icon: Wallet, onClick: () => setExpenseOpen(true) },
     { label: 'Add Grocery', zh: '加入採買', icon: ShoppingBasket, onClick: () => (setLifeIntent('grocery'), setView('life')) },
-    { label: 'Add Meal', zh: '安排料理', icon: CookingPot, phase: 3 },
+    { label: 'Add Meal', zh: '安排料理', icon: CookingPot, onClick: () => setView('cooking') },
     { label: 'Add Note', zh: '寫筆記', icon: NotebookPen, onClick: () => (setLifeIntent('note'), setView('life')) },
   ]
 
   const comingRows: { label: string; zh: string; view: View; phase: number; icon: typeof Wallet }[] = [
-    { label: 'Today’s meals', zh: '今日料理', view: 'cooking', phase: 3, icon: CookingPot },
     { label: 'Insurance & admin', zh: '保險與行政', view: 'insurance', phase: 3, icon: ShieldCheck },
   ]
 
@@ -171,6 +177,28 @@ export function HomePage({ setView }: { setView: (v: View) => void }) {
                 </div>
               ) : (
                 <p className="mt-1.5 text-xs text-olive">還沒設定每月預算 →</p>
+              )}
+            </button>
+          </section>
+
+          {/* 今日料理 */}
+          <section aria-label="今日料理">
+            <button type="button" onClick={() => setView('cooking')} className="block w-full border-b hairline pb-4 text-left">
+              <div className="flex items-center justify-between">
+                <p className="eyebrow">Today’s meals · 今日料理</p>
+                <ChevronRight className="size-4 text-ink/40" />
+              </div>
+              {todayMeals.length === 0 ? (
+                <p className="mt-1.5 text-sm text-ink/50">今天還沒排菜，去排一下 →</p>
+              ) : (
+                <ul className="mt-1.5 space-y-1">
+                  {todayMeals.map((m) => (
+                    <li key={m.id} className="flex gap-3 text-[15px]">
+                      <span className="w-9 shrink-0 text-xs leading-6 text-ink/50">{MEALS.find((x) => x.value === m.meal)?.label}</span>
+                      <span>{recipes.recipes.find((r) => r.id === m.recipe_id)?.title ?? m.custom_title}</span>
+                    </li>
+                  ))}
+                </ul>
               )}
             </button>
           </section>

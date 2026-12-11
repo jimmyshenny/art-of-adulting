@@ -141,6 +141,32 @@ if has2b == "1":
     run(f"update public.household_tasks set is_done=true where id='{TID}'", J)
     expect_value("23d. 反覆勾選同一筆不會重複產生下一次", "select count(*) from public.household_tasks where title='倒垃圾' and not is_done", S, 1)
 
+
+# ---------- Phase 3a（有執行 phase3a_cooking.sql 才測） ----------
+code, has3a, _ = run("select count(*) from information_schema.tables where table_name='recipes'", None, None)
+if has3a == "1":
+    print("\n== Phase 3a 料理 ==")
+    _, R_SH, _ = ins("recipes", {"household_id": f"'{HID}'", "visibility": "'shared'", "title": "'番茄炒蛋'", "est_cost": "120"}, S)
+    _, R_SP, _ = ins("recipes", {"household_id": f"'{HID}'", "visibility": "'personal'", "title": "'祕密食譜'"}, S)
+    ins("recipe_ingredients", {"recipe_id": f"'{R_SH}'", "name": "'番茄'", "quantity": "2", "unit": "'顆'"}, S)
+    ins("recipe_ingredients", {"recipe_id": f"'{R_SP}'", "name": "'祕密醬'"}, S)
+    expect_value("30. Jimmy 看得到共同食譜的食材", f"select count(*) from public.recipe_ingredients where recipe_id='{R_SH}'", J, 1)
+    expect_value("30b. Jimmy 看不到 Shenny 個人食譜", f"select count(*) from public.recipes where id='{R_SP}'", J, 0)
+    expect_value("30c. Jimmy 看不到個人食譜的食材", f"select count(*) from public.recipe_ingredients where recipe_id='{R_SP}'", J, 0)
+    expect_error("30d. Jimmy 無法替 Shenny 的個人食譜加食材", f"insert into public.recipe_ingredients (recipe_id, name) values ('{R_SP}','x')", J, "row-level security")
+    expect_value("30e. 其他家的人看不到我們的食譜", "select count(*) from public.recipes", X, 0)
+    expect_error("30f. 其他家的人無法加食材到我們的食譜", f"insert into public.recipe_ingredients (recipe_id, name) values ('{R_SH}','x')", X, "row-level security")
+    run(f"insert into public.recipe_ratings (recipe_id, rating) values ('{R_SH}', 5)", S)
+    run(f"insert into public.recipe_ratings (recipe_id, rating) values ('{R_SH}', 4)", J)
+    expect_value("31. 兩個人各自評分", f"select count(*) from public.recipe_ratings where recipe_id='{R_SH}'", S, 2)
+    run(f"update public.recipe_ratings set rating=1 where recipe_id='{R_SH}' and user_id='{S}'", J)
+    expect_value("31b. Jimmy 改不到 Shenny 的評分", f"select rating from public.recipe_ratings where recipe_id='{R_SH}' and user_id='{S}'", S, 5)
+    expect_error("31c. 無法冒用別人的名義評分", f"insert into public.recipe_ratings (recipe_id, user_id, rating) values ('{R_SH}','{S}',3)", J, "permission denied")
+    ins("meal_plan_items", {"household_id": f"'{HID}'", "plan_date": "'2026-12-14'", "meal": "'dinner'", "recipe_id": f"'{R_SH}'"}, J)
+    expect_value("32. 共同食譜可以排進菜單", "select count(*) from public.meal_plan_items", S, 1)
+    expect_error("32b. 個人食譜不能放進共同菜單", f"insert into public.meal_plan_items (household_id, plan_date, meal, recipe_id) values ('{HID}','2026-12-15','dinner','{R_SP}')", S, "only shared recipes")
+    expect_error("32c. 其他家的人無法改我們的菜單", f"insert into public.meal_plan_items (household_id, plan_date, meal, custom_title) values ('{HID}','2026-12-15','dinner','x')", X, "row-level security")
+
 passed = sum(1 for _, ok in results if ok)
 print(f"\n{passed}/{len(results)} PASS")
 sys.exit(0 if passed == len(results) else 1)

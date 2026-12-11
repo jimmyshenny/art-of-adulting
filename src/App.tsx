@@ -10,6 +10,7 @@ import { AuthPage } from './pages/AuthPage'
 import { ComingSoonPage } from './pages/ComingSoonPage'
 import { FinancePage } from './pages/FinancePage'
 import { LifePage } from './pages/LifePage'
+import { CookingPage } from './pages/CookingPage'
 import { HomePage } from './pages/HomePage'
 import { OnboardingPage } from './pages/OnboardingPage'
 import { ResetPasswordPage } from './pages/ResetPasswordPage'
@@ -58,6 +59,8 @@ function SignedInApp() {
         <FinancePage />
       ) : view === 'life' ? (
         <LifePage />
+      ) : view === 'cooking' ? (
+        <CookingPage />
       ) : (
         <ComingSoonPage view={view} />
       )}
