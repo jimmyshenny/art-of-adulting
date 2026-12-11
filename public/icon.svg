@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect width="512" height="512" fill="#221B17"/>
-  <rect x="36" y="36" width="440" height="440" fill="none" stroke="#8A634B" stroke-width="3"/>
-  <text x="256" y="318" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="210" font-style="italic" fill="#B58A68">J&amp;S</text>
-  <line x1="176" y1="370" x2="336" y2="370" stroke="#8A634B" stroke-width="3"/>
+  <rect width="512" height="512" fill="#F0E6D5"/>
+  <rect x="36" y="36" width="440" height="440" fill="none" stroke="#A36A5D" stroke-width="3"/>
+  <text x="256" y="318" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="210" font-style="italic" fill="#713D3D">J&amp;S</text>
+  <line x1="176" y1="370" x2="336" y2="370" stroke="#A36A5D" stroke-width="3"/>
 </svg>

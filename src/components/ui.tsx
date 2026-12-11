@@ -185,8 +185,8 @@ export function Modal({
   if (!open) return null
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-6" role="dialog" aria-modal="true" aria-label={title}>
-      <div className="animate-fade absolute inset-0 bg-black/60" onClick={onClose} />
-      <div className="animate-sheet relative flex max-h-[92dvh] w-full flex-col rounded-t-2xl border-t border-ink/10 bg-paper shadow-2xl shadow-black/50 sm:border sm:max-w-lg sm:rounded-2xl">
+      <div className="animate-fade absolute inset-0 bg-ink/40" onClick={onClose} />
+      <div className="animate-sheet relative flex max-h-[92dvh] w-full flex-col rounded-t-2xl border-t border-ink/10 bg-paper shadow-2xl shadow-ink/25 sm:border sm:max-w-lg sm:rounded-2xl">
         <div className="flex items-start justify-between gap-4 border-b hairline px-5 pb-3 pt-5">
           <div>
             {eyebrow && <p className="eyebrow mb-1">{eyebrow}</p>}
@@ -284,8 +284,8 @@ export function EmptyState({ title, en, body, action }: { title: string; en?: st
 export function Badge({ children, tone = 'neutral' }: { children: ReactNode; tone?: 'neutral' | 'shared' | 'personal' | 'warn' | 'high' }) {
   const tones = {
     neutral: 'border-ink/15 text-ink/60',
-    shared: 'border-sage/60 bg-sage/15 text-sage-dark',
-    personal: 'border-wood/50 bg-wood/10 text-olive',
+    shared: 'border-sage/50 bg-sage/12 text-sage-dark',
+    personal: 'border-ink/25 bg-ink/5 text-ink/70',
     warn: 'border-clay/40 bg-clay/10 text-clay',
     high: 'border-clay/40 text-clay',
   }
