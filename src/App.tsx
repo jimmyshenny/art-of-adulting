@@ -7,7 +7,7 @@ import { AuthProvider, useAuth } from './context/AuthContext'
 import { HouseholdProvider, useHousehold } from './context/HouseholdContext'
 import { configError } from './lib/supabase'
 import { AuthPage } from './pages/AuthPage'
-import { ComingSoonPage } from './pages/ComingSoonPage'
+import { GrowPage } from './pages/GrowPage'
 import { FinancePage } from './pages/FinancePage'
 import { LifePage } from './pages/LifePage'
 import { CookingPage } from './pages/CookingPage'
@@ -65,7 +65,7 @@ function SignedInApp() {
       ) : view === 'insurance' ? (
         <InsurancePage />
       ) : (
-        <ComingSoonPage view={view} />
+        <GrowPage />
       )}
     </Layout>
   )

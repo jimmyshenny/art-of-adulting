@@ -198,6 +198,32 @@ if has3b == "1":
     run(f"insert into public.insurance_review_items (policy_id, kind, body) values ('{P_SP}','question','理賠要多久？')", S)
     expect_value("42. Jimmy 看不到 Shenny 個人保單的待確認事項", "select count(*) from public.insurance_review_items", J, 0)
 
+
+# ---------- Phase 4（有執行 phase4_grow.sql 才測） ----------
+code, has4, _ = run("select count(*) from information_schema.tables where table_name='qualities'", None, None)
+if has4 == "1":
+    print("\n== Phase 4 Grow Together ==")
+    _, Q1, _ = ins("qualities", {"household_id": f"'{HID}'", "title": "'耐心'"}, S)
+    expect_value("50. Jimmy 看得到共同的特質庫", "select count(*) from public.qualities", J, 1)
+    expect_value("50b. 其他家的人看不到我們的特質庫", "select count(*) from public.qualities", X, 0)
+    expect_error("50c. 研讀資料只接受 https 連結", f"insert into public.study_resources (household_id, title, url) values ('{HID}','x','javascript:alert(1)')", S, "check constraint")
+    _, QX, _ = ins("qualities", {"household_id": f"'{HIDX}'", "title": "'x'"}, X)
+    expect_error("50d. 不能把別家的特質掛到我們的資料", f"insert into public.study_resources (household_id, quality_id, title) values ('{HID}','{QX}','x')", S, "quality not found")
+    ins("study_notes", {"household_id": f"'{HID}'", "quality_id": f"'{Q1}'", "visibility": "'personal'", "body": "'我的心得'"}, S)
+    ins("study_notes", {"household_id": f"'{HID}'", "quality_id": f"'{Q1}'", "visibility": "'shared'", "body": "'一起的心得'"}, S)
+    expect_value("51. Jimmy 看不到 Shenny 的個人心得", "select count(*) from public.study_notes where body='我的心得'", J, 0)
+    expect_value("51b. Jimmy 看得到共同心得", "select count(*) from public.study_notes where body='一起的心得'", J, 1)
+    _, C1, _ = ins("practice_challenges", {"household_id": f"'{HID}'", "quality_id": f"'{Q1}'", "week_start": "'2026-12-07'", "theme": "'耐心'"}, S)
+    expect_error("52. 每週主題必須從星期一開始", f"insert into public.practice_challenges (household_id, week_start, theme) values ('{HID}','2026-12-09','x')", S, "check constraint")
+    _, R1, _ = ins("practice_records", {"challenge_id": f"'{C1}'", "household_id": f"'{HID}'", "record_date": "'2026-12-08'", "reflection": "'有先聽完再回應'"}, S)
+    expect_value("53. 實踐紀錄預設只有自己看得到", "select count(*) from public.practice_records", J, 0)
+    run(f"update public.practice_records set visibility='shared' where id='{R1}'", S)
+    expect_value("53b. 本人選擇分享後，另一半才看得到", "select count(*) from public.practice_records", J, 1)
+    run(f"update public.practice_records set reflection='被改了' where id='{R1}'", J)
+    expect_value("53c. 另一半不能修改你分享的紀錄", f"select reflection from public.practice_records where id='{R1}'", S, "有先聽完再回應")
+    expect_error("53d. 不能替另一半新增實踐紀錄", f"insert into public.practice_records (challenge_id, household_id, owner_id, record_date) values ('{C1}','{HID}','{S}','2026-12-09')", J, "permission denied")
+    expect_error("53e. 其他家的人無法寫入我們的實踐主題", f"insert into public.practice_records (challenge_id, household_id, record_date) values ('{C1}','{HIDX}','2026-12-09')", X, "challenge not found")
+
 passed = sum(1 for _, ok in results if ok)
 print(f"\n{passed}/{len(results)} PASS")
 sys.exit(0 if passed == len(results) else 1)

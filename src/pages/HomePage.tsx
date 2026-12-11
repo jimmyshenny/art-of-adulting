@@ -84,9 +84,6 @@ export function HomePage({ setView }: { setView: (v: View) => void }) {
     { label: 'Add Note', zh: '寫筆記', icon: NotebookPen, onClick: () => (setLifeIntent('note'), setView('life')) },
   ]
 
-  const comingRows: { label: string; zh: string; view: View; phase: number; icon: typeof Wallet }[] = [
-    { label: 'Grow Together', zh: '一起成長', view: 'grow', phase: 4, icon: Sprout },
-  ]
 
   return (
     <div className="space-y-10">
@@ -199,20 +196,14 @@ export function HomePage({ setView }: { setView: (v: View) => void }) {
             </button>
           </section>
 
-          {/* 即將開放 */}
-          <section aria-label="即將開放">
-            <ul className="divide-y divide-ink/10 border-y hairline">
-              {comingRows.map(({ label, zh, view, phase, icon: Icon }) => (
-                <li key={view}>
-                  <button type="button" onClick={() => setView(view)} className="flex w-full items-center gap-3 py-3 text-left text-ink/55 hover:text-ink">
-                    <Icon className="size-4 text-wood" aria-hidden />
-                    <span className="text-[15px]">{zh}</span>
-                    <span className="font-serif text-sm italic text-olive/80">{label}</span>
-                    <span className="ml-auto whitespace-nowrap text-xs text-olive">Phase {phase} 開放</span>
-                  </button>
-                </li>
-              ))}
-            </ul>
+          {/* 一起成長 */}
+          <section aria-label="一起成長">
+            <button type="button" onClick={() => setView('grow')} className="flex w-full items-center gap-3 border-b hairline pb-4 text-left">
+              <Sprout className="size-4 text-wood" aria-hidden />
+              <span className="text-[15px]">一起成長</span>
+              <span className="font-serif text-sm italic text-olive/80">Grow Together</span>
+              <ChevronRight className="ml-auto size-4 text-ink/40" />
+            </button>
           </section>
         </div>
       </div>
