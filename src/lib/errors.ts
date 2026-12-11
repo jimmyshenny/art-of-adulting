@@ -20,6 +20,10 @@ const MAP: [RegExp, string][] = [
   [/relation .* does not exist|Could not find the (table|function)|schema cache/i, '資料庫還沒更新：請先在 Supabase 執行最新的 SQL。'],
   [/fixed expense not found/i, '找不到這個固定支出，可能已被刪除。'],
   [/personal_payer/i, '個人支出的付款人只能是自己。'],
+  [/insured person must be a household member/i, '被保險人必須是家庭成員。'],
+  [/Payload too large|exceeded the maximum allowed size|entity too large/i, '檔案太大，單一檔案請在 10 MB 以內。'],
+  [/mime type .* not supported|invalid mime/i, '只能上傳 PDF 或照片（JPG、PNG、HEIC）。'],
+  [/invalid file path/i, '檔案路徑不正確，請重新上傳。'],
   [/row-level security|permission denied/i, '沒有權限執行這個操作。'],
   [/violates check constraint/i, '內容格式或長度不符合規定。'],
 ]
@@ -32,5 +36,7 @@ export function toMessage(err: unknown): string {
         ? String((err as { message: unknown }).message)
         : ''
   for (const [re, msg] of MAP) if (re.test(raw)) return msg
+  // 我們自己丟出的中文訊息直接顯示
+  if (/[\u4e00-\u9fff]/.test(raw)) return raw
   return '發生錯誤，請稍後再試一次。'
 }

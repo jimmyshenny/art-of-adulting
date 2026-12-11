@@ -167,6 +167,37 @@ if has3a == "1":
     expect_error("32b. 個人食譜不能放進共同菜單", f"insert into public.meal_plan_items (household_id, plan_date, meal, recipe_id) values ('{HID}','2026-12-15','dinner','{R_SP}')", S, "only shared recipes")
     expect_error("32c. 其他家的人無法改我們的菜單", f"insert into public.meal_plan_items (household_id, plan_date, meal, custom_title) values ('{HID}','2026-12-15','dinner','x')", X, "row-level security")
 
+
+# ---------- Phase 3b（有執行 phase3b_insurance.sql 才測） ----------
+code, has3b, _ = run("select count(*) from information_schema.tables where table_name='insurance_policies'", None, None)
+if has3b == "1":
+    print("\n== Phase 3b 保險與文件 ==")
+    _, P_SP, _ = ins("insurance_policies", {"household_id": f"'{HID}'", "visibility": "'personal'", "insurer": "'A 人壽'", "name": "'S 醫療險'", "policy_number": "'P123456'", "insured_id": f"'{S}'"}, S)
+    _, P_SH, _ = ins("insurance_policies", {"household_id": f"'{HID}'", "visibility": "'shared'", "insurer": "'B 產險'", "name": "'住宅火險'"}, S)
+    expect_value("40. Jimmy 看不到 Shenny 的個人保單", f"select count(*) from public.insurance_policies where id='{P_SP}'", J, 0)
+    expect_value("40b. Jimmy 看得到共同保單", f"select count(*) from public.insurance_policies where id='{P_SH}'", J, 1)
+    expect_value("40c. 其他家的人看不到我們的保單", "select count(*) from public.insurance_policies", X, 0)
+    expect_error("40d. 被保險人必須是家庭成員", f"insert into public.insurance_policies (household_id, insurer, name, insured_id) values ('{HID}','x','x','{X}')", S, "household member")
+    _, F_X, _ = ins("fixed_expenses", {"household_id": f"'{HIDX}'", "visibility": "'shared'", "name": "'x'", "amount": "1", "next_due": "'2027-01-01'"}, X)
+    expect_error("40e. 不能連到別家的固定支出", f"update public.insurance_policies set fixed_expense_id='{F_X}' where id='{P_SH}'", S, "fixed expense not found")
+    path_sp = f"{HID}/{P_SP}/a.pdf"
+    path_sh = f"{HID}/{P_SH}/b.pdf"
+    run(f"insert into storage.objects (bucket_id, name) values ('insurance-docs','{path_sp}')", S)
+    run(f"insert into public.insurance_documents (policy_id, file_path, file_name, mime_type, size_bytes) values ('{P_SP}','{path_sp}','a.pdf','application/pdf',100)", S)
+    expect_value("41. Shenny 可以上傳自己保單的文件", f"select count(*) from storage.objects where name='{path_sp}'", S, 1)
+    expect_value("41b. Jimmy 讀不到 Shenny 個人保單的檔案", f"select count(*) from storage.objects where name='{path_sp}'", J, 0)
+    expect_value("41c. Jimmy 讀不到 Shenny 個人保單的文件紀錄", "select count(*) from public.insurance_documents", J, 0)
+    expect_error("41d. Jimmy 無法上傳到 Shenny 的個人保單", f"insert into storage.objects (bucket_id, name) values ('insurance-docs','{HID}/{P_SP}/x.pdf')", J, "row-level security")
+    expect_error("41e. 其他家的人無法上傳到我們的共同保單", f"insert into storage.objects (bucket_id, name) values ('insurance-docs','{path_sh}')", X, "row-level security")
+    expect_error("41f. 亂寫的路徑一律拒絕", "insert into storage.objects (bucket_id, name) values ('insurance-docs','../../etc/passwd')", S, "row-level security")
+    expect_error("41g. 文件紀錄的路徑必須和保單相符", f"insert into public.insurance_documents (policy_id, file_path, file_name, mime_type, size_bytes) values ('{P_SH}','{path_sp}','a.pdf','application/pdf',100)", S, "invalid file path")
+    expect_error("41h. 不接受 PDF 和圖片以外的檔案", f"insert into public.insurance_documents (policy_id, file_path, file_name, mime_type, size_bytes) values ('{P_SH}','{HID}/{P_SH}/x.exe','x.exe','application/x-msdownload',100)", S, "check constraint")
+    code, out, err = run("select count(*) from storage.objects", None, "anon")
+    check("41i. 未登入者讀不到任何檔案", code != 0 or out == "0", err or out)
+    expect_value("41j. bucket 是私人的（沒有公開網址）", "select public from storage.buckets where id='insurance-docs'", None, "f", role=None)
+    run(f"insert into public.insurance_review_items (policy_id, kind, body) values ('{P_SP}','question','理賠要多久？')", S)
+    expect_value("42. Jimmy 看不到 Shenny 個人保單的待確認事項", "select count(*) from public.insurance_review_items", J, 0)
+
 passed = sum(1 for _, ok in results if ok)
 print(f"\n{passed}/{len(results)} PASS")
 sys.exit(0 if passed == len(results) else 1)

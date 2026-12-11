@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { CalendarClock, ChevronRight, CookingPot, NotebookPen, Plus, Receipt, ShieldCheck, ShoppingBasket, Wallet } from 'lucide-react'
+import { CalendarClock, ChevronRight, CookingPot, NotebookPen, Plus, Receipt, ShoppingBasket, Sprout, Wallet } from 'lucide-react'
 import { SectionHeader, cx } from '../components/ui'
 import type { View } from '../components/Layout'
 import { useHousehold } from '../context/HouseholdContext'
@@ -85,7 +85,7 @@ export function HomePage({ setView }: { setView: (v: View) => void }) {
   ]
 
   const comingRows: { label: string; zh: string; view: View; phase: number; icon: typeof Wallet }[] = [
-    { label: 'Insurance & admin', zh: '保險與行政', view: 'insurance', phase: 3, icon: ShieldCheck },
+    { label: 'Grow Together', zh: '一起成長', view: 'grow', phase: 4, icon: Sprout },
   ]
 
   return (

@@ -40,16 +40,16 @@
 | 3 | 未登入者讀不到任何資料表 | NOT TESTED |
 | 4 | 其他家的使用者讀不到我們的共同任務 | NOT TESTED |
 | 5 | 改 ID 也無法修改別人的個人任務 | NOT TESTED |
-| 6 | 保險文件無公開網址（Phase 3） | NOT TESTED |
+| 6 | 保險文件無公開網址 | 本機模擬 PASS；線上待測 |
 | 7 | 無法自行修改成員、owner 或 household_id | NOT TESTED |
 | 8 | GitHub 與前端 bundle 沒有 Secret key | 自動掃描（每次部署） |
 | 9 | 所有資料表都有 RLS（Supabase Security Advisor） | NOT TESTED |
 | 10 | 重設密碼與邀請連結：過期、重複使用會失敗 | NOT TESTED |
 
-## C2. 本機模擬測試（2026/12/11，Phase 1 + 2a + 2b + 3a）
+## C2. 本機模擬測試（2026/12/11，Phase 1 + 2a + 2b + 3a + 3b）
 
 用 PostgreSQL 16 模擬 Supabase 的 `auth.uid()`、`anon`、`authenticated` 角色，實際執行 phase1.sql 與 phase2a_finances.sql，
-再用 4 個假帳號（Shenny、Jimmy、其他家的人、新帳號）測試：**55/55 PASS**。
+再用 4 個假帳號（Shenny、Jimmy、其他家的人、新帳號）測試：**71/71 PASS**。
 測試程式：`supabase/tests/security_tests.py`。
 
 涵蓋：個人支出／待辦／固定支出／預算互相看不到、未登入讀不到、其他家讀不到也寫不進、改 ID 改不到、
@@ -57,7 +57,8 @@
 無法自己加成員或升級成 owner、邀請碼用過／過期／亂猜都無效、讀不到邀請碼雜湊、
 繳費函式不能動別人的個人項目、自動扣款不會重複記帳、
 採買清單只有家庭成員看得到、個人筆記另一半看不到、重複任務完成後只產生一次下一筆、
-個人食譜和它的食材另一半看不到、個人食譜不能放進共同菜單、不能冒用別人的名義評分。
+個人食譜和它的食材另一半看不到、個人食譜不能放進共同菜單、不能冒用別人的名義評分、
+個人保單／文件／待確認事項另一半看不到、保單文件 bucket 為私人、無法上傳到別人的保單、亂寫的檔案路徑一律拒絕、只接受 PDF 與圖片。
 
 注意：這是本機模擬，不等於線上 Supabase 已通過。上線前仍要用兩個真實帳號做 C 表的測試。
 
