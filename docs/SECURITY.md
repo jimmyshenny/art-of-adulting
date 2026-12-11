@@ -35,16 +35,24 @@
 
 | # | 測試 | 狀態 |
 |---|---|---|
-| 1 | Jimmy 看不到 Shenny 的「只有我」任務 | NOT TESTED |
-| 2 | Shenny 看不到 Jimmy 的「只有我」任務 | NOT TESTED |
+| 1 | 另一個帳號看不到 Shenny 的「只有我」資料 | PASS（2026/12/11，用測試帳號實測） |
+| 2 | Shenny 看不到另一個帳號的「只有我」資料 | 本機模擬 PASS；Jimmy 加入後再確認 |
 | 3 | 未登入者讀不到任何資料表 | NOT TESTED |
 | 4 | 其他家的使用者讀不到我們的共同任務 | NOT TESTED |
 | 5 | 改 ID 也無法修改別人的個人任務 | NOT TESTED |
 | 6 | 保險文件無公開網址 | 本機模擬 PASS；線上待測 |
 | 7 | 無法自行修改成員、owner 或 household_id | NOT TESTED |
 | 8 | GitHub 與前端 bundle 沒有 Secret key | 自動掃描（每次部署） |
-| 9 | 所有資料表都有 RLS（Supabase Security Advisor） | NOT TESTED |
+| 9 | 所有資料表都有 RLS（Supabase Security Advisor） | PASS：0 errors（2026/12/11） |
 | 10 | 重設密碼與邀請連結：過期、重複使用會失敗 | NOT TESTED |
+
+## C1. Security Advisor 警告說明（2026/12/11：0 errors、15 warnings）
+
+| 警告 | 處理 |
+|---|---|
+| `rls_auto_enable()` 可被呼叫（2 個） | 已修正：phase5_hardening.sql 收回執行權限（自動啟用 RLS 照常運作） |
+| Signed-In Users Can Execute SECURITY DEFINER（12 個） | 刻意保留。這些是登入者本來就要用的功能（建立家、邀請、加入、已繳記帳、自動扣款），或 RLS 判斷權限要用的函式；每個函式內部都會自己檢查身分，本機測試 89 項通過 |
+| Leaked Password Protection Disabled | 免費方案無法開啟（Pro 方案才有）。目前用前端規則：至少 10 字元、要有英文和數字 |
 
 ## C2. 本機模擬測試（2026/12/11，Phase 1 ~ 4）
 
