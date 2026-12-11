@@ -344,6 +344,30 @@ function AccountCard() {
   const [sending, setSending] = useState(false)
   const [confirmOut, setConfirmOut] = useState(false)
 
+  const [pwOpen, setPwOpen] = useState(false)
+  const [pw, setPw] = useState('')
+  const [pw2, setPw2] = useState('')
+  const [pwSaving, setPwSaving] = useState(false)
+
+  async function changePassword(e: FormEvent) {
+    e.preventDefault()
+    if (pw.length < 10 || !/[A-Za-z]/.test(pw) || !/\d/.test(pw)) return toast('密碼至少 10 個字元，並同時包含英文字母與數字。', 'error')
+    if (pw !== pw2) return toast('兩次輸入的密碼不一樣。', 'error')
+    setPwSaving(true)
+    try {
+      const { error } = await supabase.auth.updateUser({ password: pw })
+      if (error) throw error
+      toast('密碼已更新')
+      setPwOpen(false)
+      setPw('')
+      setPw2('')
+    } catch (err) {
+      toast(toMessage(err), 'error')
+    } finally {
+      setPwSaving(false)
+    }
+  }
+
   async function sendReset() {
     if (!user?.email) return
     setSending(true)
@@ -372,6 +396,9 @@ function AccountCard() {
         </li>
       </ul>
       <div className="flex flex-wrap gap-2">
+        <Button variant="secondary" onClick={() => setPwOpen(true)}>
+          修改密碼
+        </Button>
         <Button variant="secondary" onClick={sendReset} loading={sending}>
           寄送重設密碼信
         </Button>
@@ -379,6 +406,15 @@ function AccountCard() {
           <LogOut className="size-4" /> 登出
         </Button>
       </div>
+      <Modal open={pwOpen} onClose={() => setPwOpen(false)} eyebrow="Password" title="修改密碼">
+        <form onSubmit={changePassword} className="space-y-4" noValidate>
+          <Field label="新密碼" type="password" value={pw} onChange={(e) => setPw(e.target.value)} autoComplete="new-password" hint="至少 10 個字元，包含英文字母與數字。" />
+          <Field label="再輸入一次" type="password" value={pw2} onChange={(e) => setPw2(e.target.value)} autoComplete="new-password" />
+          <Button type="submit" loading={pwSaving}>
+            更新密碼
+          </Button>
+        </form>
+      </Modal>
       <ConfirmDialog
         open={confirmOut}
         title="要登出嗎？"
