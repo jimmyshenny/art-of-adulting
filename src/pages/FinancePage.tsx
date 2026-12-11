@@ -120,7 +120,7 @@ export function FinancePage() {
         <div className="border-y hairline py-5">
           <p className="eyebrow">Spent this month</p>
           <div className="mt-2 flex flex-wrap items-baseline gap-x-3">
-            <p className="font-serif text-[44px] leading-none">{money(s.total)}</p>
+            <p className="font-sans font-semibold tabular-nums text-[44px] leading-none">{money(s.total)}</p>
             {delta !== null && (
               <p className={cx('text-sm', delta > 0 ? 'text-clay' : 'text-sage-dark')}>
                 比上個月 {delta > 0 ? '+' : ''}
@@ -133,7 +133,7 @@ export function FinancePage() {
               <p className="flex items-center gap-1 text-xs text-ink/70">
                 <Users className="size-3" /> 共同支出
               </p>
-              <p className="mt-0.5 font-serif text-2xl">{money(s.shared)}</p>
+              <p className="mt-0.5 font-sans font-semibold tabular-nums text-2xl">{money(s.shared)}</p>
               {sharedBudget && (
                 <div className="mt-2 space-y-1">
                   <Bar value={s.shared} max={sharedBudget.amount} over={s.shared > sharedBudget.amount} />
@@ -149,7 +149,7 @@ export function FinancePage() {
               <p className="flex items-center gap-1 text-xs text-ink/70">
                 <Lock className="size-3" /> 我的個人支出
               </p>
-              <p className="mt-0.5 font-serif text-2xl">{money(s.mine)}</p>
+              <p className="mt-0.5 font-sans font-semibold tabular-nums text-2xl">{money(s.mine)}</p>
               {myBudget && (
                 <div className="mt-2 space-y-1">
                   <Bar value={s.mine} max={myBudget.amount} over={s.mine > myBudget.amount} />
@@ -316,7 +316,7 @@ export function FinancePage() {
                             {e.fixed_expense_id && <span>· 固定支出</span>}
                           </p>
                         </div>
-                        <span className="shrink-0 font-serif text-lg tabular-nums">{money(e.amount)}</span>
+                        <span className="shrink-0 font-sans font-semibold tabular-nums text-lg tabular-nums">{money(e.amount)}</span>
                       </button>
                     </li>
                   ))}

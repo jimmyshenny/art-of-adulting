@@ -2,8 +2,8 @@
 
 @theme {
   /* 淺色主題 · 霧藍 × 沙色（加深版：顏色更濃、文字接近深咖） */
-  --color-cream: #F0E8D9;      /* 背景（沙色） */
-  --color-paper: #FBF8F2;      /* 卡片、輸入框 */
+  --color-cream: #FFFFFF;      /* 背景（白） */
+  --color-paper: #F8F5EF;      /* 卡片、輸入框（淡沙色，和白底做出層次） */
   --color-linen: #D4C5AC;      /* 沙色：標籤、頭像底色 */
   --color-sage: #6F8790;       /* 霧藍：共同資料標籤 */
   --color-sage-dark: #2F4A56;  /* 共同標籤文字 */

@@ -81,7 +81,7 @@ export function Layout({ view, setView, children }: { view: View; setView: (v: V
                   active ? 'border-olive text-ink' : 'border-transparent text-ink/70 hover:text-ink',
                 )}
               >
-                <span className="w-5 font-serif text-sm text-wood/80">{String(i + 1).padStart(2, '0')}</span>
+                <span className="w-5 font-sans font-semibold tabular-nums text-sm text-wood/80">{String(i + 1).padStart(2, '0')}</span>
                 <Icon className={cx('size-4', active ? 'text-olive' : 'text-ink/55')} aria-hidden />
                 <span className="whitespace-nowrap text-[15px] font-medium">{zh}</span>
                 <span className="ml-auto whitespace-nowrap pr-1 font-serif text-[13px] italic text-ink/50">{label}</span>

@@ -232,7 +232,7 @@ function BudgetPlanner({ open, start, recipesApi, plan, onClose }: { open: boole
             <div className="mb-2 flex items-baseline justify-between border-b hairline pb-2">
               <p className="text-sm font-medium">建議菜單</p>
               <p className="text-sm tabular-nums">
-                這週合計約 <span className="font-serif text-xl">{money(result.total)}</span> / {money(Number(budget))}
+                這週合計約 <span className="font-sans font-semibold tabular-nums text-xl">{money(result.total)}</span> / {money(Number(budget))}
               </p>
             </div>
             {result.proposals.length === 0 ? (
@@ -399,7 +399,7 @@ function WeekPlan({ recipesApi }: { recipesApi: RecipesApi }) {
           </button>
         </div>
         <p className="text-sm text-ink/72">
-          約 <span className="font-serif text-lg text-ink">{money(weekCost)}</span>
+          約 <span className="font-sans font-semibold tabular-nums text-lg text-ink">{money(weekCost)}</span>
         </p>
       </div>
       <div className="mb-5 grid grid-cols-2 gap-2">
@@ -423,7 +423,7 @@ function WeekPlan({ recipesApi }: { recipesApi: RecipesApi }) {
             return (
               <li key={d} className={cx('flex gap-3 border-b hairline py-3', d < today && 'opacity-55')}>
                 <div className="w-14 shrink-0 pt-0.5">
-                  <p className={cx('font-serif text-xl leading-none', isToday && 'text-olive')}>{formatShort(d).split('（')[0]}</p>
+                  <p className={cx('font-sans font-semibold tabular-nums text-xl leading-none', isToday && 'text-olive')}>{formatShort(d).split('（')[0]}</p>
                   <p className={cx('mt-1 text-xs', isToday ? 'font-medium text-olive' : 'text-ink/60')}>{isToday ? '今天' : `週${formatShort(d).slice(-2, -1)}`}</p>
                 </div>
                 <div className="min-w-0 flex-1 space-y-1.5">

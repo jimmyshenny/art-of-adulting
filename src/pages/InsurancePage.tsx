@@ -40,7 +40,7 @@ export function InsurancePage() {
             <p className="eyebrow">Next premium</p>
             {upcoming ? (
               <>
-                <p className={cx('mt-1.5 font-serif text-[30px] leading-none', daysFromToday(upcoming.due) < 0 && 'text-clay')}>
+                <p className={cx('mt-1.5 font-sans font-semibold tabular-nums text-[30px] leading-none', daysFromToday(upcoming.due) < 0 && 'text-clay')}>
                   {formatShort(upcoming.due).split('（')[0]} <span className="text-base text-ink/70">{relativeDue(upcoming.due)}</span>
                 </p>
                 <p className="mt-1.5 text-sm text-ink/75">
@@ -59,15 +59,15 @@ export function InsurancePage() {
         <div className="mt-4 flex gap-8 text-sm">
           <div>
             <p className="text-ink/70">保單</p>
-            <p className="font-serif text-2xl">{api.policies.length}</p>
+            <p className="font-sans font-semibold tabular-nums text-2xl">{api.policies.length}</p>
           </div>
           <div>
             <p className="text-ink/70">每年保費</p>
-            <p className="font-serif text-2xl">{money(yearly)}</p>
+            <p className="font-sans font-semibold tabular-nums text-2xl">{money(yearly)}</p>
           </div>
           <div>
             <p className="text-ink/70">平均每月</p>
-            <p className="font-serif text-2xl">{money(yearly / 12)}</p>
+            <p className="font-sans font-semibold tabular-nums text-2xl">{money(yearly / 12)}</p>
           </div>
         </div>
       </section>

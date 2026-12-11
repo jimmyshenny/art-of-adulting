@@ -141,7 +141,7 @@ export function RecipeDetail({ recipe, api, onClose, onEdit }: { recipe: Recipe 
                 <ol className="space-y-5">
                   {detail.steps.map((s, i) => (
                     <li key={s.id ?? i} className="flex gap-3">
-                      <span className="w-7 shrink-0 font-serif text-2xl leading-none text-wood">{i + 1}</span>
+                      <span className="w-7 shrink-0 font-sans font-semibold tabular-nums text-2xl leading-none text-wood">{i + 1}</span>
                       <div className="min-w-0 flex-1">
                         <p className="whitespace-pre-line text-[17px] leading-relaxed">{s.body}</p>
                         {(s.heat || s.minutes != null) && (

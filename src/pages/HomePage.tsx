@@ -17,7 +17,7 @@ import { useMealPlan, useRecipes } from '../features/cooking/useCooking'
 function Stat({ value, label, tone }: { value: number; label: string; tone?: 'warn' }) {
   return (
     <div className="border-l hairline px-4 first:border-l-0 first:pl-0">
-      <p className={cx('font-serif text-[34px] leading-none', tone === 'warn' && value > 0 ? 'text-clay' : 'text-ink')}>{value}</p>
+      <p className={cx('font-sans font-semibold tabular-nums text-[34px] leading-none', tone === 'warn' && value > 0 ? 'text-clay' : 'text-ink')}>{value}</p>
       <p className="mt-1.5 text-xs text-ink/70">{label}</p>
     </div>
   )
@@ -126,7 +126,7 @@ export function HomePage({ setView }: { setView: (v: View) => void }) {
                 {upcoming.map((u) => (
                   <li key={u.id} className="flex gap-4 border-b hairline py-3 last:border-b-0">
                     <div className="w-16 shrink-0">
-                      <p className={cx('font-serif text-xl leading-none', u.overdue && 'text-clay')}>{formatShort(u.date).split('（')[0]}</p>
+                      <p className={cx('font-sans font-semibold tabular-nums text-xl leading-none', u.overdue && 'text-clay')}>{formatShort(u.date).split('（')[0]}</p>
                       <p className="mt-1 text-[11px] text-ink/60">{relativeDue(u.date)}</p>
                     </div>
                     <button type="button" disabled={!u.bill} onClick={() => setView('finances')} className="min-w-0 text-left disabled:cursor-default">
@@ -170,7 +170,7 @@ export function HomePage({ setView }: { setView: (v: View) => void }) {
                 <p className="eyebrow">Monthly budget · 本月共同支出</p>
                 <ChevronRight className="size-4 text-ink/55" />
               </div>
-              <p className="mt-1.5 font-serif text-[28px] leading-none">
+              <p className="mt-1.5 font-sans font-semibold tabular-nums text-[28px] leading-none">
                 {money(sharedSpent)}
                 {sharedBudget && <span className="text-base text-ink/60"> / {money(sharedBudget.amount)}</span>}
               </p>

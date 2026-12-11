@@ -55,14 +55,14 @@ function PlanForm({ plan, month, api, onDone }: { plan?: GrowthPlan; month: stri
     <form onSubmit={submit} className="space-y-7" noValidate>
       <div>
         <p className="mb-1.5 flex items-baseline gap-2 font-medium">
-          <span className="font-serif text-xl text-wood">1</span> 我想改進的地方
+          <span className="font-sans font-semibold tabular-nums text-xl text-wood">1</span> 我想改進的地方
         </p>
         <TextArea label="寫下自己的弱點" value={weak} onChange={(e) => setWeak(e.target.value)} maxLength={2000} rows={4} placeholder="例如：累的時候說話比較衝、容易拖延、不太會表達感謝…" />
       </div>
 
       <div>
         <p className="mb-2 flex items-baseline gap-2 font-medium">
-          <span className="font-serif text-xl text-wood">2</span> 這個月要培養的特質
+          <span className="font-sans font-semibold tabular-nums text-xl text-wood">2</span> 這個月要培養的特質
         </p>
         <div className="flex flex-wrap gap-2">
           {api.qualities.map((q) => (
@@ -96,7 +96,7 @@ function PlanForm({ plan, month, api, onDone }: { plan?: GrowthPlan; month: stri
 
       <div>
         <p className="mb-1.5 flex items-baseline gap-2 font-medium">
-          <span className="font-serif text-xl text-wood">3</span> 具體想怎麼做（選填）
+          <span className="font-sans font-semibold tabular-nums text-xl text-wood">3</span> 具體想怎麼做（選填）
         </p>
         <TextArea
           label="這個月的小目標"
@@ -433,7 +433,7 @@ function QualityDetail({ quality, api, onClose, onEdit }: { quality: Quality | n
         <ul className="space-y-1.5">
           {items.map((t, i) => (
             <li key={i} className="flex gap-2.5 text-[16px] leading-relaxed">
-              <span className="w-5 shrink-0 font-serif text-wood">{numbered ? i + 1 : '·'}</span>
+              <span className="w-5 shrink-0 font-sans font-semibold tabular-nums text-wood">{numbered ? i + 1 : '·'}</span>
               {t}
             </li>
           ))}

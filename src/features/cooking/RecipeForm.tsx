@@ -238,7 +238,7 @@ export function RecipeForm({ open, recipe, api, onClose, onSaved }: { open: bool
                 {steps.map((s, i) => (
                   <li key={i} className="rounded-lg border border-ink/10 bg-paper/60 p-2.5">
                     <div className="mb-1.5 flex items-center justify-between">
-                      <span className="font-serif text-lg text-wood">{i + 1}</span>
+                      <span className="font-sans font-semibold tabular-nums text-lg text-wood">{i + 1}</span>
                       <div className="flex">
                         <button type="button" onClick={() => setSteps((l) => move(l, i, -1))} className="grid size-8 place-items-center text-ink/55 hover:text-ink" aria-label="上移">
                           <ArrowUp className="size-4" />

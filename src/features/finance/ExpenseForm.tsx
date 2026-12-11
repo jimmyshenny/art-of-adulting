@@ -155,7 +155,7 @@ export function ExpenseForm({
               金額
             </label>
             <div className="flex items-baseline gap-2 border-b-2 border-ink/20 pb-1 focus-within:border-olive">
-              <span className="font-serif text-xl text-ink/65">NT$</span>
+              <span className="font-sans font-semibold tabular-nums text-xl text-ink/65">NT$</span>
               <input
                 id="amount"
                 inputMode="numeric"
@@ -164,7 +164,7 @@ export function ExpenseForm({
                 value={d.amount}
                 onChange={(e) => set('amount', e.target.value.replace(/[^\d,]/g, ''))}
                 placeholder="0"
-                className="w-full bg-transparent font-serif text-[40px] leading-tight text-ink placeholder:text-ink/25 focus:outline-none"
+                className="w-full bg-transparent font-sans font-semibold tabular-nums text-[40px] leading-tight text-ink placeholder:text-ink/25 focus:outline-none"
               />
             </div>
           </div>
