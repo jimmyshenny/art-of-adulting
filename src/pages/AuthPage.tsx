@@ -90,7 +90,7 @@ export function AuthPage() {
         <div className="space-y-4 text-center">
           <MailCheck className="mx-auto size-8 text-olive" aria-hidden />
           <h1 className="font-serif text-2xl">請到信箱收信</h1>
-          <p className="text-sm leading-relaxed text-ink/70">
+          <p className="text-sm leading-relaxed text-ink/80">
             {sentTo.kind === 'verify' ? '驗證連結' : '重設密碼連結'}已寄到
             <br />
             <span className="font-medium text-ink">{sentTo.email}</span>
@@ -150,7 +150,7 @@ export function AuthPage() {
             hint={mode === 'signup' ? '至少 10 個字元，包含英文字母與數字。' : undefined}
           />
         )}
-        {mode === 'forgot' && <p className="text-sm text-ink/60">輸入註冊時的 Email，我們會寄一封重設密碼的信給你。</p>}
+        {mode === 'forgot' && <p className="text-sm text-ink/72">輸入註冊時的 Email，我們會寄一封重設密碼的信給你。</p>}
 
         {error && (
           <p className="rounded-lg bg-clay/5 px-3.5 py-2.5 text-sm text-clay" role="alert">
@@ -169,7 +169,7 @@ export function AuthPage() {
             <button type="button" className="min-h-10 text-olive underline-offset-4 hover:underline" onClick={() => switchMode('signup')}>
               還沒有帳號？建立一個
             </button>
-            <button type="button" className="min-h-10 text-ink/55 underline-offset-4 hover:underline" onClick={() => switchMode('forgot')}>
+            <button type="button" className="min-h-10 text-ink/70 underline-offset-4 hover:underline" onClick={() => switchMode('forgot')}>
               忘記密碼
             </button>
           </>

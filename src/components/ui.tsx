@@ -46,7 +46,7 @@ export function Button({
 /* ---------------- Form fields ---------------- */
 
 const inputClass =
-  'w-full rounded-lg border border-ink/15 bg-paper px-3.5 py-2.5 text-ink placeholder:text-ink/35 transition-colors focus:border-olive focus:outline-none focus:ring-2 focus:ring-olive/15 disabled:bg-cream disabled:text-ink/50'
+  'w-full rounded-lg border border-ink/15 bg-paper px-3.5 py-2.5 text-ink placeholder:text-ink/50 transition-colors focus:border-olive focus:outline-none focus:ring-2 focus:ring-olive/15 disabled:bg-cream disabled:text-ink/65'
 
 export function Field({
   label,
@@ -61,7 +61,7 @@ export function Field({
         {label}
       </label>
       <input id={id} className={inputClass} aria-invalid={!!error} {...rest} />
-      {error ? <p className="text-xs text-clay">{error}</p> : hint ? <p className="text-xs text-ink/50">{hint}</p> : null}
+      {error ? <p className="text-xs text-clay">{error}</p> : hint ? <p className="text-xs text-ink/65">{hint}</p> : null}
     </div>
   )
 }
@@ -78,7 +78,7 @@ export function TextArea({
         {label}
       </label>
       <textarea id={id} className={cx(inputClass, 'min-h-24 resize-y')} {...rest} />
-      {hint && <p className="text-xs text-ink/50">{hint}</p>}
+      {hint && <p className="text-xs text-ink/65">{hint}</p>}
     </div>
   )
 }
@@ -141,7 +141,7 @@ export function Segmented<T extends string>({
             onClick={() => onChange(o.value)}
             className={cx(
               'inline-flex min-h-9 items-center gap-1.5 rounded-full px-3.5 text-[13px] transition-colors',
-              active ? 'bg-olive text-cream' : 'text-ink/65 hover:text-ink',
+              active ? 'bg-olive text-cream' : 'text-ink/75 hover:text-ink',
             )}
           >
             {o.icon}
@@ -192,7 +192,7 @@ export function Modal({
             {eyebrow && <p className="eyebrow mb-1">{eyebrow}</p>}
             <h2 className="font-serif text-[22px] font-semibold leading-tight">{title}</h2>
           </div>
-          <button type="button" onClick={onClose} className="-mr-2 grid size-10 place-items-center rounded-full text-ink/60 hover:bg-cream" aria-label="關閉">
+          <button type="button" onClick={onClose} className="-mr-2 grid size-10 place-items-center rounded-full text-ink/72 hover:bg-cream" aria-label="關閉">
             <X className="size-5" />
           </button>
         </div>
@@ -247,7 +247,7 @@ export function ConfirmDialog({
 
 export function LoadingBlock({ label = '載入中…' }: { label?: string }) {
   return (
-    <div className="flex items-center gap-2 py-8 text-sm text-ink/50" role="status">
+    <div className="flex items-center gap-2 py-8 text-sm text-ink/65" role="status">
       <Loader2 className="size-4 animate-spin" aria-hidden />
       {label}
     </div>
@@ -275,7 +275,7 @@ export function EmptyState({ title, en, body, action }: { title: string; en?: st
     <div className="border-y border-dashed border-ink/15 px-2 py-8 text-center">
       <p className="font-serif text-lg font-semibold text-ink/80">{title}</p>
       {en && <p className="mt-0.5 font-serif text-sm italic text-olive">{en}</p>}
-      {body && <p className="mx-auto mt-1.5 max-w-xs text-sm text-ink/55">{body}</p>}
+      {body && <p className="mx-auto mt-1.5 max-w-xs text-sm text-ink/70">{body}</p>}
       {action && <div className="mt-4 flex justify-center">{action}</div>}
     </div>
   )
@@ -283,9 +283,9 @@ export function EmptyState({ title, en, body, action }: { title: string; en?: st
 
 export function Badge({ children, tone = 'neutral' }: { children: ReactNode; tone?: 'neutral' | 'shared' | 'personal' | 'warn' | 'high' }) {
   const tones = {
-    neutral: 'border-ink/15 text-ink/60',
+    neutral: 'border-ink/15 text-ink/72',
     shared: 'border-olive/40 bg-olive/12 text-sage-dark',
-    personal: 'border-linen bg-linen/50 text-ink/70',
+    personal: 'border-linen bg-linen/50 text-ink/80',
     warn: 'border-clay/40 bg-clay/10 text-clay',
     high: 'border-clay/40 text-clay',
   }

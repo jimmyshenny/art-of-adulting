@@ -130,14 +130,14 @@ export function FinancePage() {
           </div>
           <div className="mt-4 grid grid-cols-2 gap-4">
             <div>
-              <p className="flex items-center gap-1 text-xs text-ink/55">
+              <p className="flex items-center gap-1 text-xs text-ink/70">
                 <Users className="size-3" /> 共同支出
               </p>
               <p className="mt-0.5 font-serif text-2xl">{money(s.shared)}</p>
               {sharedBudget && (
                 <div className="mt-2 space-y-1">
                   <Bar value={s.shared} max={sharedBudget.amount} over={s.shared > sharedBudget.amount} />
-                  <p className={cx('text-xs', s.shared > sharedBudget.amount ? 'text-clay' : 'text-ink/55')}>
+                  <p className={cx('text-xs', s.shared > sharedBudget.amount ? 'text-clay' : 'text-ink/70')}>
                     {s.shared > sharedBudget.amount
                       ? `超出預算 ${money(s.shared - sharedBudget.amount)}`
                       : `預算 ${money(sharedBudget.amount)}，剩 ${money(sharedBudget.amount - s.shared)}`}
@@ -146,14 +146,14 @@ export function FinancePage() {
               )}
             </div>
             <div>
-              <p className="flex items-center gap-1 text-xs text-ink/55">
+              <p className="flex items-center gap-1 text-xs text-ink/70">
                 <Lock className="size-3" /> 我的個人支出
               </p>
               <p className="mt-0.5 font-serif text-2xl">{money(s.mine)}</p>
               {myBudget && (
                 <div className="mt-2 space-y-1">
                   <Bar value={s.mine} max={myBudget.amount} over={s.mine > myBudget.amount} />
-                  <p className={cx('text-xs', s.mine > myBudget.amount ? 'text-clay' : 'text-ink/55')}>
+                  <p className={cx('text-xs', s.mine > myBudget.amount ? 'text-clay' : 'text-ink/70')}>
                     {s.mine > myBudget.amount ? `超出 ${money(s.mine - myBudget.amount)}` : `剩 ${money(myBudget.amount - s.mine)}`}
                   </p>
                 </div>
@@ -182,7 +182,7 @@ export function FinancePage() {
             <EmptyState title="還沒有固定支出" en="Bills that come every month" body="手機費、國民年金、房租、保險費…加進來，到期前會在首頁提醒。" />
           ) : (
             <>
-              <p className="mb-2 text-xs text-ink/55">平均每月約 {money(fixedMonthly)}</p>
+              <p className="mb-2 text-xs text-ink/70">平均每月約 {money(fixedMonthly)}</p>
               <ul>
                 {activeFixed.map((f) => {
                   const overdue = daysFromToday(f.next_due) < 0
@@ -191,9 +191,9 @@ export function FinancePage() {
                       <button type="button" onClick={() => setEditingFixed(f)} className="min-w-0 flex-1 text-left">
                         <p className="flex items-center gap-1.5 text-[15px]">
                           <span className="truncate">{f.name}</span>
-                          {f.visibility === 'personal' && <Lock className="size-3 shrink-0 text-ink/40" aria-label="只有我" />}
+                          {f.visibility === 'personal' && <Lock className="size-3 shrink-0 text-ink/55" aria-label="只有我" />}
                         </p>
-                        <p className="mt-0.5 text-xs text-ink/55">
+                        <p className="mt-0.5 text-xs text-ink/70">
                           {money(f.amount)} · {cycleLabel(f.cycle)} ·{' '}
                           <span className={cx(overdue && 'font-medium text-clay')}>
                             {formatShort(f.next_due)}
@@ -218,7 +218,7 @@ export function FinancePage() {
             </>
           )}
           {pausedFixed.length > 0 && (
-            <p className="mt-3 text-xs text-ink/45">
+            <p className="mt-3 text-xs text-ink/60">
               暫停中：
               {pausedFixed.map((f, i) => (
                 <button key={f.id} type="button" onClick={() => setEditingFixed(f)} className="underline-offset-2 hover:underline">
@@ -234,7 +234,7 @@ export function FinancePage() {
         <section aria-label="共同支出類別" className="min-w-0">
           <SectionHeader eyebrow="By category" title="共同支出類別" />
           {catRows.length === 0 ? (
-            <p className="py-2 text-sm text-ink/50">這個月還沒有共同支出。</p>
+            <p className="py-2 text-sm text-ink/65">這個月還沒有共同支出。</p>
           ) : (
             <ul className="space-y-3.5">
               {catRows.map((r) => {
@@ -243,9 +243,9 @@ export function FinancePage() {
                   <li key={r.value}>
                     <div className="mb-1 flex items-baseline justify-between gap-3 text-sm">
                       <span>{r.label}</span>
-                      <span className={cx('tabular-nums', over ? 'text-clay' : 'text-ink/70')}>
+                      <span className={cx('tabular-nums', over ? 'text-clay' : 'text-ink/80')}>
                         {money(r.spent)}
-                        {r.budget !== undefined && <span className="text-ink/40"> / {money(r.budget)}</span>}
+                        {r.budget !== undefined && <span className="text-ink/55"> / {money(r.budget)}</span>}
                       </span>
                     </div>
                     <Bar value={r.spent} max={r.budget ?? Math.max(...catRows.map((x) => x.spent))} over={over} />
@@ -291,7 +291,7 @@ export function FinancePage() {
           <div className="space-y-5">
             {groups.map(([date, items]) => (
               <div key={date}>
-                <div className="mb-1 flex items-baseline justify-between border-b hairline pb-1 text-xs text-ink/55">
+                <div className="mb-1 flex items-baseline justify-between border-b hairline pb-1 text-xs text-ink/70">
                   <span>{formatShort(date)}</span>
                   <span className="tabular-nums">{money(items.reduce((t, e) => t + e.amount, 0))}</span>
                 </div>
@@ -301,7 +301,7 @@ export function FinancePage() {
                       <button type="button" onClick={() => setEditingExpense(e)} className="flex w-full items-center gap-3 py-2.5 text-left">
                         <div className="min-w-0 flex-1">
                           <p className="truncate text-[15px]">{e.description || categoryLabel(e.category)}</p>
-                          <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-xs text-ink/55">
+                          <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-xs text-ink/70">
                             {e.visibility === 'shared' ? (
                               <Badge tone="shared">
                                 <Users className="size-3" /> 共同
@@ -325,7 +325,7 @@ export function FinancePage() {
             ))}
           </div>
         )}
-        <p className="mt-6 text-xs text-ink/45">另一半的個人支出只有他自己看得到，不會出現在這裡，也不會算進上面的金額。</p>
+        <p className="mt-6 text-xs text-ink/60">另一半的個人支出只有他自己看得到，不會出現在這裡，也不會算進上面的金額。</p>
       </section>
 
       <ExpenseForm

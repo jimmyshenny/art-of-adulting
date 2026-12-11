@@ -37,7 +37,7 @@ export function ResetPasswordPage() {
     <AuthShell>
       <h1 className="mb-4 font-serif text-2xl">設定新密碼</h1>
       {!session ? (
-        <p className="text-sm text-ink/70">連結已失效，請回到登入頁重新寄一次重設密碼信。</p>
+        <p className="text-sm text-ink/80">連結已失效，請回到登入頁重新寄一次重設密碼信。</p>
       ) : (
         <form onSubmit={submit} className="space-y-4" noValidate>
           <Field label="新密碼" type="password" value={pw} onChange={(e) => setPw(e.target.value)} autoComplete="new-password" hint="至少 10 個字元，包含英文字母與數字。" />

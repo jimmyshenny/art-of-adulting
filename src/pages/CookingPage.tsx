@@ -68,7 +68,7 @@ function SlotPicker({ date, recipes, plan, onClose }: { date: string | null; rec
       <div className="space-y-5">
         <div className="flex flex-wrap items-center gap-3">
           <Segmented<Meal> label="哪一餐" value={meal} onChange={setMeal} options={MEALS} />
-          <label className="flex items-center gap-2 text-sm text-ink/70">
+          <label className="flex items-center gap-2 text-sm text-ink/80">
             <input
               value={servings}
               onChange={(e) => setServings(e.target.value.replace(/\D/g, ''))}
@@ -80,19 +80,19 @@ function SlotPicker({ date, recipes, plan, onClose }: { date: string | null; rec
           </label>
         </div>
         <div className="flex items-center gap-2 rounded-lg border border-ink/15 bg-paper px-3 focus-within:border-olive">
-          <Search className="size-4 text-ink/40" />
+          <Search className="size-4 text-ink/55" />
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="搜尋食譜" className="min-w-0 flex-1 bg-transparent py-2.5 focus:outline-none" aria-label="搜尋食譜" />
         </div>
         <ul className="max-h-64 divide-y divide-ink/10 overflow-y-auto border-y hairline">
           {list.length === 0 ? (
-            <li className="py-4 text-sm text-ink/50">{recipes.length === 0 ? '食譜庫還是空的，可以先在下面直接輸入。' : '找不到符合的食譜。'}</li>
+            <li className="py-4 text-sm text-ink/65">{recipes.length === 0 ? '食譜庫還是空的，可以先在下面直接輸入。' : '找不到符合的食譜。'}</li>
           ) : (
             list.map((r) => (
               <li key={r.id}>
                 <button type="button" disabled={busy} onClick={() => void add(r.id, null)} className="flex w-full items-center gap-3 py-3 text-left hover:bg-ink/3">
                   <span className="flex-1">{r.title}</span>
-                  <span className="text-xs text-ink/50">{recipeCategoryLabel(r.category)}</span>
-                  {r.est_cost != null && <span className="text-xs tabular-nums text-ink/50">{money(r.est_cost)}</span>}
+                  <span className="text-xs text-ink/65">{recipeCategoryLabel(r.category)}</span>
+                  {r.est_cost != null && <span className="text-xs tabular-nums text-ink/65">{money(r.est_cost)}</span>}
                 </button>
               </li>
             ))
@@ -221,9 +221,9 @@ function BudgetPlanner({ open, start, recipesApi, plan, onClose }: { open: boole
                   </label>
                 ))}
               </div>
-              <p className="mt-2 text-xs text-ink/50">只會填今天之後還空著的餐；已經排好的不會動。評分高的菜優先，同一道一週最多兩次、不會連續兩天。</p>
+              <p className="mt-2 text-xs text-ink/65">只會填今天之後還空著的餐；已經排好的不會動。評分高的菜優先，同一道一週最多兩次、不會連續兩天。</p>
             </div>
-            {unpriced > 0 && <p className="text-xs text-ink/45">有 {unpriced} 道食譜還沒填花費，這次不會被排進來。</p>}
+            {unpriced > 0 && <p className="text-xs text-ink/60">有 {unpriced} 道食譜還沒填花費，這次不會被排進來。</p>}
           </>
         )}
 
@@ -236,21 +236,21 @@ function BudgetPlanner({ open, start, recipesApi, plan, onClose }: { open: boole
               </p>
             </div>
             {result.proposals.length === 0 ? (
-              <p className="py-3 text-sm text-ink/55">預算內排不出來，或沒有空著的餐。可以提高預算，或新增便宜一點的食譜。</p>
+              <p className="py-3 text-sm text-ink/70">預算內排不出來，或沒有空著的餐。可以提高預算，或新增便宜一點的食譜。</p>
             ) : (
               <ul className="divide-y divide-ink/10">
                 {result.proposals.map((p) => (
                   <li key={`${p.date}-${p.meal}`} className="flex items-center gap-3 py-2.5 text-sm">
-                    <span className="w-28 shrink-0 whitespace-nowrap text-ink/55">
+                    <span className="w-28 shrink-0 whitespace-nowrap text-ink/70">
                       {formatShort(p.date)} {mealLabel(p.meal)}
                     </span>
                     <span className="flex-1">{p.recipe.title}</span>
-                    <span className="tabular-nums text-ink/60">{money(p.cost)}</span>
+                    <span className="tabular-nums text-ink/72">{money(p.cost)}</span>
                   </li>
                 ))}
               </ul>
             )}
-            {result.unfilledCount > 0 && result.proposals.length > 0 && <p className="mt-2 text-xs text-ink/50">有 {result.unfilledCount} 餐在預算內排不進去，先留空。</p>}
+            {result.unfilledCount > 0 && result.proposals.length > 0 && <p className="mt-2 text-xs text-ink/65">有 {result.unfilledCount} 餐在預算內排不進去，先留空。</p>}
           </div>
         )}
       </div>
@@ -319,7 +319,7 @@ function GroceryBuilder({ open, recipes, plan, onClose }: { open: boolean; recip
       title="從菜單整理購買清單"
       footer={
         <div className="flex items-center justify-between gap-2">
-          <span className="text-sm text-ink/55">已選 {pick.size} 項</span>
+          <span className="text-sm text-ink/70">已選 {pick.size} 項</span>
           <Button onClick={() => void add()} loading={saving} disabled={!lines || pick.size === 0}>
             <ShoppingBasket className="size-4" /> 加入採買清單
           </Button>
@@ -331,10 +331,10 @@ function GroceryBuilder({ open, recipes, plan, onClose }: { open: boolean; recip
       ) : !lines ? (
         <LoadingBlock />
       ) : lines.length === 0 ? (
-        <p className="text-sm text-ink/55">今天之後的菜單裡沒有填食材的食譜。可以先排菜，或到食譜裡補上食材。</p>
+        <p className="text-sm text-ink/70">今天之後的菜單裡沒有填食材的食譜。可以先排菜，或到食譜裡補上食材。</p>
       ) : (
         <>
-          <p className="mb-3 text-xs text-ink/50">依今天之後的菜單和份量合併，同樣的食材已經加總。家裡已經有的，取消勾選就好。</p>
+          <p className="mb-3 text-xs text-ink/65">依今天之後的菜單和份量合併，同樣的食材已經加總。家裡已經有的，取消勾選就好。</p>
           <ul className="divide-y divide-ink/10 border-y hairline">
             {lines.map((l) => (
               <li key={l.key}>
@@ -350,9 +350,9 @@ function GroceryBuilder({ open, recipes, plan, onClose }: { open: boolean; recip
                       {l.name}
                       {onList.has(l.name.toLowerCase()) && <span className="ml-1.5 text-xs text-olive">（清單上已經有）</span>}
                     </span>
-                    <span className="block truncate text-xs text-ink/45">{l.from.join('、')}</span>
+                    <span className="block truncate text-xs text-ink/60">{l.from.join('、')}</span>
                   </span>
-                  <span className="shrink-0 text-sm tabular-nums text-ink/70">{fmtQty(l.quantity, l.unit)}</span>
+                  <span className="shrink-0 text-sm tabular-nums text-ink/80">{fmtQty(l.quantity, l.unit)}</span>
                 </label>
               </li>
             ))}
@@ -398,7 +398,7 @@ function WeekPlan({ recipesApi }: { recipesApi: RecipesApi }) {
             <ChevronRight className="size-5" />
           </button>
         </div>
-        <p className="text-sm text-ink/60">
+        <p className="text-sm text-ink/72">
           約 <span className="font-serif text-lg text-ink">{money(weekCost)}</span>
         </p>
       </div>
@@ -424,23 +424,23 @@ function WeekPlan({ recipesApi }: { recipesApi: RecipesApi }) {
               <li key={d} className={cx('flex gap-3 border-b hairline py-3', d < today && 'opacity-55')}>
                 <div className="w-14 shrink-0 pt-0.5">
                   <p className={cx('font-serif text-xl leading-none', isToday && 'text-olive')}>{formatShort(d).split('（')[0]}</p>
-                  <p className={cx('mt-1 text-xs', isToday ? 'font-medium text-olive' : 'text-ink/45')}>{isToday ? '今天' : `週${formatShort(d).slice(-2, -1)}`}</p>
+                  <p className={cx('mt-1 text-xs', isToday ? 'font-medium text-olive' : 'text-ink/60')}>{isToday ? '今天' : `週${formatShort(d).slice(-2, -1)}`}</p>
                 </div>
                 <div className="min-w-0 flex-1 space-y-1.5">
                   {dayItems.map((i) => {
                     const r = recipeOf(i.recipe_id)
                     return (
                       <div key={i.id} className="flex items-center gap-2">
-                        <span className="w-9 shrink-0 text-xs text-ink/50">{mealLabel(i.meal)}</span>
+                        <span className="w-9 shrink-0 text-xs text-ink/65">{mealLabel(i.meal)}</span>
                         <button type="button" disabled={!r} onClick={() => r && setViewing(r)} className="min-w-0 flex-1 truncate text-left text-[15px] disabled:cursor-default">
                           {r ? r.title : i.custom_title}
-                          {i.servings !== 2 && <span className="ml-1 text-xs text-ink/45">{i.servings} 人份</span>}
+                          {i.servings !== 2 && <span className="ml-1 text-xs text-ink/60">{i.servings} 人份</span>}
                         </button>
-                        {r?.est_cost != null && <span className="text-xs tabular-nums text-ink/45">{money(costFor(r, i.servings))}</span>}
+                        {r?.est_cost != null && <span className="text-xs tabular-nums text-ink/60">{money(costFor(r, i.servings))}</span>}
                         <button
                           type="button"
                           onClick={() => void plan.remove(i.id).catch((e) => toast(toMessage(e), 'error'))}
-                          className="grid size-8 shrink-0 place-items-center rounded-full text-ink/35 hover:text-clay"
+                          className="grid size-8 shrink-0 place-items-center rounded-full text-ink/50 hover:text-clay"
                           aria-label="從菜單移除"
                         >
                           <X className="size-4" />
@@ -490,7 +490,7 @@ function RecipeLibrary({ api }: { api: RecipesApi }) {
     <section aria-label="食譜庫">
       <div className="mb-3 flex items-center gap-2">
         <div className="flex min-w-0 flex-1 items-center gap-2 rounded-lg border border-ink/15 bg-paper px-3 focus-within:border-olive">
-          <Search className="size-4 text-ink/40" />
+          <Search className="size-4 text-ink/55" />
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="搜尋食譜" className="min-w-0 flex-1 bg-transparent py-2.5 focus:outline-none" aria-label="搜尋食譜" />
         </div>
         <Button className="min-h-11 shrink-0 px-4" onClick={() => setCreating(true)}>
@@ -504,7 +504,7 @@ function RecipeLibrary({ api }: { api: RecipesApi }) {
             type="button"
             onClick={() => setCat(c.value)}
             aria-pressed={cat === c.value}
-            className={cx('min-h-9 shrink-0 rounded-full border px-3 text-[13px]', cat === c.value ? 'border-olive bg-olive text-cream' : 'border-ink/15 bg-paper text-ink/65')}
+            className={cx('min-h-9 shrink-0 rounded-full border px-3 text-[13px]', cat === c.value ? 'border-olive bg-olive text-cream' : 'border-ink/15 bg-paper text-ink/75')}
           >
             {c.label}
           </button>
@@ -535,9 +535,9 @@ function RecipeLibrary({ api }: { api: RecipesApi }) {
             return (
               <li key={r.id}>
                 <button type="button" onClick={() => setViewing(r)} className="block h-full w-full rounded-xl border border-ink/10 bg-paper p-4 text-left hover:border-olive/40">
-                  <p className="text-xs text-ink/50">{recipeCategoryLabel(r.category)}</p>
+                  <p className="text-xs text-ink/65">{recipeCategoryLabel(r.category)}</p>
                   <p className="mt-0.5 text-[17px] font-medium">{r.title}</p>
-                  <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink/55">
+                  <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink/70">
                     {avg !== null && (
                       <span className="inline-flex items-center gap-0.5">
                         <Star className="size-3.5 fill-olive text-olive" /> {avg.toFixed(1)}

@@ -13,7 +13,7 @@ function Row({ label, value }: { label: string; value: ReactNode }) {
   if (value === null || value === undefined || value === '') return null
   return (
     <div className="flex gap-4 border-b hairline py-2.5 text-[15px]">
-      <dt className="w-24 shrink-0 text-ink/55">{label}</dt>
+      <dt className="w-24 shrink-0 text-ink/70">{label}</dt>
       <dd className="min-w-0 flex-1 whitespace-pre-line">{value}</dd>
     </div>
   )
@@ -89,7 +89,7 @@ export function PolicyDetail({ policy, api, onClose, onEdit }: { policy: Policy 
     >
       <div className="space-y-7">
         <div className="flex items-center justify-between text-sm">
-          <span className="inline-flex items-center gap-1 text-ink/55">
+          <span className="inline-flex items-center gap-1 text-ink/70">
             {policy.visibility === 'personal' && <Lock className="size-3.5" />}
             {policy.visibility === 'personal' ? '只有我看得到' : '共同'}
           </span>
@@ -141,7 +141,7 @@ export function PolicyDetail({ policy, api, onClose, onEdit }: { policy: Policy 
           {docs.error ? (
             <p className="text-sm text-clay">{docs.error}</p>
           ) : docs.docs.length === 0 ? (
-            <p className="text-sm text-ink/50">還沒有上傳文件。可以上傳保單 PDF 或拍照（每個檔案 10 MB 以內）。</p>
+            <p className="text-sm text-ink/65">還沒有上傳文件。可以上傳保單 PDF 或拍照（每個檔案 10 MB 以內）。</p>
           ) : (
             <ul className="divide-y divide-ink/10 border-y hairline">
               {docs.docs.map((d) => (
@@ -149,14 +149,14 @@ export function PolicyDetail({ policy, api, onClose, onEdit }: { policy: Policy 
                   {d.mime_type === 'application/pdf' ? <FileText className="size-5 shrink-0 text-wood" /> : <ImageIcon className="size-5 shrink-0 text-wood" />}
                   <button type="button" onClick={() => void docs.open(d).catch((e) => toast(toMessage(e), 'error'))} className="min-w-0 flex-1 text-left">
                     <p className="truncate text-[15px] text-olive underline-offset-2 hover:underline">{d.file_name}</p>
-                    <p className="text-xs text-ink/45">
+                    <p className="text-xs text-ink/60">
                       {fileSize(d.size_bytes)} · {nameOf(d.uploaded_by)} · {formatDateTime(d.created_at)}
                     </p>
                   </button>
                   <button
                     type="button"
                     onClick={() => setDelDoc(d)}
-                    className="grid size-9 place-items-center rounded-full text-ink/35 hover:text-clay"
+                    className="grid size-9 place-items-center rounded-full text-ink/50 hover:text-clay"
                     aria-label={`刪除 ${d.file_name}`}
                   >
                     <X className="size-4" />
@@ -165,7 +165,7 @@ export function PolicyDetail({ policy, api, onClose, onEdit }: { policy: Policy 
               ))}
             </ul>
           )}
-          <p className="mt-2 text-xs text-ink/45">檔案放在私人空間，沒有公開網址；每次開啟都會產生 1 分鐘內有效的連結。</p>
+          <p className="mt-2 text-xs text-ink/60">檔案放在私人空間，沒有公開網址；每次開啟都會產生 1 分鐘內有效的連結。</p>
         </section>
 
         {/* 待確認事項 */}
@@ -176,13 +176,13 @@ export function PolicyDetail({ policy, api, onClose, onEdit }: { policy: Policy 
             if (!list.length) return null
             return (
               <div key={k.value} className="mb-3">
-                <p className="mb-1 text-sm font-medium text-ink/70">{k.label}</p>
+                <p className="mb-1 text-sm font-medium text-ink/80">{k.label}</p>
                 <ul>
                   {list.map((i) => (
                     <li key={i.id} className="flex items-center gap-2.5 py-1.5">
                       <input type="checkbox" className="size-5 accent-olive" checked={i.is_resolved} onChange={() => void review.toggle(i).catch((e) => toast(toMessage(e), 'error'))} aria-label="已處理" />
-                      <span className={cx('flex-1 text-[15px]', i.is_resolved && 'text-ink/40 line-through')}>{i.body}</span>
-                      <button type="button" onClick={() => void review.remove(i.id).catch((e) => toast(toMessage(e), 'error'))} className="grid size-8 place-items-center text-ink/30 hover:text-clay" aria-label="刪除">
+                      <span className={cx('flex-1 text-[15px]', i.is_resolved && 'text-ink/55 line-through')}>{i.body}</span>
+                      <button type="button" onClick={() => void review.remove(i.id).catch((e) => toast(toMessage(e), 'error'))} className="grid size-8 place-items-center text-ink/45 hover:text-clay" aria-label="刪除">
                         <X className="size-3.5" />
                       </button>
                     </li>
@@ -228,7 +228,7 @@ export function PolicyDetail({ policy, api, onClose, onEdit }: { policy: Policy 
           onCancel={() => setDelDoc(null)}
         />
 
-        <p className="text-xs leading-relaxed text-ink/45">這裡只負責整理與提醒，不判斷保障是否足夠或適合。實際保障內容請以保單條款為準，並和業務員或專業人員確認。</p>
+        <p className="text-xs leading-relaxed text-ink/60">這裡只負責整理與提醒，不判斷保障是否足夠或適合。實際保障內容請以保單條款為準，並和業務員或專業人員確認。</p>
       </div>
     </Modal>
   )

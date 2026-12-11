@@ -135,14 +135,14 @@ export function NoteForm({
                 { value: 'personal', label: '只有我', icon: <Lock className="size-3.5" /> },
               ]}
             />
-            {!isOwner && <p className="text-xs text-ink/50">這篇由 {nameOf(note?.owner_id)} 建立，只有建立者可以切換。</p>}
+            {!isOwner && <p className="text-xs text-ink/65">這篇由 {nameOf(note?.owner_id)} 建立，只有建立者可以切換。</p>}
           </div>
           <label className="flex min-h-11 cursor-pointer items-center gap-3">
             <input type="checkbox" checked={d.pinned} onChange={(e) => set('pinned', e.target.checked)} className="size-5 accent-olive" />
             <span className="text-[15px]">置頂</span>
           </label>
           {note && (
-            <p className="border-t hairline pt-3 text-xs text-ink/50">
+            <p className="border-t hairline pt-3 text-xs text-ink/65">
               {nameOf(note.owner_id)} 建立於 {formatDateTime(note.created_at)}
               {note.updated_by && note.updated_at !== note.created_at && ` · ${nameOf(note.updated_by)} 更新於 ${formatDateTime(note.updated_at)}`}
             </p>

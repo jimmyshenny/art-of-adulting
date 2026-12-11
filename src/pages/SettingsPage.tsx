@@ -110,7 +110,7 @@ function HouseholdCard() {
             <Avatar name={m.display_name} />
             <div className="min-w-0 flex-1">
               <p className="truncate text-[15px]">{m.display_name}</p>
-              <p className="text-xs text-ink/50">{formatDateTime(m.joined_at)} 加入</p>
+              <p className="text-xs text-ink/65">{formatDateTime(m.joined_at)} 加入</p>
             </div>
             <Badge>{m.role === 'owner' ? '建立者' : '成員'}</Badge>
           </li>
@@ -207,13 +207,13 @@ function InvitationsCard() {
           </Button>
         }
       />
-      <p className="mb-4 text-sm leading-relaxed text-ink/65">每組邀請碼 7 天內有效、只能使用一次，最多同時 3 組。用不到的邀請碼可以撤銷。</p>
+      <p className="mb-4 text-sm leading-relaxed text-ink/75">每組邀請碼 7 天內有效、只能使用一次，最多同時 3 組。用不到的邀請碼可以撤銷。</p>
       {loading ? (
         <LoadingBlock />
       ) : error ? (
         <ErrorState message={error} onRetry={() => void load()} />
       ) : list.length === 0 ? (
-        <p className="text-sm text-ink/50">還沒有產生過邀請碼。</p>
+        <p className="text-sm text-ink/65">還沒有產生過邀請碼。</p>
       ) : (
         <ul className="divide-y divide-ink/10 border-y hairline">
           {list.map((inv) => {
@@ -221,9 +221,9 @@ function InvitationsCard() {
             const active = s.label === '有效'
             return (
               <li key={inv.id} className="flex items-center gap-3 py-3">
-                <span className="font-mono text-sm tracking-widest text-ink/70">····-{inv.code_hint}</span>
+                <span className="font-mono text-sm tracking-widest text-ink/80">····-{inv.code_hint}</span>
                 <Badge tone={s.tone}>{s.label}</Badge>
-                <span className="hidden text-xs text-ink/45 sm:inline">到期 {formatDateTime(inv.expires_at)}</span>
+                <span className="hidden text-xs text-ink/60 sm:inline">到期 {formatDateTime(inv.expires_at)}</span>
                 {active && (
                   <button type="button" onClick={() => setRevoking(inv)} className="ml-auto min-h-9 px-2 text-sm text-clay hover:underline">
                     撤銷
@@ -241,7 +241,7 @@ function InvitationsCard() {
             <p className="rounded-xl border border-dashed border-wood bg-cream py-5 text-center font-mono text-2xl tracking-[0.18em] sm:text-3xl">
               {formatCode(newCode.code)}
             </p>
-            <p className="text-sm leading-relaxed text-ink/70">
+            <p className="text-sm leading-relaxed text-ink/80">
               <span className="font-medium text-clay">這組邀請碼只會顯示這一次</span>，資料庫不會保存原始邀請碼。請現在就傳給另一半，有效到 {formatDateTime(newCode.expires_at)}。
             </p>
             <div className="grid gap-2 sm:grid-cols-3">
@@ -316,7 +316,7 @@ function ExportCard() {
   return (
     <section>
       <SectionHeader eyebrow="Backup" title="匯出與備份" />
-      <p className={cx('mb-4 text-sm', days === null || days > 30 ? 'text-clay' : 'text-ink/65')}>
+      <p className={cx('mb-4 text-sm', days === null || days > 30 ? 'text-clay' : 'text-ink/75')}>
         {last ? `上次在這台裝置備份：${formatDateTime(last)}（${days} 天前）` : '這台裝置還沒有備份過。'}
         {(days === null || days > 30) && ' 建議每個月備份一次。'}
       </p>
@@ -328,7 +328,7 @@ function ExportCard() {
           支出 CSV（Excel）
         </Button>
       </div>
-      <ul className="mt-4 space-y-1.5 text-xs leading-relaxed text-ink/55">
+      <ul className="mt-4 space-y-1.5 text-xs leading-relaxed text-ink/70">
         <li>· 完整備份是一個 .json 檔，包含待辦、財務、採買、筆記、食譜、菜單、保險、研讀紀錄。</li>
         <li>· 只會包含共同資料和你自己的個人資料，另一半的個人資料請他自己備份。</li>
         <li>· 保單 PDF、照片不在備份檔裡，請到保險頁個別下載保存。</li>
@@ -361,7 +361,7 @@ function AccountCard() {
   return (
     <section>
       <SectionHeader eyebrow="Account & security" title="帳號安全" />
-      <ul className="mb-5 space-y-2 text-sm leading-relaxed text-ink/70">
+      <ul className="mb-5 space-y-2 text-sm leading-relaxed text-ink/80">
         <li className="flex gap-2">
           <ShieldCheck className="mt-0.5 size-4 shrink-0 text-olive" aria-hidden />
           標示「只有我」的資料，另一半在資料庫層級就讀不到，不只是畫面上隱藏。

@@ -122,8 +122,8 @@ export function OnboardingPage() {
           </>
         )}
       </div>
-      <p className="mt-4 text-xs text-ink/50">提醒：每個帳號目前只能屬於一個家。如果另一半已經建立了，請直接用邀請碼加入，不要再建立一個新的。</p>
-      <div className="mt-auto flex items-center justify-between pt-10 text-sm text-ink/55">
+      <p className="mt-4 text-xs text-ink/65">提醒：每個帳號目前只能屬於一個家。如果另一半已經建立了，請直接用邀請碼加入，不要再建立一個新的。</p>
+      <div className="mt-auto flex items-center justify-between pt-10 text-sm text-ink/70">
         <span className="truncate">{user?.email}</span>
         <button type="button" onClick={() => void signOut()} className="inline-flex min-h-10 items-center gap-1.5 hover:text-ink">
           <LogOut className="size-4" /> 登出

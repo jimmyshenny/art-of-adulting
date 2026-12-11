@@ -90,7 +90,7 @@ export function RecipeDetail({ recipe, api, onClose, onEdit }: { recipe: Recipe 
   return (
     <Modal open={!!recipe} onClose={onClose} eyebrow={`${recipeCategoryLabel(recipe.category)} · ${DIFFICULTIES.find((d) => d.value === recipe.difficulty)?.label}`} title={recipe.title}>
       <div className="space-y-7">
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-ink/65">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-ink/75">
           <span>{recipe.servings} 人份</span>
           {minutes > 0 && (
             <span className="inline-flex items-center gap-1">
@@ -112,7 +112,7 @@ export function RecipeDetail({ recipe, api, onClose, onEdit }: { recipe: Recipe 
             <section>
               <p className="eyebrow mb-2">Ingredients · 食材</p>
               {detail.ingredients.length === 0 ? (
-                <p className="text-sm text-ink/50">還沒有填食材。</p>
+                <p className="text-sm text-ink/65">還沒有填食材。</p>
               ) : (
                 <ul className="divide-y divide-ink/10 border-y hairline">
                   {detail.ingredients.map((g, i) => (
@@ -124,8 +124,8 @@ export function RecipeDetail({ recipe, api, onClose, onEdit }: { recipe: Recipe 
                           checked={checked.has(i)}
                           onChange={() => setChecked((s) => (s.has(i) ? new Set([...s].filter((x) => x !== i)) : new Set(s).add(i)))}
                         />
-                        <span className={cx('flex-1 text-[16px]', checked.has(i) && 'text-ink/40 line-through')}>{g.name}</span>
-                        <span className="text-[15px] tabular-nums text-ink/70">{fmtQty(g.quantity, g.unit)}</span>
+                        <span className={cx('flex-1 text-[16px]', checked.has(i) && 'text-ink/55 line-through')}>{g.name}</span>
+                        <span className="text-[15px] tabular-nums text-ink/80">{fmtQty(g.quantity, g.unit)}</span>
                       </label>
                     </li>
                   ))}
@@ -136,7 +136,7 @@ export function RecipeDetail({ recipe, api, onClose, onEdit }: { recipe: Recipe 
             <section>
               <p className="eyebrow mb-2">Steps · 步驟</p>
               {detail.steps.length === 0 ? (
-                <p className="text-sm text-ink/50">還沒有填步驟。</p>
+                <p className="text-sm text-ink/65">還沒有填步驟。</p>
               ) : (
                 <ol className="space-y-5">
                   {detail.steps.map((s, i) => (
@@ -145,7 +145,7 @@ export function RecipeDetail({ recipe, api, onClose, onEdit }: { recipe: Recipe 
                       <div className="min-w-0 flex-1">
                         <p className="whitespace-pre-line text-[17px] leading-relaxed">{s.body}</p>
                         {(s.heat || s.minutes != null) && (
-                          <p className="mt-1.5 flex flex-wrap gap-3 text-sm text-ink/60">
+                          <p className="mt-1.5 flex flex-wrap gap-3 text-sm text-ink/72">
                             {s.heat && (
                               <span className="inline-flex items-center gap-1">
                                 <Flame className="size-3.5 text-clay" /> {HEATS.find((h) => h.value === s.heat)?.label}
@@ -159,7 +159,7 @@ export function RecipeDetail({ recipe, api, onClose, onEdit }: { recipe: Recipe 
                           </p>
                         )}
                         {s.tip && (
-                          <p className="mt-1.5 flex gap-1.5 rounded-md bg-olive/8 px-2.5 py-1.5 text-sm text-ink/75">
+                          <p className="mt-1.5 flex gap-1.5 rounded-md bg-olive/8 px-2.5 py-1.5 text-sm text-ink/85">
                             <Lightbulb className="mt-0.5 size-3.5 shrink-0 text-olive" /> {s.tip}
                           </p>
                         )}
@@ -176,7 +176,7 @@ export function RecipeDetail({ recipe, api, onClose, onEdit }: { recipe: Recipe 
                 <p className="whitespace-pre-line text-[15px] leading-relaxed text-ink/80">{recipe.tips}</p>
               </section>
             )}
-            {recipe.notes && <p className="whitespace-pre-line text-sm text-ink/60">{recipe.notes}</p>}
+            {recipe.notes && <p className="whitespace-pre-line text-sm text-ink/72">{recipe.notes}</p>}
             {recipe.source_url && (
               <a href={recipe.source_url} target="_blank" rel="noopener noreferrer" className="block truncate text-sm text-olive underline-offset-2 hover:underline">
                 參考來源
@@ -194,8 +194,8 @@ export function RecipeDetail({ recipe, api, onClose, onEdit }: { recipe: Recipe 
                       <span className="w-16 shrink-0 pt-1.5 text-sm">{m.display_name}</span>
                       <div className="min-w-0 flex-1">
                         <Stars value={r?.rating ?? 0} onChange={mine ? (n) => void rate(n) : undefined} label={`${m.display_name} 的評分`} />
-                        {!mine && r?.comment && <p className="mt-0.5 text-sm text-ink/65">{r.comment}</p>}
-                        {!mine && !r && <p className="text-xs text-ink/40">還沒評分</p>}
+                        {!mine && r?.comment && <p className="mt-0.5 text-sm text-ink/75">{r.comment}</p>}
+                        {!mine && !r && <p className="text-xs text-ink/55">還沒評分</p>}
                       </div>
                     </li>
                   )
@@ -226,7 +226,7 @@ export function RecipeDetail({ recipe, api, onClose, onEdit }: { recipe: Recipe 
                 <ul className="mt-4 space-y-2 text-sm">
                   {detail.logs.map((l) => (
                     <li key={l.id} className="border-l-2 border-wood/40 pl-3">
-                      <span className="text-ink/55">
+                      <span className="text-ink/70">
                         {formatShort(l.cooked_on)} · {nameOf(l.user_id)}
                       </span>
                       {l.adjust && <p className="text-ink/80">下次：{l.adjust}</p>}

@@ -30,7 +30,7 @@ const num = (s: string, max: number): number | null => {
   return Number.isFinite(n) && n >= 0 && n <= max ? n : NaN
 }
 
-const small = 'w-full rounded-md border border-ink/15 bg-paper px-2.5 py-2 placeholder:text-ink/30 focus:border-olive focus:outline-none'
+const small = 'w-full rounded-md border border-ink/15 bg-paper px-2.5 py-2 placeholder:text-ink/45 focus:border-olive focus:outline-none'
 
 function move<T>(list: T[], i: number, d: -1 | 1): T[] {
   const j = i + d
@@ -219,7 +219,7 @@ export function RecipeForm({ open, recipe, api, onClose, onSaved }: { open: bool
                     <input className={small} value={g.name} onChange={(e) => setIngs((l) => l.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))} placeholder="食材" maxLength={60} aria-label={`第 ${i + 1} 項食材名稱`} />
                     <input className={small} value={g.quantity} inputMode="decimal" onChange={(e) => setIngs((l) => l.map((x, j) => (j === i ? { ...x, quantity: e.target.value.replace(/[^\d.]/g, '') } : x)))} placeholder="數量" aria-label="數量" />
                     <input className={small} value={g.unit} onChange={(e) => setIngs((l) => l.map((x, j) => (j === i ? { ...x, unit: e.target.value } : x)))} placeholder="單位" maxLength={10} aria-label="單位" />
-                    <button type="button" onClick={() => setIngs((l) => (l.length > 1 ? l.filter((_, j) => j !== i) : [emptyIng()]))} className="grid size-9 place-items-center rounded-full text-ink/40 hover:text-clay" aria-label="刪除這項食材">
+                    <button type="button" onClick={() => setIngs((l) => (l.length > 1 ? l.filter((_, j) => j !== i) : [emptyIng()]))} className="grid size-9 place-items-center rounded-full text-ink/55 hover:text-clay" aria-label="刪除這項食材">
                       <X className="size-4" />
                     </button>
                   </div>
@@ -228,7 +228,7 @@ export function RecipeForm({ open, recipe, api, onClose, onSaved }: { open: bool
               <Button variant="ghost" className="mt-2 min-h-9 px-3" onClick={() => setIngs((l) => [...l, emptyIng()])}>
                 <Plus className="size-4" /> 加一項食材
               </Button>
-              <p className="text-xs text-ink/45">數量和單位分開填（例如 2／顆、300／g），整理購買清單時才能自動加總。</p>
+              <p className="text-xs text-ink/60">數量和單位分開填（例如 2／顆、300／g），整理購買清單時才能自動加總。</p>
             </div>
 
             {/* 步驟 */}
@@ -240,13 +240,13 @@ export function RecipeForm({ open, recipe, api, onClose, onSaved }: { open: bool
                     <div className="mb-1.5 flex items-center justify-between">
                       <span className="font-serif text-lg text-wood">{i + 1}</span>
                       <div className="flex">
-                        <button type="button" onClick={() => setSteps((l) => move(l, i, -1))} className="grid size-8 place-items-center text-ink/40 hover:text-ink" aria-label="上移">
+                        <button type="button" onClick={() => setSteps((l) => move(l, i, -1))} className="grid size-8 place-items-center text-ink/55 hover:text-ink" aria-label="上移">
                           <ArrowUp className="size-4" />
                         </button>
-                        <button type="button" onClick={() => setSteps((l) => move(l, i, 1))} className="grid size-8 place-items-center text-ink/40 hover:text-ink" aria-label="下移">
+                        <button type="button" onClick={() => setSteps((l) => move(l, i, 1))} className="grid size-8 place-items-center text-ink/55 hover:text-ink" aria-label="下移">
                           <ArrowDown className="size-4" />
                         </button>
-                        <button type="button" onClick={() => setSteps((l) => (l.length > 1 ? l.filter((_, j) => j !== i) : [emptyStep()]))} className="grid size-8 place-items-center text-ink/40 hover:text-clay" aria-label="刪除這個步驟">
+                        <button type="button" onClick={() => setSteps((l) => (l.length > 1 ? l.filter((_, j) => j !== i) : [emptyStep()]))} className="grid size-8 place-items-center text-ink/55 hover:text-clay" aria-label="刪除這個步驟">
                           <X className="size-4" />
                         </button>
                       </div>
@@ -288,7 +288,7 @@ export function RecipeForm({ open, recipe, api, onClose, onSaved }: { open: bool
                   { value: 'personal', label: '只有我', icon: <Lock className="size-3.5" /> },
                 ]}
               />
-              <p className="text-xs text-ink/50">
+              <p className="text-xs text-ink/65">
                 {!isOwner ? `由 ${nameOf(recipe?.owner_id)} 建立，只有建立者可以切換。` : '只有共同食譜可以排進每週菜單。'}
               </p>
             </div>

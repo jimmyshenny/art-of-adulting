@@ -46,11 +46,11 @@ function TaskRow({ task, api, onOpen }: { task: Task; api: TasksApi; onOpen: (t:
       </button>
 
       <button type="button" onClick={() => onOpen(task)} className="min-w-0 flex-1 text-left">
-        <p className={cx('text-[15px] leading-snug', task.is_done && 'text-ink/45 line-through decoration-ink/30')}>
+        <p className={cx('text-[15px] leading-snug', task.is_done && 'text-ink/60 line-through decoration-ink/30')}>
           {task.priority === 'high' && !task.is_done && <span className="mr-1 text-clay">●</span>}
           {task.title}
         </p>
-        <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs text-ink/55">
+        <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs text-ink/70">
           {task.visibility === 'shared' ? (
             <Badge tone="shared">
               <Users className="size-3" /> 共同
@@ -75,7 +75,7 @@ function TaskRow({ task, api, onOpen }: { task: Task; api: TasksApi; onOpen: (t:
               {task.category && <span>{TASK_CATEGORIES.find((c) => c.value === task.category)?.label}</span>}
               {task.assignee_id && <span>負責：{nameOf(task.assignee_id)}</span>}
               {task.due_date && <span className={cx(overdue && 'font-medium text-clay')}>· {relativeDue(task.due_date)}</span>}
-              {task.visibility === 'shared' && <span className="text-ink/40">· {nameOf(task.owner_id)} 新增</span>}
+              {task.visibility === 'shared' && <span className="text-ink/55">· {nameOf(task.owner_id)} 新增</span>}
             </>
           )}
         </div>
@@ -155,7 +155,7 @@ export function TaskSection({
           onClick={() => setQuickVis((v) => (v === 'shared' ? 'personal' : 'shared'))}
           className={cx(
             'inline-flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-1 text-xs',
-            quickVis === 'shared' ? 'border-olive/40 bg-olive/12 text-sage-dark' : 'border-linen bg-linen/50 text-ink/70',
+            quickVis === 'shared' ? 'border-olive/40 bg-olive/12 text-sage-dark' : 'border-linen bg-linen/50 text-ink/80',
           )}
           aria-label={`目前：${quickVis === 'shared' ? '共同' : '只有我'}，點一下切換`}
         >
@@ -167,7 +167,7 @@ export function TaskSection({
           onChange={(e) => setQuick(e.target.value)}
           maxLength={120}
           placeholder="快速新增一件事…"
-          className="min-w-0 flex-1 bg-transparent py-1.5 placeholder:text-ink/35 focus:outline-none"
+          className="min-w-0 flex-1 bg-transparent py-1.5 placeholder:text-ink/50 focus:outline-none"
           aria-label="快速新增待辦"
           enterKeyHint="done"
         />
@@ -186,7 +186,7 @@ export function TaskSection({
               aria-pressed={cat === c.value}
               className={cx(
                 'min-h-9 shrink-0 rounded-full border px-3 text-[13px]',
-                cat === c.value ? 'border-olive bg-olive text-cream' : 'border-ink/15 bg-paper text-ink/65',
+                cat === c.value ? 'border-olive bg-olive text-cream' : 'border-ink/15 bg-paper text-ink/75',
               )}
             >
               {c.label}
@@ -231,7 +231,7 @@ export function TaskSection({
           <button
             type="button"
             onClick={() => setShowHistory((v) => !v)}
-            className="flex min-h-10 items-center gap-1 text-sm text-ink/55 hover:text-ink"
+            className="flex min-h-10 items-center gap-1 text-sm text-ink/70 hover:text-ink"
             aria-expanded={showHistory}
           >
             <ChevronDown className={cx('size-4 transition-transform', showHistory && 'rotate-180')} />

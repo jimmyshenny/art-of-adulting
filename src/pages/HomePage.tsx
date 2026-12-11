@@ -18,7 +18,7 @@ function Stat({ value, label, tone }: { value: number; label: string; tone?: 'wa
   return (
     <div className="border-l hairline px-4 first:border-l-0 first:pl-0">
       <p className={cx('font-serif text-[34px] leading-none', tone === 'warn' && value > 0 ? 'text-clay' : 'text-ink')}>{value}</p>
-      <p className="mt-1.5 text-xs text-ink/55">{label}</p>
+      <p className="mt-1.5 text-xs text-ink/70">{label}</p>
     </div>
   )
 }
@@ -120,18 +120,18 @@ export function HomePage({ setView }: { setView: (v: View) => void }) {
           <section aria-label="接下來兩週">
             <SectionHeader eyebrow="Upcoming" title="接下來兩週" />
             {upcoming.length === 0 ? (
-              <p className="py-2 text-sm text-ink/50">兩週內沒有到期或提醒的事項。</p>
+              <p className="py-2 text-sm text-ink/65">兩週內沒有到期或提醒的事項。</p>
             ) : (
               <ol>
                 {upcoming.map((u) => (
                   <li key={u.id} className="flex gap-4 border-b hairline py-3 last:border-b-0">
                     <div className="w-16 shrink-0">
                       <p className={cx('font-serif text-xl leading-none', u.overdue && 'text-clay')}>{formatShort(u.date).split('（')[0]}</p>
-                      <p className="mt-1 text-[11px] text-ink/45">{relativeDue(u.date)}</p>
+                      <p className="mt-1 text-[11px] text-ink/60">{relativeDue(u.date)}</p>
                     </div>
                     <button type="button" disabled={!u.bill} onClick={() => setView('finances')} className="min-w-0 text-left disabled:cursor-default">
                       <p className="truncate text-[15px]">{u.title}</p>
-                      <p className="mt-0.5 flex items-center gap-1 text-xs text-ink/50">
+                      <p className="mt-0.5 flex items-center gap-1 text-xs text-ink/65">
                         {u.bill ? <Receipt className="size-3" aria-hidden /> : <CalendarClock className="size-3" aria-hidden />}
                         {u.sub}
                       </p>
@@ -168,11 +168,11 @@ export function HomePage({ setView }: { setView: (v: View) => void }) {
             <button type="button" onClick={() => setView('finances')} className="block w-full border-y hairline py-4 text-left">
               <div className="flex items-center justify-between">
                 <p className="eyebrow">Monthly budget · 本月共同支出</p>
-                <ChevronRight className="size-4 text-ink/40" />
+                <ChevronRight className="size-4 text-ink/55" />
               </div>
               <p className="mt-1.5 font-serif text-[28px] leading-none">
                 {money(sharedSpent)}
-                {sharedBudget && <span className="text-base text-ink/45"> / {money(sharedBudget.amount)}</span>}
+                {sharedBudget && <span className="text-base text-ink/60"> / {money(sharedBudget.amount)}</span>}
               </p>
               {sharedBudget ? (
                 <div className="mt-2.5 h-1.5 overflow-hidden rounded-full bg-ink/10">
@@ -192,15 +192,15 @@ export function HomePage({ setView }: { setView: (v: View) => void }) {
             <button type="button" onClick={() => setView('cooking')} className="block w-full border-b hairline pb-4 text-left">
               <div className="flex items-center justify-between">
                 <p className="eyebrow">Today’s meals · 今日料理</p>
-                <ChevronRight className="size-4 text-ink/40" />
+                <ChevronRight className="size-4 text-ink/55" />
               </div>
               {todayMeals.length === 0 ? (
-                <p className="mt-1.5 text-sm text-ink/50">今天還沒排菜，去排一下 →</p>
+                <p className="mt-1.5 text-sm text-ink/65">今天還沒排菜，去排一下 →</p>
               ) : (
                 <ul className="mt-1.5 space-y-1">
                   {todayMeals.map((m) => (
                     <li key={m.id} className="flex gap-3 text-[15px]">
-                      <span className="w-9 shrink-0 text-xs leading-6 text-ink/50">{MEALS.find((x) => x.value === m.meal)?.label}</span>
+                      <span className="w-9 shrink-0 text-xs leading-6 text-ink/65">{MEALS.find((x) => x.value === m.meal)?.label}</span>
                       <span>{recipes.recipes.find((r) => r.id === m.recipe_id)?.title ?? m.custom_title}</span>
                     </li>
                   ))}
@@ -215,7 +215,7 @@ export function HomePage({ setView }: { setView: (v: View) => void }) {
               <Sprout className="size-4 text-wood" aria-hidden />
               <span className="text-[15px]">一起成長</span>
               <span className="font-serif text-sm italic text-olive/80">Grow Together</span>
-              <ChevronRight className="ml-auto size-4 text-ink/40" />
+              <ChevronRight className="ml-auto size-4 text-ink/55" />
             </button>
           </section>
         </div>

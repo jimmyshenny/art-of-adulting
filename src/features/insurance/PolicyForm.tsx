@@ -203,7 +203,7 @@ export function PolicyForm({ open, policy, api, onClose }: { open: boolean; poli
               <input type="checkbox" checked={d.sync} onChange={(e) => set('sync', e.target.checked)} className="mt-1 size-5 accent-olive" />
               <span>
                 <span className="block text-[15px]">同步到財務的固定支出</span>
-                <span className="block text-xs text-ink/55">繳費日前在首頁提醒，按「已繳」會自動記帳並推到下一期。</span>
+                <span className="block text-xs text-ink/70">繳費日前在首頁提醒，按「已繳」會自動記帳並推到下一期。</span>
               </span>
             </label>
 
@@ -227,7 +227,7 @@ export function PolicyForm({ open, policy, api, onClose }: { open: boolean; poli
                   { value: 'shared', label: '共同', icon: <Users className="size-3.5" /> },
                 ]}
               />
-              <p className="text-xs text-ink/50">
+              <p className="text-xs text-ink/65">
                 {!isOwner ? `由 ${nameOf(policy?.owner_id)} 建立，只有建立者可以切換。` : '設成「共同」，另一半也能看到這份保單和上傳的文件。'}
               </p>
             </div>

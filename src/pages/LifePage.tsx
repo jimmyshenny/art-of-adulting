@@ -90,18 +90,18 @@ function ShoppingSection({ focus }: { focus: boolean }) {
         {i.is_bought && <Check className="size-3.5" strokeWidth={3} />}
       </button>
       <div className="min-w-0 flex-1">
-        <p className={cx('text-[15px]', i.is_bought && 'text-ink/45 line-through decoration-ink/30')}>
+        <p className={cx('text-[15px]', i.is_bought && 'text-ink/60 line-through decoration-ink/30')}>
           {i.name}
-          {i.quantity && <span className="ml-1.5 text-sm text-ink/55">× {i.quantity}</span>}
+          {i.quantity && <span className="ml-1.5 text-sm text-ink/70">× {i.quantity}</span>}
         </p>
-        <p className="mt-0.5 text-xs text-ink/45">
+        <p className="mt-0.5 text-xs text-ink/60">
           {i.is_bought && i.bought_by ? `${nameOf(i.bought_by)} 買了 · ${i.bought_at ? formatDateTime(i.bought_at) : ''}` : `${nameOf(i.owner_id)} 加的`}
         </p>
       </div>
       <button
         type="button"
         onClick={() => void api.remove(i.id).catch((err) => toast(toMessage(err), 'error'))}
-        className="grid size-9 place-items-center rounded-full text-ink/35 hover:bg-ink/5 hover:text-clay"
+        className="grid size-9 place-items-center rounded-full text-ink/50 hover:bg-ink/5 hover:text-clay"
         aria-label={`刪除「${i.name}」`}
       >
         <X className="size-4" />
@@ -119,7 +119,7 @@ function ShoppingSection({ focus }: { focus: boolean }) {
             onChange={(e) => setText(e.target.value)}
             maxLength={100}
             placeholder="要買什麼？例如：牛奶 x2"
-            className="min-w-0 flex-1 bg-transparent py-2 placeholder:text-ink/35 focus:outline-none"
+            className="min-w-0 flex-1 bg-transparent py-2 placeholder:text-ink/50 focus:outline-none"
             aria-label="新增採買項目"
             enterKeyHint="done"
           />
@@ -134,14 +134,14 @@ function ShoppingSection({ focus }: { focus: boolean }) {
               type="button"
               onClick={() => setCat(c.value)}
               aria-pressed={cat === c.value}
-              className={cx('min-h-8 shrink-0 rounded-full px-3 text-xs', cat === c.value ? 'bg-olive/15 font-medium text-sage-dark' : 'text-ink/55')}
+              className={cx('min-h-8 shrink-0 rounded-full px-3 text-xs', cat === c.value ? 'bg-olive/15 font-medium text-sage-dark' : 'text-ink/70')}
             >
               {c.label}
             </button>
           ))}
         </div>
       </form>
-      <p className="mt-2 text-xs text-ink/45">兩個人加的都會即時出現在這裡。</p>
+      <p className="mt-2 text-xs text-ink/60">兩個人加的都會即時出現在這裡。</p>
 
       <div className="mt-6">
         {api.loading ? (
@@ -171,11 +171,11 @@ function ShoppingSection({ focus }: { focus: boolean }) {
       {bought.length > 0 && (
         <div className="mt-6">
           <div className="flex items-center justify-between">
-            <button type="button" onClick={() => setShowBought((v) => !v)} className="flex min-h-10 items-center gap-1 text-sm text-ink/55" aria-expanded={showBought}>
+            <button type="button" onClick={() => setShowBought((v) => !v)} className="flex min-h-10 items-center gap-1 text-sm text-ink/70" aria-expanded={showBought}>
               <ChevronDown className={cx('size-4 transition-transform', showBought && 'rotate-180')} />
               已買好（{bought.length}）
             </button>
-            <button type="button" onClick={() => setConfirmClear(true)} className="inline-flex min-h-10 items-center gap-1 text-sm text-ink/55 hover:text-clay">
+            <button type="button" onClick={() => setConfirmClear(true)} className="inline-flex min-h-10 items-center gap-1 text-sm text-ink/70 hover:text-clay">
               <Trash2 className="size-3.5" /> 清除已買
             </button>
           </div>
@@ -246,8 +246,8 @@ function NotesSection({ openNew }: { openNew: boolean }) {
                   <p className="font-medium leading-snug">{n.title}</p>
                   {n.pinned && <Pin className="size-4 shrink-0 text-olive" aria-label="置頂" />}
                 </div>
-                {n.body && <p className="mt-1.5 line-clamp-3 whitespace-pre-line text-sm leading-relaxed text-ink/65">{n.body}</p>}
-                <div className="mt-3 flex flex-wrap items-center gap-1.5 text-xs text-ink/50">
+                {n.body && <p className="mt-1.5 line-clamp-3 whitespace-pre-line text-sm leading-relaxed text-ink/75">{n.body}</p>}
+                <div className="mt-3 flex flex-wrap items-center gap-1.5 text-xs text-ink/65">
                   {n.visibility === 'shared' ? (
                     <Badge tone="shared">
                       <Users className="size-3" /> 共同
@@ -311,7 +311,7 @@ export function LifePage() {
       {tab === 'shopping' && <ShoppingSection focus={intent === 'grocery'} />}
       {tab === 'tasks' && <TasksTab />}
       {tab === 'notes' && <NotesSection openNew={intent === 'note'} />}
-      <p className="mt-10 text-xs text-ink/40">家庭重要資訊（聯絡人、重要日期、家電保固）會在之後的階段加入。</p>
+      <p className="mt-10 text-xs text-ink/55">家庭重要資訊（聯絡人、重要日期、家電保固）會在之後的階段加入。</p>
     </div>
   )
 }

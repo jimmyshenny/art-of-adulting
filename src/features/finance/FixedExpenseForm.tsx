@@ -175,7 +175,7 @@ export function FixedExpenseForm({
                 { value: 'personal', label: '只有我', icon: <Lock className="size-3.5" /> },
               ]}
             />
-            {!isOwner && <p className="text-xs text-ink/50">這筆由 {nameOf(item?.owner_id)} 建立，只有建立者可以切換。</p>}
+            {!isOwner && <p className="text-xs text-ink/65">這筆由 {nameOf(item?.owner_id)} 建立，只有建立者可以切換。</p>}
           </div>
 
           {d.visibility === 'shared' && (
@@ -191,7 +191,7 @@ export function FixedExpenseForm({
             <input type="checkbox" checked={d.auto_pay} onChange={(e) => set('auto_pay', e.target.checked)} className="mt-1 size-5 accent-olive" />
             <span>
               <span className="block text-[15px]">自動扣款</span>
-              <span className="block text-xs text-ink/55">到期後打開 App 時會自動記成一筆支出，不用手動按「已繳」。</span>
+              <span className="block text-xs text-ink/70">到期後打開 App 時會自動記成一筆支出，不用手動按「已繳」。</span>
             </span>
           </label>
 
@@ -200,7 +200,7 @@ export function FixedExpenseForm({
               <input type="checkbox" checked={!d.is_active} onChange={(e) => set('is_active', !e.target.checked)} className="mt-1 size-5 accent-olive" />
               <span>
                 <span className="block text-[15px]">暫停</span>
-                <span className="block text-xs text-ink/55">暫時不需要繳（例如已解約），保留紀錄但不再提醒。</span>
+                <span className="block text-xs text-ink/70">暫時不需要繳（例如已解約），保留紀錄但不再提醒。</span>
               </span>
             </label>
           )}

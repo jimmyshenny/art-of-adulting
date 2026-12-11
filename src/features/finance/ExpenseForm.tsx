@@ -155,7 +155,7 @@ export function ExpenseForm({
               金額
             </label>
             <div className="flex items-baseline gap-2 border-b-2 border-ink/20 pb-1 focus-within:border-olive">
-              <span className="font-serif text-xl text-ink/50">NT$</span>
+              <span className="font-serif text-xl text-ink/65">NT$</span>
               <input
                 id="amount"
                 inputMode="numeric"
@@ -180,7 +180,7 @@ export function ExpenseForm({
                   aria-pressed={d.category === c.value}
                   className={cx(
                     'min-h-9 rounded-full border px-3 text-[13px] transition-colors',
-                    d.category === c.value ? 'border-olive bg-olive text-cream' : 'border-ink/15 bg-paper text-ink/70 hover:border-olive/50',
+                    d.category === c.value ? 'border-olive bg-olive text-cream' : 'border-ink/15 bg-paper text-ink/80 hover:border-olive/50',
                   )}
                 >
                   {c.label}
@@ -203,7 +203,7 @@ export function ExpenseForm({
                 { value: 'personal', label: '只有我', icon: <Lock className="size-3.5" /> },
               ]}
             />
-            <p className="text-xs text-ink/50">
+            <p className="text-xs text-ink/65">
               {!isOwner
                 ? `這筆由 ${nameOf(expense?.owner_id)} 記錄，只有記錄的人可以切換。`
                 : d.visibility === 'shared'
@@ -236,7 +236,7 @@ export function ExpenseForm({
           )}
 
           {expense && (
-            <p className="border-t hairline pt-3 text-xs leading-relaxed text-ink/50">
+            <p className="border-t hairline pt-3 text-xs leading-relaxed text-ink/65">
               {nameOf(expense.owner_id)} 記錄於 {formatDateTime(expense.created_at)}
               {expense.fixed_expense_id && '（由固定支出產生）'}
               {expense.updated_by && expense.updated_at !== expense.created_at && (

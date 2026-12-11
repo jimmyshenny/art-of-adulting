@@ -78,13 +78,13 @@ export function Layout({ view, setView, children }: { view: View; setView: (v: V
                 aria-current={active ? 'page' : undefined}
                 className={cx(
                   'group flex items-center gap-3 border-l-2 py-2.5 pl-4 text-left transition-colors',
-                  active ? 'border-olive text-ink' : 'border-transparent text-ink/55 hover:text-ink',
+                  active ? 'border-olive text-ink' : 'border-transparent text-ink/70 hover:text-ink',
                 )}
               >
                 <span className="w-5 font-serif text-sm text-wood/80">{String(i + 1).padStart(2, '0')}</span>
-                <Icon className={cx('size-4', active ? 'text-olive' : 'text-ink/40')} aria-hidden />
+                <Icon className={cx('size-4', active ? 'text-olive' : 'text-ink/55')} aria-hidden />
                 <span className="whitespace-nowrap text-[15px] font-medium">{zh}</span>
-                <span className="ml-auto whitespace-nowrap pr-1 font-serif text-[13px] italic text-ink/35">{label}</span>
+                <span className="ml-auto whitespace-nowrap pr-1 font-serif text-[13px] italic text-ink/50">{label}</span>
               </button>
             )
           })}
@@ -100,9 +100,9 @@ export function Layout({ view, setView, children }: { view: View; setView: (v: V
           <Avatar name={me} />
           <span className="min-w-0 flex-1">
             <span className="block truncate text-sm font-medium">{me}</span>
-            <span className="block truncate text-xs text-ink/50">{household?.name}</span>
+            <span className="block truncate text-xs text-ink/65">{household?.name}</span>
           </span>
-          <Settings className="size-4 text-ink/40" aria-hidden />
+          <Settings className="size-4 text-ink/55" aria-hidden />
         </button>
       </aside>
 
@@ -140,7 +140,7 @@ export function Layout({ view, setView, children }: { view: View; setView: (v: V
                   type="button"
                   onClick={() => setView(v)}
                   aria-current={active ? 'page' : undefined}
-                  className={cx('flex h-16 flex-col items-center justify-center gap-1 text-[11px] transition-colors', active ? 'text-olive' : 'text-ink/45')}
+                  className={cx('flex h-16 flex-col items-center justify-center gap-1 text-[11px] transition-colors', active ? 'text-olive' : 'text-ink/60')}
                 >
                   <Icon className="size-[22px]" strokeWidth={active ? 2 : 1.6} aria-hidden />
                   <span className={cx(active && 'font-medium')}>{zh}</span>

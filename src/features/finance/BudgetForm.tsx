@@ -94,17 +94,17 @@ export function BudgetForm({ open, api, onClose }: { open: boolean; api: Finance
 
         <div>
           <p className="mb-1 text-sm font-medium text-ink/80">各類別預算（選填）</p>
-          <p className="mb-3 text-xs text-ink/50">例如食材雜貨＋外食合計約 13,000–13,500。留空表示不設定。</p>
+          <p className="mb-3 text-xs text-ink/65">例如食材雜貨＋外食合計約 13,000–13,500。留空表示不設定。</p>
           <div className="grid grid-cols-2 gap-x-3 gap-y-2">
             {CATEGORIES.map((c) => (
               <label key={c.value} className="flex items-center gap-2 rounded-lg border border-ink/12 bg-paper px-3 py-1.5 focus-within:border-olive">
-                <span className="w-[4.5em] shrink-0 text-[13px] text-ink/70">{c.label}</span>
+                <span className="w-[4.5em] shrink-0 text-[13px] text-ink/80">{c.label}</span>
                 <input
                   inputMode="numeric"
                   value={val('shared', c.value)}
                   onChange={(e) => setVal('shared', c.value, e.target.value)}
                   placeholder="—"
-                  className="w-full min-w-0 bg-transparent py-1 text-right placeholder:text-ink/30 focus:outline-none"
+                  className="w-full min-w-0 bg-transparent py-1 text-right placeholder:text-ink/45 focus:outline-none"
                   aria-label={`${c.label} 預算`}
                 />
               </label>

@@ -41,15 +41,15 @@ export function InsurancePage() {
             {upcoming ? (
               <>
                 <p className={cx('mt-1.5 font-serif text-[30px] leading-none', daysFromToday(upcoming.due) < 0 && 'text-clay')}>
-                  {formatShort(upcoming.due).split('（')[0]} <span className="text-base text-ink/55">{relativeDue(upcoming.due)}</span>
+                  {formatShort(upcoming.due).split('（')[0]} <span className="text-base text-ink/70">{relativeDue(upcoming.due)}</span>
                 </p>
-                <p className="mt-1.5 text-sm text-ink/65">
+                <p className="mt-1.5 text-sm text-ink/75">
                   {upcoming.p.insurer} {upcoming.p.name}
                   {upcoming.p.premium != null && ` · ${money(upcoming.p.premium)}`}
                 </p>
               </>
             ) : (
-              <p className="mt-1.5 text-sm text-ink/50">沒有填繳費日的保單。</p>
+              <p className="mt-1.5 text-sm text-ink/65">沒有填繳費日的保單。</p>
             )}
           </div>
           <Button className="min-h-10 shrink-0 px-4" onClick={() => setCreating(true)}>
@@ -58,15 +58,15 @@ export function InsurancePage() {
         </div>
         <div className="mt-4 flex gap-8 text-sm">
           <div>
-            <p className="text-ink/55">保單</p>
+            <p className="text-ink/70">保單</p>
             <p className="font-serif text-2xl">{api.policies.length}</p>
           </div>
           <div>
-            <p className="text-ink/55">每年保費</p>
+            <p className="text-ink/70">每年保費</p>
             <p className="font-serif text-2xl">{money(yearly)}</p>
           </div>
           <div>
-            <p className="text-ink/55">平均每月</p>
+            <p className="text-ink/70">平均每月</p>
             <p className="font-serif text-2xl">{money(yearly / 12)}</p>
           </div>
         </div>
@@ -80,7 +80,7 @@ export function InsurancePage() {
               type="button"
               onClick={() => setWho(o.value)}
               aria-pressed={who === o.value}
-              className={cx('min-h-9 shrink-0 rounded-full border px-3.5 text-[13px]', who === o.value ? 'border-olive bg-olive text-cream' : 'border-ink/15 bg-paper text-ink/65')}
+              className={cx('min-h-9 shrink-0 rounded-full border px-3.5 text-[13px]', who === o.value ? 'border-olive bg-olive text-cream' : 'border-ink/15 bg-paper text-ink/75')}
             >
               {o.label}
             </button>
@@ -107,13 +107,13 @@ export function InsurancePage() {
               return (
                 <li key={p.id}>
                   <button type="button" onClick={() => setViewing(p)} className="block h-full w-full rounded-xl border border-ink/10 bg-paper p-4 text-left hover:border-olive/40">
-                    <p className="flex items-center gap-1.5 text-xs text-ink/50">
+                    <p className="flex items-center gap-1.5 text-xs text-ink/65">
                       {policyTypeLabel(p.policy_type)} · {p.insured_id ? nameOf(p.insured_id) : '全家'}
                       {p.visibility === 'personal' && <Lock className="size-3" aria-label="只有我" />}
                     </p>
                     <p className="mt-0.5 text-[17px] font-medium">{p.name}</p>
-                    <p className="text-sm text-ink/60">{p.insurer}</p>
-                    <p className="mt-2.5 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-ink/55">
+                    <p className="text-sm text-ink/72">{p.insurer}</p>
+                    <p className="mt-2.5 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-ink/70">
                       {p.premium != null && (
                         <span>
                           {money(p.premium)}
@@ -129,7 +129,7 @@ export function InsurancePage() {
             })}
           </ul>
         )}
-        <p className="mt-6 text-xs leading-relaxed text-ink/45">個人保單只有建立的人看得到。這裡只整理與提醒，不判斷保障是否適合，實際內容以保單條款為準。</p>
+        <p className="mt-6 text-xs leading-relaxed text-ink/60">個人保單只有建立的人看得到。這裡只整理與提醒，不判斷保障是否適合，實際內容以保單條款為準。</p>
       </section>
 
       <PolicyDetail

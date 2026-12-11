@@ -180,7 +180,7 @@ export function TaskForm({
                 { value: 'personal', label: '只有我', icon: <Lock className="size-3.5" /> },
               ]}
             />
-            <p className="text-xs text-ink/50">
+            <p className="text-xs text-ink/65">
               {!isOwner
                 ? `這筆由 ${nameOf(task?.owner_id)} 建立，只有建立者可以切換。`
                 : draft.visibility === 'shared'
@@ -215,7 +215,7 @@ export function TaskForm({
           {draft.repeat === 'custom' && (
             <Field label="每幾天一次" inputMode="numeric" value={draft.repeat_days} onChange={(e) => set('repeat_days', e.target.value.replace(/\D/g, ''))} />
           )}
-          {draft.repeat !== 'none' && <p className="-mt-2 text-xs text-ink/50">完成後會自動建立下一次，日期依截止日期往後推。</p>}
+          {draft.repeat !== 'none' && <p className="-mt-2 text-xs text-ink/65">完成後會自動建立下一次，日期依截止日期往後推。</p>}
 
           <div className="space-y-1.5">
             <p className="text-sm font-medium text-ink/80">優先程度</p>
@@ -234,7 +234,7 @@ export function TaskForm({
           <TextArea label="備註" value={draft.notes} onChange={(e) => set('notes', e.target.value)} maxLength={2000} placeholder="選填" />
 
           {task && (
-            <p className="border-t hairline pt-3 text-xs leading-relaxed text-ink/50">
+            <p className="border-t hairline pt-3 text-xs leading-relaxed text-ink/65">
               由 {nameOf(task.owner_id)} 建立於 {formatDateTime(task.created_at)}
               {task.updated_by && task.updated_at !== task.created_at && (
                 <>

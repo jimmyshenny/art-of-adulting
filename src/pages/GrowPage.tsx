@@ -111,7 +111,7 @@ function PlanForm({ plan, month, api, onDone }: { plan?: GrowthPlan; month: stri
       <div className="space-y-1.5">
         <p className="text-sm font-medium text-ink/80">誰看得到</p>
         <Segmented<Visibility> label="誰看得到" value={vis} onChange={setVis} options={visOptions} />
-        <p className="text-xs text-ink/50">{vis === 'personal' ? '只有你看得到，包括弱點和回顧。' : '另一半會看到這整份計畫（包括弱點和回顧），但不能修改。'}</p>
+        <p className="text-xs text-ink/65">{vis === 'personal' ? '只有你看得到，包括弱點和回顧。' : '另一半會看到這整份計畫（包括弱點和回顧），但不能修改。'}</p>
       </div>
 
       <div className="flex gap-2">
@@ -151,11 +151,11 @@ function ReviewCard({ plan, api, title }: { plan: GrowthPlan; api: GrowApi; titl
     <section aria-label="回顧" className="rounded-2xl border border-olive/30 bg-paper p-5">
       <p className="eyebrow">Look back · 回顧</p>
       <p className="mt-1.5 text-[17px] font-medium">{title}</p>
-      <p className="mt-1 text-[15px] text-ink/70">
+      <p className="mt-1 text-[15px] text-ink/80">
         你想培養「<span className="font-medium text-olive">{plan.quality_title}</span>」
       </p>
-      {plan.weaknesses && <p className="mt-2 whitespace-pre-line rounded-lg bg-cream px-3 py-2 text-sm text-ink/70">當時寫下的弱點：{plan.weaknesses}</p>}
-      {plan.goal && <p className="mt-2 text-sm text-ink/65">小目標：{plan.goal}</p>}
+      {plan.weaknesses && <p className="mt-2 whitespace-pre-line rounded-lg bg-cream px-3 py-2 text-sm text-ink/80">當時寫下的弱點：{plan.weaknesses}</p>}
+      {plan.goal && <p className="mt-2 text-sm text-ink/75">小目標：{plan.goal}</p>}
       <p className="mb-2 mt-5 text-sm font-medium text-ink/80">這一個月，你覺得…</p>
       <div className="flex flex-wrap gap-2">
         {PROGRESS.map((p) => (
@@ -203,7 +203,7 @@ function MonthTab({ api }: { api: GrowApi }) {
       <section aria-label="這個月">
         <p className="eyebrow mb-3">{monthName(month)} · This month</p>
         {api.qualities.length === 0 && !current && (
-          <div className="mb-5 rounded-xl border border-dashed border-ink/20 p-4 text-sm text-ink/65">
+          <div className="mb-5 rounded-xl border border-dashed border-ink/20 p-4 text-sm text-ink/75">
             特質庫還是空的，可以先加入建議的 10 個特質，再從裡面挑。
             <Button
               variant="secondary"
@@ -228,7 +228,7 @@ function MonthTab({ api }: { api: GrowApi }) {
           <div className="border-y hairline py-5">
             <div className="flex items-start justify-between gap-3">
               <div>
-                <p className="text-sm text-ink/55">這個月要培養</p>
+                <p className="text-sm text-ink/70">這個月要培養</p>
                 <p className="mt-1 font-serif text-[34px] font-semibold leading-tight">{current.quality_title}</p>
               </div>
               <button type="button" onClick={() => setEditing(true)} className="inline-flex min-h-9 shrink-0 items-center gap-1 text-sm text-olive">
@@ -238,18 +238,18 @@ function MonthTab({ api }: { api: GrowApi }) {
             {current.goal && <p className="mt-3 whitespace-pre-line text-[16px] leading-relaxed">{current.goal}</p>}
             {current.weaknesses && (
               <div className="mt-4 rounded-lg bg-paper px-3.5 py-3">
-                <p className="flex items-center gap-1 text-xs text-ink/50">
+                <p className="flex items-center gap-1 text-xs text-ink/65">
                   {current.visibility === 'personal' ? <Lock className="size-3" /> : <Users className="size-3" />} 我想改進的地方
                 </p>
                 <p className="mt-1 whitespace-pre-line text-[15px] text-ink/80">{current.weaknesses}</p>
               </div>
             )}
             {current.quality_id && (
-              <p className="mt-4 text-sm text-ink/55">
+              <p className="mt-4 text-sm text-ink/70">
                 到「特質庫」可以看「{current.quality_title}」的經文、討論問題和研讀資料。
               </p>
             )}
-            {!reviewNow && <p className="mt-3 text-xs text-ink/45">每月 25 號之後，這裡會出現回顧；下個月一開始也會提醒你回顧。</p>}
+            {!reviewNow && <p className="mt-3 text-xs text-ink/60">每月 25 號之後，這裡會出現回顧；下個月一開始也會提醒你回顧。</p>}
           </div>
         )}
       </section>
@@ -262,14 +262,14 @@ function MonthTab({ api }: { api: GrowApi }) {
           <ul className="space-y-3">
             {others.map((p) => (
               <li key={p.id} className="rounded-xl border border-ink/10 bg-paper p-4">
-                <p className="text-xs text-ink/50">{nameOf(p.owner_id)} 這個月在培養</p>
+                <p className="text-xs text-ink/65">{nameOf(p.owner_id)} 這個月在培養</p>
                 <p className="mt-0.5 text-[18px] font-medium">{p.quality_title}</p>
-                {p.goal && <p className="mt-1 text-sm text-ink/70">{p.goal}</p>}
-                {p.weaknesses && <p className="mt-2 text-sm text-ink/60">想改進：{p.weaknesses}</p>}
+                {p.goal && <p className="mt-1 text-sm text-ink/80">{p.goal}</p>}
+                {p.weaknesses && <p className="mt-2 text-sm text-ink/72">想改進：{p.weaknesses}</p>}
               </li>
             ))}
           </ul>
-          <p className="mt-2 text-xs text-ink/45">用鼓勵代替提醒：看到對方有在努力，說一句「我有感覺到」就很夠了。</p>
+          <p className="mt-2 text-xs text-ink/60">用鼓勵代替提醒：看到對方有在努力，說一句「我有感覺到」就很夠了。</p>
         </section>
       )}
 
@@ -279,14 +279,14 @@ function MonthTab({ api }: { api: GrowApi }) {
           <ol className="border-t hairline">
             {history.map((p) => (
               <li key={p.id} className="flex gap-4 border-b hairline py-3">
-                <span className="w-20 shrink-0 text-sm text-ink/55">{monthName(p.month).replace(' 年 ', '/').replace(' 月', '')}</span>
+                <span className="w-20 shrink-0 text-sm text-ink/70">{monthName(p.month).replace(' 年 ', '/').replace(' 月', '')}</span>
                 <div className="min-w-0 flex-1">
                   <p className="flex flex-wrap items-center gap-2 text-[15px]">
                     {p.quality_title}
                     {p.review_progress && <Badge tone="shared">{PROGRESS.find((x) => x.value === p.review_progress)?.label}</Badge>}
-                    {!p.review_progress && <span className="text-xs text-ink/40">還沒回顧</span>}
+                    {!p.review_progress && <span className="text-xs text-ink/55">還沒回顧</span>}
                   </p>
-                  {p.review_note && <p className="mt-1 whitespace-pre-line text-sm text-ink/65">{p.review_note}</p>}
+                  {p.review_note && <p className="mt-1 whitespace-pre-line text-sm text-ink/75">{p.review_note}</p>}
                 </div>
               </li>
             ))}
@@ -464,7 +464,7 @@ function QualityDetail({ quality, api, onClose, onEdit }: { quality: Quality | n
         <section>
           <p className="eyebrow mb-2">Resources · 研讀資料</p>
           {res.length === 0 ? (
-            <p className="text-sm text-ink/50">還沒有資料，可以到「研讀資料」分頁加入 JW.org 文章連結。</p>
+            <p className="text-sm text-ink/65">還沒有資料，可以到「研讀資料」分頁加入 JW.org 文章連結。</p>
           ) : (
             <ul className="divide-y divide-ink/10 border-y hairline">
               {res.map((r) => (
@@ -476,7 +476,7 @@ function QualityDetail({ quality, api, onClose, onEdit }: { quality: Quality | n
                   ) : (
                     <p className="text-[15px]">{r.title}</p>
                   )}
-                  {r.source && <p className="text-xs text-ink/50">{r.source}</p>}
+                  {r.source && <p className="text-xs text-ink/65">{r.source}</p>}
                 </li>
               ))}
             </ul>
@@ -489,11 +489,11 @@ function QualityDetail({ quality, api, onClose, onEdit }: { quality: Quality | n
             <ul className="mb-3 space-y-2.5">
               {notes.map((n) => (
                 <li key={n.id} className="rounded-xl border border-ink/10 bg-paper p-3">
-                  <p className="flex items-center gap-1.5 text-xs text-ink/50">
+                  <p className="flex items-center gap-1.5 text-xs text-ink/65">
                     {n.visibility === 'personal' ? <Lock className="size-3" /> : <Users className="size-3" />}
                     {nameOf(n.owner_id)} · {formatDateTime(n.created_at)}
                     {n.owner_id === user?.id && (
-                      <button type="button" onClick={() => void api.removeNote(n.id).catch((e) => toast(toMessage(e), 'error'))} className="ml-auto grid size-7 place-items-center text-ink/30 hover:text-clay" aria-label="刪除心得">
+                      <button type="button" onClick={() => void api.removeNote(n.id).catch((e) => toast(toMessage(e), 'error'))} className="ml-auto grid size-7 place-items-center text-ink/45 hover:text-clay" aria-label="刪除心得">
                         <X className="size-3.5" />
                       </button>
                     )}
@@ -544,7 +544,7 @@ function QualitiesTab({ api, onOpen }: { api: GrowApi; onOpen: (q: Quality) => v
                 <button type="button" onClick={() => onOpen(q)} className="block h-full w-full rounded-xl border border-ink/10 bg-paper p-4 text-left hover:border-olive/40">
                   <p className="text-[18px] font-medium">{q.title}</p>
                   {q.en_title && <p className="font-serif text-sm italic text-olive">{q.en_title}</p>}
-                  <p className="mt-2 text-xs text-ink/50">
+                  <p className="mt-2 text-xs text-ink/65">
                     {lines(q.scriptures).length} 個經文出處{count ? ` · ${count} 篇心得` : ''}
                   </p>
                 </button>
@@ -605,7 +605,7 @@ function ResourcesTab({ api }: { api: GrowApi }) {
           {api.resources.map((r) => (
             <li key={r.id} className="flex items-start gap-3 py-3">
               <div className="min-w-0 flex-1">
-                <p className="text-xs text-ink/50">
+                <p className="text-xs text-ink/65">
                   {RESOURCE_KINDS.find((k) => k.value === r.kind)?.label}
                   {r.quality_id && ` · ${api.qualities.find((q) => q.id === r.quality_id)?.title ?? ''}`}
                 </p>
@@ -616,17 +616,17 @@ function ResourcesTab({ api }: { api: GrowApi }) {
                 ) : (
                   <p className="text-[15px]">{r.title}</p>
                 )}
-                {r.source && <p className="text-xs text-ink/55">出處：{r.source}</p>}
-                {r.note && <p className="mt-1 whitespace-pre-line text-sm text-ink/70">{r.note}</p>}
+                {r.source && <p className="text-xs text-ink/70">出處：{r.source}</p>}
+                {r.note && <p className="mt-1 whitespace-pre-line text-sm text-ink/80">{r.note}</p>}
               </div>
-              <button type="button" onClick={() => void api.removeResource(r.id).catch((e) => toast(toMessage(e), 'error'))} className="grid size-9 place-items-center text-ink/30 hover:text-clay" aria-label={`刪除 ${r.title}`}>
+              <button type="button" onClick={() => void api.removeResource(r.id).catch((e) => toast(toMessage(e), 'error'))} className="grid size-9 place-items-center text-ink/45 hover:text-clay" aria-label={`刪除 ${r.title}`}>
                 <X className="size-4" />
               </button>
             </li>
           ))}
         </ul>
       )}
-      <p className="mt-4 text-xs leading-relaxed text-ink/45">請保留原始連結與出處，筆記用自己的話整理，不要整段複製文章內容。</p>
+      <p className="mt-4 text-xs leading-relaxed text-ink/60">請保留原始連結與出處，筆記用自己的話整理，不要整段複製文章內容。</p>
 
       <Modal
         open={open}
