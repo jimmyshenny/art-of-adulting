@@ -21,7 +21,7 @@ function FullScreenLoading() {
   return (
     <div className="grid min-h-dvh place-items-center" role="status">
       <div className="flex flex-col items-center gap-3 text-ink/65">
-        <p className="font-serif text-lg tracking-[0.14em] text-ink">THE ART OF ADULTING</p>
+        <p className="font-serif text-lg tracking-[0.12em] text-ink">鳴日之心 家庭小窩</p>
         <Loader2 className="size-5 animate-spin" aria-label="載入中" />
       </div>
     </div>

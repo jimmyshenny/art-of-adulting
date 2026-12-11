@@ -110,8 +110,8 @@ export function Layout({ view, setView, children }: { view: View; setView: (v: V
         {/* 手機：上方列 */}
         <header className="pt-safe sticky top-0 z-30 border-b hairline bg-cream/90 backdrop-blur lg:hidden">
           <div className="flex h-14 items-center justify-between px-5">
-            <button type="button" onClick={() => setView('home')} className="font-serif text-[17px] font-semibold tracking-[0.14em]">
-              THE ART OF ADULTING
+            <button type="button" onClick={() => setView('home')} className="font-serif text-[17px] font-semibold tracking-[0.12em]">
+              鳴日之心 家庭小窩
             </button>
             <button type="button" onClick={() => setView('settings')} aria-label="帳號與家庭設定" className="-mr-1.5 p-1.5">
               <Avatar name={me} size="sm" />

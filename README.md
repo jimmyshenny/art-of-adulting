@@ -1,4 +1,5 @@
-# THE ART OF ADULTING
+# 鳴日之心 家庭小窩
+（原名 THE ART OF ADULTING）
 **Jimmy & Shenny · Our Marriage Handbook**
 
 兩個人一起建立生活的數位手冊。React + TypeScript + Vite + Tailwind CSS + Supabase，部署在 GitHub Pages。
