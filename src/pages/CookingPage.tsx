@@ -151,7 +151,7 @@ function BudgetPlanner({ open, start, recipesApi, plan, onClose }: { open: boole
       return t + (r ? costFor(r, i.servings) : 0)
     }, 0)
     const sv = Math.min(50, Math.max(1, Number(servings) || 2))
-    const res = planByBudget(recipesApi.recipes, recipesApi.avgRating, slots, b - spent, sv, plan.items)
+    const res = planByBudget(recipesApi.recipes, recipesApi.avgRating, slots, b - spent, sv, plan.items.map((i) => ({ date: i.plan_date, recipe_id: i.recipe_id })))
     setResult({ proposals: res.proposals, total: res.total + spent, unfilledCount: res.unfilled.length })
   }
 

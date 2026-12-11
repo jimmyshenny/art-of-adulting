@@ -136,21 +136,17 @@ export function HomePage({ setView }: { setView: (v: View) => void }) {
           <section aria-label="快速新增">
             <SectionHeader eyebrow="Quick actions" title="快速新增" />
             <div className="-mx-5 flex gap-2 overflow-x-auto px-5 pb-1 sm:mx-0 sm:flex-wrap sm:px-0">
-              {quick.map(({ label, zh, icon: Icon, onClick, phase }) => (
+              {quick.map(({ label, zh, icon: Icon, onClick }) => (
                 <button
                   key={label}
                   type="button"
                   onClick={onClick}
-                  disabled={!onClick}
-                  className={cx(
-                    'flex min-w-[104px] shrink-0 flex-col items-start gap-3 rounded-xl border px-3.5 py-3 text-left transition-colors',
-                    onClick ? 'border-olive/50 bg-paper hover:border-olive' : 'cursor-not-allowed border-dashed border-ink/15 text-ink/40',
-                  )}
+                  className="flex min-w-[104px] shrink-0 flex-col items-start gap-3 rounded-xl border border-olive/50 bg-paper px-3.5 py-3 text-left transition-colors hover:border-olive"
                 >
-                  <Icon className={cx('size-5', onClick ? 'text-olive' : 'text-ink/30')} aria-hidden />
+                  <Icon className="size-5 text-olive" aria-hidden />
                   <span>
                     <span className="block text-[15px] font-medium leading-tight">{zh}</span>
-                    <span className="mt-0.5 block font-serif text-[13px] italic">{phase ? `Phase ${phase} 開放` : label}</span>
+                    <span className="mt-0.5 block font-serif text-[13px] italic">{label}</span>
                   </span>
                 </button>
               ))}
