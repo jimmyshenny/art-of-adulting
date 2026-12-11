@@ -35,11 +35,11 @@ export function formatDateTime(ts: string): string {
   return `${d.getMonth() + 1}/${d.getDate()} ${pad(d.getHours())}:${pad(d.getMinutes())}`
 }
 
-export function greeting(d: Date = new Date()): string {
+export function greeting(d: Date = new Date()): { zh: string; en: string } {
   const h = d.getHours()
-  if (h >= 5 && h < 12) return 'Good morning'
-  if (h >= 12 && h < 18) return 'Good afternoon'
-  return 'Good evening'
+  if (h >= 5 && h < 12) return { zh: '早安', en: 'Good morning' }
+  if (h >= 12 && h < 18) return { zh: '午安', en: 'Good afternoon' }
+  return { zh: '晚安', en: 'Good evening' }
 }
 
 /** 和今天差幾天（負數表示已過） */

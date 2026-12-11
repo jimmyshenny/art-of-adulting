@@ -190,7 +190,7 @@ export function Modal({
         <div className="flex items-start justify-between gap-4 border-b hairline px-5 pb-3 pt-5">
           <div>
             {eyebrow && <p className="eyebrow mb-1">{eyebrow}</p>}
-            <h2 className="font-serif text-2xl leading-tight">{title}</h2>
+            <h2 className="font-serif text-[22px] font-semibold leading-tight">{title}</h2>
           </div>
           <button type="button" onClick={onClose} className="-mr-2 grid size-10 place-items-center rounded-full text-ink/60 hover:bg-cream" aria-label="關閉">
             <X className="size-5" />
@@ -270,10 +270,11 @@ export function ErrorState({ message, onRetry }: { message: string; onRetry?: ()
   )
 }
 
-export function EmptyState({ title, body, action }: { title: string; body?: string; action?: ReactNode }) {
+export function EmptyState({ title, en, body, action }: { title: string; en?: string; body?: string; action?: ReactNode }) {
   return (
     <div className="border-y border-dashed border-ink/15 px-2 py-8 text-center">
-      <p className="font-serif text-xl italic text-ink/75">{title}</p>
+      <p className="font-serif text-lg font-semibold text-ink/80">{title}</p>
+      {en && <p className="mt-0.5 font-serif text-sm italic text-wood">{en}</p>}
       {body && <p className="mx-auto mt-1.5 max-w-xs text-sm text-ink/55">{body}</p>}
       {action && <div className="mt-4 flex justify-center">{action}</div>}
     </div>
@@ -296,7 +297,7 @@ export function SectionHeader({ eyebrow, title, action }: { eyebrow?: string; ti
     <div className="mb-4 flex items-end justify-between gap-3 border-b hairline pb-2">
       <div>
         {eyebrow && <p className="eyebrow mb-0.5">{eyebrow}</p>}
-        <h2 className="font-serif text-[26px] leading-none">{title}</h2>
+        <h2 className="font-serif text-2xl font-semibold leading-tight">{title}</h2>
       </div>
       {action}
     </div>

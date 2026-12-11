@@ -98,7 +98,7 @@ function HouseholdCard() {
           </Button>
         </form>
       ) : (
-        <p className="mb-6 font-serif text-2xl">{household?.name}</p>
+        <p className="mb-6 font-serif text-2xl font-semibold">{household?.name}</p>
       )}
       <p className="eyebrow mb-2">Members</p>
       <ul className="divide-y divide-ink/10 border-y hairline">
@@ -336,7 +336,7 @@ export function SettingsPage() {
     <div className="space-y-12">
       <div>
         <p className="eyebrow">Settings</p>
-        <h1 className="mt-2 font-serif text-5xl">帳號與家庭</h1>
+        <h1 className="mt-2 font-serif text-[40px] font-semibold">帳號與家庭</h1>
       </div>
       <div className="grid gap-12 lg:grid-cols-2">
         <ProfileCard />

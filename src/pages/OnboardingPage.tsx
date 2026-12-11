@@ -63,7 +63,7 @@ export function OnboardingPage() {
     <form onSubmit={join} className="space-y-4 rounded-2xl border border-ink/10 bg-paper p-5 sm:p-6">
       <div className="flex items-center gap-2">
         <KeyRound className="size-5 text-wood" aria-hidden />
-        <h2 className="font-serif text-2xl">用邀請碼加入</h2>
+        <h2 className="font-serif text-[22px] font-semibold">用邀請碼加入</h2>
       </div>
       <p className="text-sm leading-relaxed text-ink/65">另一半已經建立好了？輸入對方給你的邀請碼。</p>
       <Field
@@ -91,7 +91,7 @@ export function OnboardingPage() {
     <form onSubmit={create} className="space-y-4 rounded-2xl border border-ink/10 bg-paper p-5 sm:p-6">
       <div className="flex items-center gap-2">
         <Home className="size-5 text-wood" aria-hidden />
-        <h2 className="font-serif text-2xl">建立我們的家</h2>
+        <h2 className="font-serif text-[22px] font-semibold">建立我們的家</h2>
       </div>
       <p className="text-sm leading-relaxed text-ink/65">第一次使用的人先建立，再產生邀請碼給另一半。</p>
       <Field label="家的名稱" value={name} onChange={(e) => setName(e.target.value)} maxLength={60} />
@@ -110,8 +110,10 @@ export function OnboardingPage() {
     <div className="pt-safe pb-safe mx-auto flex min-h-dvh max-w-3xl flex-col px-5 py-10">
       <Brand size="md" />
       <div className="mt-10">
-        <p className="eyebrow">Welcome{profile?.display_name ? `, ${profile.display_name}` : ''}</p>
-        <h1 className="mt-2 font-serif text-4xl leading-tight">Let’s set up our home.</h1>
+        <p className="eyebrow">Welcome · Let’s set up our home</p>
+        <h1 className="mt-2 font-serif text-4xl font-semibold leading-tight">
+          {profile?.display_name ? `${profile.display_name}，` : ''}一起設定我們的家
+        </h1>
         <p className="mt-3 max-w-md text-[15px] leading-relaxed text-ink/70">
           兩個人只需要一個「家」。一個人建立，另一個人用邀請碼加入，之後共同的待辦和資料都會放在這裡。
         </p>

@@ -174,7 +174,8 @@ export function TaskSection({ api, formOpen, setFormOpen }: { api: TasksApi; for
         <ErrorState message={api.error} onRetry={() => void api.reload()} />
       ) : openList.length === 0 ? (
         <EmptyState
-          title={api.open.length === 0 ? 'Nothing on the list.' : '這個分類沒有待辦'}
+          title={api.open.length === 0 ? '清單上還沒有事情' : '這個分類沒有待辦'}
+          en={api.open.length === 0 ? 'Nothing on the list.' : undefined}
           body={api.open.length === 0 ? '把今天想一起完成的小事寫下來，從一件開始就好。' : undefined}
         />
       ) : (

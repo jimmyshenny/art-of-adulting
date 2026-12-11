@@ -83,8 +83,8 @@ export function Layout({ view, setView, children }: { view: View; setView: (v: V
               >
                 <span className="w-5 font-serif text-sm text-wood/80">{String(i + 1).padStart(2, '0')}</span>
                 <Icon className={cx('size-4', active ? 'text-olive' : 'text-ink/40')} aria-hidden />
-                <span className="whitespace-nowrap font-serif text-[18px]">{label}</span>
-                <span className="ml-auto whitespace-nowrap pr-1 text-xs text-ink/35">{zh}</span>
+                <span className="whitespace-nowrap text-[15px] font-medium">{zh}</span>
+                <span className="ml-auto whitespace-nowrap pr-1 font-serif text-[13px] italic text-ink/35">{label}</span>
               </button>
             )
           })}

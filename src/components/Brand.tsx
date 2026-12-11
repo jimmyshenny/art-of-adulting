@@ -11,7 +11,7 @@ export function Brand({ size = 'md', className }: { size?: 'sm' | 'md' | 'lg'; c
       >
         THE ART OF ADULTING
       </p>
-      <p className={cx('eyebrow mt-2', size === 'lg' && 'mt-3')}>Jimmy &amp; Shenny · Our Marriage Handbook</p>
+      <p className={cx('mt-2 text-[13px] tracking-[0.12em] text-wood', size === 'lg' && 'mt-3 text-sm')}><span className="whitespace-nowrap">Jimmy &amp; Shenny ·</span> <span className="whitespace-nowrap">我們的婚姻生活手冊</span></p>
     </div>
   )
 }

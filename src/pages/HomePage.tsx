@@ -9,10 +9,10 @@ import { TaskSection } from '../features/tasks/TaskList'
 import { useTasks } from '../features/tasks/useTasks'
 
 const REMINDERS = [
-  'Building our little life, one day at a time.',
-  'Small things, done together, add up.',
-  'A tidy home starts with one little task.',
-  'Be patient with each other today.',
+  { zh: '一天一點點，慢慢建立我們的小生活。', en: 'Building our little life, one day at a time.' },
+  { zh: '一起完成的小事，都會慢慢累積。', en: 'Small things, done together, add up.' },
+  { zh: '整齊的家，從一件小事開始。', en: 'A tidy home starts with one little task.' },
+  { zh: '今天也對彼此多一點耐心。', en: 'Be patient with each other today.' },
 ]
 
 function Stat({ value, label, tone }: { value: number; label: string; tone?: 'warn' }) {
@@ -29,6 +29,7 @@ export function HomePage({ setView }: { setView: (v: View) => void }) {
   const api = useTasks(household?.id)
   const [formOpen, setFormOpen] = useState(false)
   const now = new Date()
+  const hello = greeting(now)
   const today = todayISO(now)
   const reminder = REMINDERS[now.getDate() % REMINDERS.length]
 
@@ -51,11 +52,11 @@ export function HomePage({ setView }: { setView: (v: View) => void }) {
   }, [api.open, today])
 
   const quick = [
-    { label: 'Add Task', zh: '待辦', icon: Plus, onClick: () => setFormOpen(true) },
-    { label: 'Add Expense', zh: '支出', icon: Wallet, phase: 2 },
-    { label: 'Add Grocery', zh: '採買', icon: ShoppingBasket, phase: 2 },
-    { label: 'Add Meal', zh: '料理', icon: CookingPot, phase: 3 },
-    { label: 'Add Note', zh: '筆記', icon: NotebookPen, phase: 2 },
+    { label: 'Add Task', zh: '新增待辦', icon: Plus, onClick: () => setFormOpen(true) },
+    { label: 'Add Expense', zh: '記一筆支出', icon: Wallet, phase: 2 },
+    { label: 'Add Grocery', zh: '加入採買', icon: ShoppingBasket, phase: 2 },
+    { label: 'Add Meal', zh: '安排料理', icon: CookingPot, phase: 3 },
+    { label: 'Add Note', zh: '寫筆記', icon: NotebookPen, phase: 2 },
   ]
 
   const comingRows: { label: string; zh: string; view: View; phase: number; icon: typeof Wallet }[] = [
@@ -68,13 +69,16 @@ export function HomePage({ setView }: { setView: (v: View) => void }) {
     <div className="space-y-12">
       {/* A. Welcome */}
       <section>
-        <p className="eyebrow">{formatLong(now)}</p>
-        <h1 className="mt-3 font-serif text-[40px] leading-[1.05] sm:text-6xl">
-          {greeting(now)},
+        <p className="eyebrow">
+          {formatLong(now)} · {hello.en}
+        </p>
+        <h1 className="mt-3 font-serif text-[38px] font-semibold leading-[1.15] sm:text-[56px]">
+          {hello.zh}，
           <br />
-          <span className="italic text-olive">{household?.name}</span>
+          <span className="text-olive">{household?.name}</span>
         </h1>
-        <p className="mt-4 font-serif text-lg italic text-ink/65">“{reminder}”</p>
+        <p className="mt-5 text-[17px] leading-relaxed text-ink/75">{reminder.zh}</p>
+        <p className="mt-1 font-serif text-[15px] italic text-wood">{reminder.en}</p>
       </section>
 
       {/* B. Today's overview */}
@@ -91,9 +95,9 @@ export function HomePage({ setView }: { setView: (v: View) => void }) {
             <li key={view}>
               <button type="button" onClick={() => setView(view)} className="flex w-full items-center gap-3 py-3 text-left text-ink/55 hover:text-ink">
                 <Icon className="size-4 text-wood/70" aria-hidden />
-                <span className="font-serif text-lg">{label}</span>
-                <span className="text-xs">{zh}</span>
-                <span className="ml-auto text-[11px] tracking-wider text-wood">PHASE {phase} 開放</span>
+                <span className="text-[15px]">{zh}</span>
+                <span className="font-serif text-sm italic text-wood/80">{label}</span>
+                <span className="ml-auto whitespace-nowrap text-xs text-wood">Phase {phase} 開放</span>
               </button>
             </li>
           ))}
@@ -102,7 +106,7 @@ export function HomePage({ setView }: { setView: (v: View) => void }) {
 
       {/* D. Quick actions */}
       <section aria-label="快速新增">
-        <p className="eyebrow mb-3">Quick actions</p>
+        <SectionHeader eyebrow="Quick actions" title="快速新增" />
         <div className="-mx-5 flex gap-2 overflow-x-auto px-5 pb-1 sm:mx-0 sm:px-0">
           {quick.map(({ label, zh, icon: Icon, onClick, phase }) => (
             <button
@@ -118,8 +122,8 @@ export function HomePage({ setView }: { setView: (v: View) => void }) {
             >
               <Icon className={cx('size-5', onClick ? 'text-olive' : 'text-ink/30')} aria-hidden />
               <span>
-                <span className="block font-serif text-[17px] leading-tight">{label}</span>
-                <span className="text-xs">{phase ? `Phase ${phase}` : zh}</span>
+                <span className="block text-[15px] font-medium leading-tight">{zh}</span>
+                <span className="mt-0.5 block font-serif text-[13px] italic">{phase ? `Phase ${phase} 開放` : label}</span>
               </span>
             </button>
           ))}
@@ -166,7 +170,10 @@ export function HomePage({ setView }: { setView: (v: View) => void }) {
       </div>
 
       <Ornament />
-      <p className="pb-4 text-center font-serif italic text-ink/50">A little organized, a little personal, and a lot of us.</p>
+      <div className="pb-4 text-center">
+        <p className="text-[15px] text-ink/60">有一點條理，有一點自己，更多的是我們。</p>
+        <p className="mt-1 font-serif text-sm italic text-wood">A little organized, a little personal, and a lot of us.</p>
+      </div>
     </div>
   )
 }
