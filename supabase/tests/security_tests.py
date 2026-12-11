@@ -13,12 +13,15 @@ def run(sql, user=None, role="authenticated"):
     if role:
         pre = f"set role {role};"
         if user:
-            pre += f"select set_config('request.jwt.claim.sub', '{user}', false);"
+            pre += f"select set_config('request.jwt.claim.sub', '{user}', false) is null;"
     p = subprocess.run(
         ["psql", "-h", "/tmp", "-p", "54329", "-U", "postgres", "-d", DB, "-tA", "-q", "-v", "ON_ERROR_STOP=1", "-c", pre + sql],
         capture_output=True, text=True,
     )
-    out = [l for l in p.stdout.strip().splitlines() if l and l not in (S, J, X, Y)]
+    lines = p.stdout.strip().splitlines()
+    if user and lines and lines[0] == "f":
+        lines = lines[1:]  # set_config 的輸出
+    out = [l for l in lines if l]
     return p.returncode, (out[-1] if out else ""), p.stderr.strip()
 
 
@@ -111,6 +114,32 @@ code, n1, err = run(f"select public.settle_auto_payments('{HID}')", S)
 code2, n2, err2 = run(f"select public.settle_auto_payments('{HID}')", J)
 check("13. 自動扣款：補記過期的每一期，第二次執行不會重複", n1 not in ("", "0") and n2 == "0", f"{n1} / {n2} {err} {err2}")
 expect_value("13b. 自動扣款：國民年金下次繳費日在今天之後", f"select next_due > public.taipei_today() from public.fixed_expenses where id='{F_AUTO}'", None, "t", role=None)
+
+
+# ---------- Phase 2b（有執行 phase2b_life.sql 才測） ----------
+code, has2b, _ = run("select count(*) from information_schema.tables where table_name='shopping_items'", None, None)
+if has2b == "1":
+    print("\n== Phase 2b 採買／筆記／重複任務 ==")
+    ins("shopping_items", {"household_id": f"'{HID}'", "name": "'牛奶'", "quantity": "'2'"}, S)
+    expect_value("20. Jimmy 看得到 Shenny 加的採買項目", "select count(*) from public.shopping_items", J, 1)
+    expect_value("20b. 其他家的人看不到我們的採買清單", "select count(*) from public.shopping_items", X, 0)
+    expect_error("20c. 其他家的人無法加到我們的採買清單", f"insert into public.shopping_items (household_id, name) values ('{HID}','x')", X, "row-level security")
+    run("update public.shopping_items set is_bought=true", J)
+    expect_value("20d. 勾選已買會記錄是誰買的", f"select bought_by from public.shopping_items", None, J, role=None)
+    ins("household_notes", {"household_id": f"'{HID}'", "visibility": "'personal'", "title": "'S diary'"}, S)
+    ins("household_notes", {"household_id": f"'{HID}'", "visibility": "'shared'", "title": "'Plans'"}, S)
+    expect_value("21. Jimmy 看不到 Shenny 的個人筆記", "select count(*) from public.household_notes where title='S diary'", J, 0)
+    expect_value("21b. Jimmy 看得到共同筆記", "select count(*) from public.household_notes where title='Plans'", J, 1)
+    expect_error("21c. 非建立者不能把共同筆記改成個人", "update public.household_notes set visibility='personal' where title='Plans'", J, "only the owner")
+    expect_error("22. 新增待辦無法指定 owner_id", f"insert into public.household_tasks (household_id, owner_id, title) values ('{HID}','{S}','x')", J, "permission denied")
+    _, TID, _ = ins("household_tasks", {"household_id": f"'{HID}'", "visibility": "'shared'", "title": "'倒垃圾'", "due_date": "'2026-12-10'", "repeat": "'weekly'", "category": "'cleaning'"}, S)
+    run(f"update public.household_tasks set is_done=true where id='{TID}'", J)
+    expect_value("23. 每週任務完成後自動建立下一次", "select count(*) from public.household_tasks where title='倒垃圾' and not is_done", S, 1)
+    expect_value("23b. 下一次的建立者仍是原本的人", "select owner_id from public.household_tasks where title='倒垃圾' and not is_done", None, S, role=None)
+    expect_value("23c. 下一次的日期在今天之後", "select due_date > public.taipei_today() from public.household_tasks where title='倒垃圾' and not is_done", None, "t", role=None)
+    run(f"update public.household_tasks set is_done=false where id='{TID}'", J)
+    run(f"update public.household_tasks set is_done=true where id='{TID}'", J)
+    expect_value("23d. 反覆勾選同一筆不會重複產生下一次", "select count(*) from public.household_tasks where title='倒垃圾' and not is_done", S, 1)
 
 passed = sum(1 for _, ok in results if ok)
 print(f"\n{passed}/{len(results)} PASS")

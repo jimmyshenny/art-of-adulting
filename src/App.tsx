@@ -9,6 +9,7 @@ import { configError } from './lib/supabase'
 import { AuthPage } from './pages/AuthPage'
 import { ComingSoonPage } from './pages/ComingSoonPage'
 import { FinancePage } from './pages/FinancePage'
+import { LifePage } from './pages/LifePage'
 import { HomePage } from './pages/HomePage'
 import { OnboardingPage } from './pages/OnboardingPage'
 import { ResetPasswordPage } from './pages/ResetPasswordPage'
@@ -55,6 +56,8 @@ function SignedInApp() {
         <SettingsPage />
       ) : view === 'finances' ? (
         <FinancePage />
+      ) : view === 'life' ? (
+        <LifePage />
       ) : (
         <ComingSoonPage view={view} />
       )}

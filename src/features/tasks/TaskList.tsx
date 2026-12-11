@@ -1,11 +1,11 @@
 import { useMemo, useState, type FormEvent } from 'react'
-import { Check, ChevronDown, Lock, Plus, SlidersHorizontal, Users } from 'lucide-react'
+import { Check, ChevronDown, Lock, Plus, Repeat, SlidersHorizontal, Users } from 'lucide-react'
 import { Badge, Button, EmptyState, ErrorState, LoadingBlock, Segmented, SectionHeader, cx } from '../../components/ui'
 import { useToast } from '../../components/Toast'
 import { useHousehold } from '../../context/HouseholdContext'
 import { toMessage } from '../../lib/errors'
 import { daysFromToday, formatDateTime, relativeDue } from '../../lib/dates'
-import type { Task, Visibility } from '../../lib/types'
+import { TASK_CATEGORIES, repeatLabel, type Task, type Visibility } from '../../lib/types'
 import { TaskForm } from './TaskForm'
 import type { TasksApi } from './useTasks'
 
@@ -21,7 +21,7 @@ function TaskRow({ task, api, onOpen }: { task: Task; api: TasksApi; onOpen: (t:
     setBusy(true)
     try {
       await api.toggleDone(task)
-      toast(task.is_done ? '已改回未完成' : '完成了！')
+      toast(task.is_done ? '已改回未完成' : task.repeat !== 'none' ? '完成了！下一次已排好' : '完成了！')
     } catch (e) {
       toast(toMessage(e), 'error')
     } finally {
@@ -66,6 +66,13 @@ function TaskRow({ task, api, onOpen }: { task: Task; api: TasksApi; onOpen: (t:
             </span>
           ) : (
             <>
+              {task.repeat !== 'none' && (
+                <span className="inline-flex items-center gap-0.5">
+                  <Repeat className="size-3" />
+                  {repeatLabel(task.repeat, task.repeat_days)}
+                </span>
+              )}
+              {task.category && <span>{TASK_CATEGORIES.find((c) => c.value === task.category)?.label}</span>}
               {task.assignee_id && <span>負責：{nameOf(task.assignee_id)}</span>}
               {task.due_date && <span className={cx(overdue && 'font-medium text-clay')}>· {relativeDue(task.due_date)}</span>}
               {task.visibility === 'shared' && <span className="text-ink/40">· {nameOf(task.owner_id)} 新增</span>}
@@ -77,7 +84,18 @@ function TaskRow({ task, api, onOpen }: { task: Task; api: TasksApi; onOpen: (t:
   )
 }
 
-export function TaskSection({ api, formOpen, setFormOpen }: { api: TasksApi; formOpen: boolean; setFormOpen: (v: boolean) => void }) {
+export function TaskSection({
+  api,
+  formOpen,
+  setFormOpen,
+  withCategories = false,
+}: {
+  api: TasksApi
+  formOpen: boolean
+  setFormOpen: (v: boolean) => void
+  /** 生活頁：顯示分類篩選 */
+  withCategories?: boolean
+}) {
   const { household } = useHousehold()
   const toast = useToast()
   const [filter, setFilter] = useState<Filter>('all')
@@ -86,10 +104,13 @@ export function TaskSection({ api, formOpen, setFormOpen }: { api: TasksApi; for
   const [quickVis, setQuickVis] = useState<Visibility>('shared')
   const [quickSaving, setQuickSaving] = useState(false)
   const [showHistory, setShowHistory] = useState(false)
+  const [cat, setCat] = useState<string>('all')
 
-  const match = (t: Task) => filter === 'all' || t.visibility === filter
-  const openList = useMemo(() => api.open.filter(match), [api.open, filter])
-  const doneList = useMemo(() => api.done.filter(match), [api.done, filter])
+  const match = (t: Task) =>
+    (filter === 'all' || t.visibility === filter) &&
+    (cat === 'all' || (cat === 'repeat' ? t.repeat !== 'none' : (t.category ?? 'none') === cat))
+  const openList = useMemo(() => api.open.filter(match), [api.open, filter, cat])
+  const doneList = useMemo(() => api.done.filter(match), [api.done, filter, cat])
 
   async function quickAdd(e: FormEvent) {
     e.preventDefault()
@@ -154,6 +175,25 @@ export function TaskSection({ api, formOpen, setFormOpen }: { api: TasksApi; for
           {!quickSaving && <Plus className="size-4" />}
         </Button>
       </form>
+
+      {withCategories && (
+        <div className="-mx-5 mb-3 flex gap-1.5 overflow-x-auto px-5 pb-1 sm:mx-0 sm:flex-wrap sm:px-0">
+          {[{ value: 'all', label: '全部分類' }, { value: 'repeat', label: '重複的' }, ...TASK_CATEGORIES, { value: 'none', label: '未分類' }].map((c) => (
+            <button
+              key={c.value}
+              type="button"
+              onClick={() => setCat(c.value)}
+              aria-pressed={cat === c.value}
+              className={cx(
+                'min-h-9 shrink-0 rounded-full border px-3 text-[13px]',
+                cat === c.value ? 'border-olive bg-olive text-cream' : 'border-ink/15 bg-paper text-ink/65',
+              )}
+            >
+              {c.label}
+            </button>
+          ))}
+        </div>
+      )}
 
       <div className="mb-1 flex justify-end">
         <Segmented<Filter>

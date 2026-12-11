@@ -6,7 +6,7 @@ import { useAuth } from '../../context/AuthContext'
 import { useHousehold } from '../../context/HouseholdContext'
 import { toMessage } from '../../lib/errors'
 import { formatDateTime } from '../../lib/dates'
-import type { Task, TaskPriority, Visibility } from '../../lib/types'
+import { TASK_CATEGORIES, TASK_REPEATS, type Task, type TaskCategory, type TaskPriority, type TaskRepeat, type Visibility } from '../../lib/types'
 import type { TasksApi } from './useTasks'
 
 interface Draft {
@@ -17,6 +17,9 @@ interface Draft {
   remind_on: string
   priority: TaskPriority
   notes: string
+  category: TaskCategory | ''
+  repeat: TaskRepeat
+  repeat_days: string
 }
 
 function toDraft(task: Task | null, defaultVisibility: Visibility): Draft {
@@ -28,6 +31,9 @@ function toDraft(task: Task | null, defaultVisibility: Visibility): Draft {
     remind_on: task?.remind_on ?? '',
     priority: task?.priority ?? 'normal',
     notes: task?.notes ?? '',
+    category: task?.category ?? '',
+    repeat: task?.repeat ?? 'none',
+    repeat_days: task?.repeat_days ? String(task.repeat_days) : '7',
   }
 }
 
@@ -72,6 +78,9 @@ export function TaskForm({
     if (title.length > 120) return setFormError('事項名稱最多 120 個字。')
     if (draft.notes.length > 2000) return setFormError('備註最多 2000 個字。')
     if (!household) return
+    const days = Number(draft.repeat_days)
+    if (draft.repeat === 'custom' && (!Number.isInteger(days) || days < 1 || days > 365)) return setFormError('自訂天數請填 1–365。')
+    if (draft.repeat !== 'none' && !draft.due_date) return setFormError('重複的待辦請填「截止日期」，才知道下一次是哪天。')
 
     // 個人任務不能指派給別人（對方看不到）
     const assignee = draft.visibility === 'shared' && draft.assignee_id ? draft.assignee_id : null
@@ -82,6 +91,9 @@ export function TaskForm({
       due_date: draft.due_date || null,
       remind_on: draft.remind_on || null,
       priority: draft.priority,
+      category: draft.category || null,
+      repeat: draft.repeat,
+      repeat_days: draft.repeat === 'custom' ? days : null,
     }
 
     setSaving(true)
@@ -190,6 +202,20 @@ export function TaskForm({
             <Field label="截止日期" type="date" value={draft.due_date} onChange={(e) => set('due_date', e.target.value)} />
             <Field label="提醒日期" type="date" value={draft.remind_on} onChange={(e) => set('remind_on', e.target.value)} />
           </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <SelectField
+              label="分類"
+              value={draft.category}
+              onChange={(v) => set('category', v as TaskCategory | '')}
+              options={[{ value: '', label: '未分類' }, ...TASK_CATEGORIES]}
+            />
+            <SelectField label="重複" value={draft.repeat} onChange={(v) => set('repeat', v as TaskRepeat)} options={TASK_REPEATS} />
+          </div>
+          {draft.repeat === 'custom' && (
+            <Field label="每幾天一次" inputMode="numeric" value={draft.repeat_days} onChange={(e) => set('repeat_days', e.target.value.replace(/\D/g, ''))} />
+          )}
+          {draft.repeat !== 'none' && <p className="-mt-2 text-xs text-ink/50">完成後會自動建立下一次，日期依截止日期往後推。</p>}
 
           <div className="space-y-1.5">
             <p className="text-sm font-medium text-ink/80">優先程度</p>

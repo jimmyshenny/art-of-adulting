@@ -9,6 +9,7 @@ import { useTasks } from '../features/tasks/useTasks'
 import { useFinance } from '../features/finance/useFinance'
 import { ExpenseForm } from '../features/finance/ExpenseForm'
 import { money, thisMonth } from '../lib/finance'
+import { setLifeIntent } from '../lib/life'
 
 function Stat({ value, label, tone }: { value: number; label: string; tone?: 'warn' }) {
   return (
@@ -71,9 +72,9 @@ export function HomePage({ setView }: { setView: (v: View) => void }) {
   const quick = [
     { label: 'Add Task', zh: '新增待辦', icon: Plus, onClick: () => setFormOpen(true) },
     { label: 'Add Expense', zh: '記一筆支出', icon: Wallet, onClick: () => setExpenseOpen(true) },
-    { label: 'Add Grocery', zh: '加入採買', icon: ShoppingBasket, phase: 2 },
+    { label: 'Add Grocery', zh: '加入採買', icon: ShoppingBasket, onClick: () => (setLifeIntent('grocery'), setView('life')) },
     { label: 'Add Meal', zh: '安排料理', icon: CookingPot, phase: 3 },
-    { label: 'Add Note', zh: '寫筆記', icon: NotebookPen, phase: 2 },
+    { label: 'Add Note', zh: '寫筆記', icon: NotebookPen, onClick: () => (setLifeIntent('note'), setView('life')) },
   ]
 
   const comingRows: { label: string; zh: string; view: View; phase: number; icon: typeof Wallet }[] = [

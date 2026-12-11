@@ -1,0 +1,317 @@
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { Check, ChevronDown, Lock, Pin, Plus, Trash2, Users, X } from 'lucide-react'
+import { Badge, Button, ConfirmDialog, EmptyState, ErrorState, LoadingBlock, Segmented, cx } from '../components/ui'
+import { useToast } from '../components/Toast'
+import { useHousehold } from '../context/HouseholdContext'
+import { toMessage } from '../lib/errors'
+import { formatDateTime } from '../lib/dates'
+import { NOTE_CATEGORIES, SHOP_CATEGORIES, splitQuantity, takeLifeIntent, type Note, type ShopCategory, type ShoppingItem } from '../lib/life'
+import { useNotes, useShopping } from '../features/life/useLife'
+import { NoteForm } from '../features/life/NoteForm'
+import { TaskSection } from '../features/tasks/TaskList'
+import { useTasks } from '../features/tasks/useTasks'
+
+type Tab = 'shopping' | 'tasks' | 'notes'
+
+/* ---------------- 採買清單 ---------------- */
+
+function ShoppingSection({ focus }: { focus: boolean }) {
+  const { household, nameOf } = useHousehold()
+  const api = useShopping(household?.id)
+  const toast = useToast()
+  const [text, setText] = useState('')
+  const [cat, setCat] = useState<ShopCategory>('groceries')
+  const [saving, setSaving] = useState(false)
+  const [showBought, setShowBought] = useState(false)
+  const [confirmClear, setConfirmClear] = useState(false)
+  const [clearing, setClearing] = useState(false)
+  const input = useRef<HTMLInputElement>(null)
+
+  useEffect(() => {
+    if (focus) input.current?.focus()
+  }, [focus])
+
+  const toBuy = api.items.filter((i) => !i.is_bought)
+  const bought = api.items.filter((i) => i.is_bought)
+  const grouped = useMemo(
+    () => SHOP_CATEGORIES.map((c) => ({ ...c, items: toBuy.filter((i) => i.category === c.value) })).filter((g) => g.items.length > 0),
+    [toBuy],
+  )
+
+  async function add(e: FormEvent) {
+    e.preventDefault()
+    const { name, quantity } = splitQuantity(text)
+    if (!name) return
+    if (name.length > 80) return toast('名稱最多 80 個字。', 'error')
+    setSaving(true)
+    try {
+      await api.add(name, quantity?.slice(0, 20) ?? null, cat)
+      setText('')
+      input.current?.focus()
+    } catch (err) {
+      toast(toMessage(err), 'error')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  async function toggle(i: ShoppingItem) {
+    try {
+      await api.toggle(i)
+    } catch (err) {
+      toast(toMessage(err), 'error')
+    }
+  }
+
+  async function clear() {
+    setClearing(true)
+    try {
+      await api.clearBought()
+      toast('已清除買好的項目')
+      setConfirmClear(false)
+    } catch (err) {
+      toast(toMessage(err), 'error')
+    } finally {
+      setClearing(false)
+    }
+  }
+
+  const Row = ({ i }: { i: ShoppingItem }) => (
+    <li className="flex items-center gap-3 border-b hairline py-3 last:border-b-0">
+      <button
+        type="button"
+        onClick={() => void toggle(i)}
+        aria-label={i.is_bought ? `把「${i.name}」改回還沒買` : `買好「${i.name}」`}
+        className={cx(
+          'grid size-6 shrink-0 place-items-center rounded-md border transition-colors',
+          i.is_bought ? 'border-olive bg-olive text-cream' : 'border-ink/30 hover:border-olive',
+        )}
+      >
+        {i.is_bought && <Check className="size-3.5" strokeWidth={3} />}
+      </button>
+      <div className="min-w-0 flex-1">
+        <p className={cx('text-[15px]', i.is_bought && 'text-ink/45 line-through decoration-ink/30')}>
+          {i.name}
+          {i.quantity && <span className="ml-1.5 text-sm text-ink/55">× {i.quantity}</span>}
+        </p>
+        <p className="mt-0.5 text-xs text-ink/45">
+          {i.is_bought && i.bought_by ? `${nameOf(i.bought_by)} 買了 · ${i.bought_at ? formatDateTime(i.bought_at) : ''}` : `${nameOf(i.owner_id)} 加的`}
+        </p>
+      </div>
+      <button
+        type="button"
+        onClick={() => void api.remove(i.id).catch((err) => toast(toMessage(err), 'error'))}
+        className="grid size-9 place-items-center rounded-full text-ink/35 hover:bg-ink/5 hover:text-clay"
+        aria-label={`刪除「${i.name}」`}
+      >
+        <X className="size-4" />
+      </button>
+    </li>
+  )
+
+  return (
+    <section aria-label="採買清單">
+      <form onSubmit={add} className="rounded-xl border border-ink/12 bg-paper p-2 focus-within:border-olive">
+        <div className="flex items-center gap-2 pl-1.5">
+          <input
+            ref={input}
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            maxLength={100}
+            placeholder="要買什麼？例如：牛奶 x2"
+            className="min-w-0 flex-1 bg-transparent py-2 placeholder:text-ink/35 focus:outline-none"
+            aria-label="新增採買項目"
+            enterKeyHint="done"
+          />
+          <Button type="submit" className="min-h-10 shrink-0 px-3" loading={saving} disabled={!text.trim()} aria-label="加入">
+            {!saving && <Plus className="size-4" />}
+          </Button>
+        </div>
+        <div className="mt-1.5 flex gap-1.5 overflow-x-auto">
+          {SHOP_CATEGORIES.map((c) => (
+            <button
+              key={c.value}
+              type="button"
+              onClick={() => setCat(c.value)}
+              aria-pressed={cat === c.value}
+              className={cx('min-h-8 shrink-0 rounded-full px-3 text-xs', cat === c.value ? 'bg-olive/15 font-medium text-sage-dark' : 'text-ink/55')}
+            >
+              {c.label}
+            </button>
+          ))}
+        </div>
+      </form>
+      <p className="mt-2 text-xs text-ink/45">兩個人加的都會即時出現在這裡。</p>
+
+      <div className="mt-6">
+        {api.loading ? (
+          <LoadingBlock />
+        ) : api.error ? (
+          <ErrorState message={api.error} onRetry={() => void api.reload()} />
+        ) : toBuy.length === 0 ? (
+          <EmptyState title="採買清單是空的" en="Nothing on the shopping list." body="想到要買什麼，隨手加進來。" />
+        ) : (
+          <div className="space-y-6">
+            {grouped.map((g) => (
+              <div key={g.value}>
+                <p className="eyebrow mb-1">
+                  {g.label} · {g.items.length}
+                </p>
+                <ul>
+                  {g.items.map((i) => (
+                    <Row key={i.id} i={i} />
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {bought.length > 0 && (
+        <div className="mt-6">
+          <div className="flex items-center justify-between">
+            <button type="button" onClick={() => setShowBought((v) => !v)} className="flex min-h-10 items-center gap-1 text-sm text-ink/55" aria-expanded={showBought}>
+              <ChevronDown className={cx('size-4 transition-transform', showBought && 'rotate-180')} />
+              已買好（{bought.length}）
+            </button>
+            <button type="button" onClick={() => setConfirmClear(true)} className="inline-flex min-h-10 items-center gap-1 text-sm text-ink/55 hover:text-clay">
+              <Trash2 className="size-3.5" /> 清除已買
+            </button>
+          </div>
+          {showBought && (
+            <ul>
+              {bought.map((i) => (
+                <Row key={i.id} i={i} />
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+
+      <ConfirmDialog
+        open={confirmClear}
+        title="清除已買好的項目？"
+        message={`會刪除 ${bought.length} 個已勾選的項目，另一半的清單也會一起更新。`}
+        confirmLabel="清除"
+        danger
+        loading={clearing}
+        onConfirm={clear}
+        onCancel={() => setConfirmClear(false)}
+      />
+    </section>
+  )
+}
+
+/* ---------------- 筆記 ---------------- */
+
+function NotesSection({ openNew }: { openNew: boolean }) {
+  const { household, nameOf } = useHousehold()
+  const api = useNotes(household?.id)
+  const [filter, setFilter] = useState<'all' | 'shared' | 'personal'>('all')
+  const [creating, setCreating] = useState(openNew)
+  const [editing, setEditing] = useState<Note | null>(null)
+
+  const list = api.notes.filter((n) => filter === 'all' || n.visibility === filter)
+
+  return (
+    <section aria-label="筆記">
+      <div className="mb-4 flex items-center justify-between gap-3">
+        <Segmented
+          label="篩選"
+          value={filter}
+          onChange={setFilter}
+          options={[
+            { value: 'all', label: '全部' },
+            { value: 'shared', label: '共同' },
+            { value: 'personal', label: '我的' },
+          ]}
+        />
+        <Button className="min-h-10 px-4" onClick={() => setCreating(true)}>
+          <Plus className="size-4" /> 寫筆記
+        </Button>
+      </div>
+      {api.loading ? (
+        <LoadingBlock />
+      ) : api.error ? (
+        <ErrorState message={api.error} onRetry={() => void api.reload()} />
+      ) : list.length === 0 ? (
+        <EmptyState title="還沒有筆記" en="Notes & ideas" body="討論過的事、未來計畫、想一起完成的事，都可以記在這裡。" />
+      ) : (
+        <ul className="grid gap-3 sm:grid-cols-2">
+          {list.map((n) => (
+            <li key={n.id}>
+              <button type="button" onClick={() => setEditing(n)} className="block h-full w-full rounded-xl border border-ink/10 bg-paper p-4 text-left hover:border-olive/40">
+                <div className="flex items-start justify-between gap-2">
+                  <p className="font-medium leading-snug">{n.title}</p>
+                  {n.pinned && <Pin className="size-4 shrink-0 text-olive" aria-label="置頂" />}
+                </div>
+                {n.body && <p className="mt-1.5 line-clamp-3 whitespace-pre-line text-sm leading-relaxed text-ink/65">{n.body}</p>}
+                <div className="mt-3 flex flex-wrap items-center gap-1.5 text-xs text-ink/50">
+                  {n.visibility === 'shared' ? (
+                    <Badge tone="shared">
+                      <Users className="size-3" /> 共同
+                    </Badge>
+                  ) : (
+                    <Badge tone="personal">
+                      <Lock className="size-3" /> 只有我
+                    </Badge>
+                  )}
+                  <span>{NOTE_CATEGORIES.find((c) => c.value === n.category)?.label}</span>
+                  <span>· {nameOf(n.updated_by ?? n.owner_id)} {formatDateTime(n.updated_at)}</span>
+                </div>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <NoteForm
+        open={creating || !!editing}
+        note={editing}
+        onClose={() => {
+          setCreating(false)
+          setEditing(null)
+        }}
+        onCreate={api.create}
+        onUpdate={api.update}
+        onDelete={api.remove}
+      />
+    </section>
+  )
+}
+
+/* ---------------- 頁面 ---------------- */
+
+function TasksTab() {
+  const { household } = useHousehold()
+  const api = useTasks(household?.id)
+  const [formOpen, setFormOpen] = useState(false)
+  return <TaskSection api={api} formOpen={formOpen} setFormOpen={setFormOpen} withCategories />
+}
+
+export function LifePage() {
+  const [intent] = useState(takeLifeIntent)
+  const [tab, setTab] = useState<Tab>(intent === 'note' ? 'notes' : 'shopping')
+
+  return (
+    <div>
+      <h1 className="sr-only">共同生活</h1>
+      <div className="mb-6">
+        <Segmented<Tab>
+          label="生活"
+          value={tab}
+          onChange={setTab}
+          options={[
+            { value: 'shopping', label: '採買清單' },
+            { value: 'tasks', label: '家庭任務' },
+            { value: 'notes', label: '筆記' },
+          ]}
+        />
+      </div>
+      {tab === 'shopping' && <ShoppingSection focus={intent === 'grocery'} />}
+      {tab === 'tasks' && <TasksTab />}
+      {tab === 'notes' && <NotesSection openNew={intent === 'note'} />}
+      <p className="mt-10 text-xs text-ink/40">家庭重要資訊（聯絡人、重要日期、家電保固）會在之後的階段加入。</p>
+    </div>
+  )
+}
