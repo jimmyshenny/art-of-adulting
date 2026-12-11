@@ -78,7 +78,7 @@ export function HomePage({ setView }: { setView: (v: View) => void }) {
           <span className="text-olive">{household?.name}</span>
         </h1>
         <p className="mt-5 text-[17px] leading-relaxed text-ink/75">{reminder.zh}</p>
-        <p className="mt-1 font-serif text-[15px] italic text-wood">{reminder.en}</p>
+        <p className="mt-1 font-serif text-[15px] italic text-olive">{reminder.en}</p>
       </section>
 
       {/* B. Today's overview */}
@@ -96,8 +96,8 @@ export function HomePage({ setView }: { setView: (v: View) => void }) {
               <button type="button" onClick={() => setView(view)} className="flex w-full items-center gap-3 py-3 text-left text-ink/55 hover:text-ink">
                 <Icon className="size-4 text-wood/70" aria-hidden />
                 <span className="text-[15px]">{zh}</span>
-                <span className="font-serif text-sm italic text-wood/80">{label}</span>
-                <span className="ml-auto whitespace-nowrap text-xs text-wood">Phase {phase} 開放</span>
+                <span className="font-serif text-sm italic text-olive/80">{label}</span>
+                <span className="ml-auto whitespace-nowrap text-xs text-olive">Phase {phase} 開放</span>
               </button>
             </li>
           ))}
@@ -172,7 +172,7 @@ export function HomePage({ setView }: { setView: (v: View) => void }) {
       <Ornament />
       <div className="pb-4 text-center">
         <p className="text-[15px] text-ink/60">有一點條理，有一點自己，更多的是我們。</p>
-        <p className="mt-1 font-serif text-sm italic text-wood">A little organized, a little personal, and a lot of us.</p>
+        <p className="mt-1 font-serif text-sm italic text-olive">A little organized, a little personal, and a lot of us.</p>
       </div>
     </div>
   )

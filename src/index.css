@@ -1,15 +1,17 @@
 @import "tailwindcss";
 
 @theme {
-  --color-cream: #F7F4EC;
-  --color-paper: #FFFDF8;
-  --color-sage: #879477;
-  --color-olive: #59664F;
-  --color-olive-dark: #4A5541;
-  --color-linen: #DCD8C9;
-  --color-wood: #9B8067;
-  --color-ink: #393B35;
-  --color-clay: #8A4B3C;
+  /* 焦糖棕 × 鼠尾草綠 */
+  --color-cream: #F5EDE0;      /* 背景 */
+  --color-paper: #FBF7EF;      /* 卡片、輸入框（比背景再亮一點） */
+  --color-linen: #D9CBB5;      /* 邊框、底色 */
+  --color-sage: #89917A;       /* 鼠尾草綠：共同資料、次要強調 */
+  --color-sage-dark: #5E6650;  /* 鼠尾草綠文字（小字可讀性） */
+  --color-wood: #B58A68;       /* 淺焦糖：裝飾線、圖示 */
+  --color-olive: #8A634B;      /* 焦糖棕：主色（按鈕、重點文字） */
+  --color-olive-dark: #735140; /* 主色按下 */
+  --color-ink: #3D332C;        /* 內文（深咖啡） */
+  --color-clay: #A8463A;       /* 警示、逾期、刪除 */
 
   --font-serif: "Cormorant Garamond", "Noto Serif TC", Georgia, serif;
   --font-sans: "DM Sans", "Noto Sans TC", -apple-system, "PingFang TC", system-ui, sans-serif;
@@ -42,7 +44,7 @@
   font-size: 11px;
   letter-spacing: 0.22em;
   text-transform: uppercase;
-  color: var(--color-wood);
+  color: var(--color-olive);
   font-weight: 500;
 }
 

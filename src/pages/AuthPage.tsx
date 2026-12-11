@@ -21,7 +21,7 @@ export function AuthShell({ children }: { children: ReactNode }) {
       <div className="w-full max-w-sm">
         <Brand size="lg" className="text-center" />
         <p className="mt-7 text-center text-[16px] leading-relaxed text-ink/75">兩個人，一個家，一輩子一起學習的生活小事。</p>
-        <p className="mt-1.5 text-center font-serif text-sm italic text-wood">Two people, one home, a lifetime of little things to learn together.</p>
+        <p className="mt-1.5 text-center font-serif text-sm italic text-olive">Two people, one home, a lifetime of little things to learn together.</p>
         <Ornament className="my-8" />
         {children}
       </div>

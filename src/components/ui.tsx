@@ -274,7 +274,7 @@ export function EmptyState({ title, en, body, action }: { title: string; en?: st
   return (
     <div className="border-y border-dashed border-ink/15 px-2 py-8 text-center">
       <p className="font-serif text-lg font-semibold text-ink/80">{title}</p>
-      {en && <p className="mt-0.5 font-serif text-sm italic text-wood">{en}</p>}
+      {en && <p className="mt-0.5 font-serif text-sm italic text-olive">{en}</p>}
       {body && <p className="mx-auto mt-1.5 max-w-xs text-sm text-ink/55">{body}</p>}
       {action && <div className="mt-4 flex justify-center">{action}</div>}
     </div>
@@ -284,8 +284,8 @@ export function EmptyState({ title, en, body, action }: { title: string; en?: st
 export function Badge({ children, tone = 'neutral' }: { children: ReactNode; tone?: 'neutral' | 'shared' | 'personal' | 'warn' | 'high' }) {
   const tones = {
     neutral: 'border-ink/15 text-ink/60',
-    shared: 'border-sage/50 bg-sage/10 text-olive',
-    personal: 'border-wood/40 bg-wood/10 text-wood',
+    shared: 'border-sage/60 bg-sage/15 text-sage-dark',
+    personal: 'border-wood/50 bg-wood/10 text-olive',
     warn: 'border-clay/30 bg-clay/5 text-clay',
     high: 'border-clay/40 text-clay',
   }

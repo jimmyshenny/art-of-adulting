@@ -45,7 +45,7 @@ export function ComingSoonPage({ view }: { view: Exclude<View, 'home' | 'setting
     <div className="max-w-2xl">
       <p className="eyebrow">Chapter · Phase {c.phase}</p>
       <h1 className="mt-3 font-serif text-[44px] font-semibold leading-tight sm:text-[56px]">{c.zh}</h1>
-      <p className="mt-1 font-serif text-xl italic text-wood">{c.title}</p>
+      <p className="mt-1 font-serif text-xl italic text-olive">{c.title}</p>
       <p className="mt-8 text-[17px] leading-relaxed text-ink/75">{c.intro}</p>
       <Ornament className="my-8" />
       <p className="mb-3 font-medium text-ink/80">這一章會有</p>
