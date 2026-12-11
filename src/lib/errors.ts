@@ -17,6 +17,9 @@ const MAP: [RegExp, string][] = [
   [/cannot be changed/i, '這個欄位建立後就不能修改。'],
   [/JWT expired|invalid JWT|refresh.?token|Auth session missing/i, '登入已逾時，請重新登入。'],
   [/Failed to fetch|NetworkError|Load failed|network|ERR_INTERNET/i, '網路連線中斷，請確認網路後再試一次。'],
+  [/relation .* does not exist|Could not find the (table|function)|schema cache/i, '資料庫還沒更新：請先在 Supabase 執行最新的 SQL（supabase/phase2a_finances.sql）。'],
+  [/fixed expense not found/i, '找不到這個固定支出，可能已被刪除。'],
+  [/personal_payer/i, '個人支出的付款人只能是自己。'],
   [/row-level security|permission denied/i, '沒有權限執行這個操作。'],
   [/violates check constraint/i, '內容格式或長度不符合規定。'],
 ]

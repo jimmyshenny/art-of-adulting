@@ -1,0 +1,117 @@
+"""在本機模擬的 Supabase 上，用三個假帳號實際測試 RLS 與權限。"""
+import subprocess, sys
+
+DB = sys.argv[1] if len(sys.argv) > 1 else "t1"
+S = "11111111-1111-1111-1111-111111111111"  # Shenny
+J = "22222222-2222-2222-2222-222222222222"  # Jimmy
+X = "33333333-3333-3333-3333-333333333333"  # 其他家的陌生人
+Y = "44444444-4444-4444-4444-444444444444"  # 還沒加入任何家的新帳號
+
+
+def run(sql, user=None, role="authenticated"):
+    pre = ""
+    if role:
+        pre = f"set role {role};"
+        if user:
+            pre += f"select set_config('request.jwt.claim.sub', '{user}', false);"
+    p = subprocess.run(
+        ["psql", "-h", "/tmp", "-p", "54329", "-U", "postgres", "-d", DB, "-tA", "-q", "-v", "ON_ERROR_STOP=1", "-c", pre + sql],
+        capture_output=True, text=True,
+    )
+    out = [l for l in p.stdout.strip().splitlines() if l and l not in (S, J, X, Y)]
+    return p.returncode, (out[-1] if out else ""), p.stderr.strip()
+
+
+results = []
+
+
+def check(name, ok, detail=""):
+    results.append((name, ok))
+    print(("PASS " if ok else "FAIL ") + name + (f"  [{detail}]" if detail and not ok else ""))
+
+
+def expect_error(name, sql, user, needle=""):
+    code, out, err = run(sql, user)
+    check(name, code != 0 and needle.lower() in err.lower(), err or out)
+
+
+def expect_value(name, sql, user, value, role="authenticated"):
+    code, out, err = run(sql, user, role)
+    check(name, code == 0 and out == str(value), err or f"got {out!r}, want {value!r}")
+
+
+# ---------- 準備資料 ----------
+run(f"insert into auth.users(id,email,raw_user_meta_data) values ('{S}','s@x.com','{{\"display_name\":\"Shenny\"}}'),('{J}','j@x.com','{{\"display_name\":\"Jimmy\"}}'),('{X}','x@x.com','{{}}'),('{Y}','y@x.com','{{}}')", role=None)
+_, HID, _ = run("select public.create_household('Jimmy & Shenny')", S)
+_, CODE, _ = run(f"select code from public.create_invitation('{HID}')", S)
+run(f"select public.accept_invitation('{CODE}')", J)
+_, HIDX, _ = run("select public.create_household('Other home')", X)
+
+def ins(table, cols, user):
+    keys = ",".join(cols)
+    vals = ",".join(v if v.startswith("'") or v[0].isdigit() or v in ("true", "false", "null") else f"'{v}'" for v in cols.values())
+    return run(f"insert into public.{table} ({keys}) values ({vals}) returning id", user)
+
+_, E_SP, _ = ins("expenses", {"household_id": f"'{HID}'", "visibility": "'personal'", "amount": "500", "spent_on": "'2026-12-10'", "category": "'shopping'", "payer_id": f"'{S}'", "description": "'S private'"}, S)
+_, E_SH, _ = ins("expenses", {"household_id": f"'{HID}'", "visibility": "'shared'", "amount": "1000", "spent_on": "'2026-12-10'", "category": "'food'", "payer_id": f"'{J}'", "description": "'groceries'"}, S)
+_, E_JP, _ = ins("expenses", {"household_id": f"'{HID}'", "visibility": "'personal'", "amount": "300", "spent_on": "'2026-12-11'", "category": "'dining'", "description": "'J private'"}, J)
+_, F_SP, _ = ins("fixed_expenses", {"household_id": f"'{HID}'", "visibility": "'personal'", "name": "'S phone'", "amount": "499", "cycle": "'monthly'", "next_due": "'2026-12-20'"}, S)
+_, F_SH, _ = ins("fixed_expenses", {"household_id": f"'{HID}'", "visibility": "'shared'", "name": "'Internet'", "amount": "899", "cycle": "'monthly'", "next_due": "'2026-12-15'"}, S)
+_, F_AUTO, _ = ins("fixed_expenses", {"household_id": f"'{HID}'", "visibility": "'shared'", "name": "'National pension'", "amount": "2658", "cycle": "'bimonthly'", "next_due": "'2026-08-31'", "auto_pay": "true"}, S)
+ins("budgets", {"household_id": f"'{HID}'", "visibility": "'shared'", "amount": "20000"}, S)
+ins("budgets", {"household_id": f"'{HID}'", "visibility": "'personal'", "amount": "5000"}, S)
+ins("household_tasks", {"household_id": f"'{HID}'", "visibility": "'personal'", "title": "'S secret task'"}, S)
+for v in [HID, CODE, HIDX, E_SP, E_SH, E_JP, F_SP, F_SH, F_AUTO]:
+    assert v, "setup failed"
+
+print("\n== 個人／共同資料隔離 ==")
+expect_value("1. Jimmy 看不到 Shenny 的個人支出", f"select count(*) from public.expenses where id='{E_SP}'", J, 0)
+expect_value("2. Shenny 看不到 Jimmy 的個人支出", f"select count(*) from public.expenses where id='{E_JP}'", S, 0)
+expect_value("2b. Jimmy 看不到 Shenny 的個人待辦", "select count(*) from public.household_tasks where visibility='personal'", J, 0)
+expect_value("2c. Jimmy 看不到 Shenny 的個人固定支出", f"select count(*) from public.fixed_expenses where id='{F_SP}'", J, 0)
+expect_value("2d. Jimmy 看不到 Shenny 的個人預算", "select count(*) from public.budgets where visibility='personal'", J, 0)
+expect_value("2e. Jimmy 看得到共同支出（正向確認）", f"select count(*) from public.expenses where id='{E_SH}'", J, 1)
+
+print("\n== 未登入與其他家 ==")
+code, out, err = run("select count(*) from public.expenses", None, "anon")
+check("3. 未登入者讀不到支出", code != 0 and "permission denied" in err, err or out)
+code, out, err = run("select count(*) from public.household_tasks", None, "anon")
+check("3b. 未登入者讀不到待辦", code != 0 and "permission denied" in err, err or out)
+expect_value("4. 其他家的人讀不到我們的共同支出", "select count(*) from public.expenses", X, 0)
+expect_value("4b. 其他家的人讀不到我們的家", f"select count(*) from public.households where id='{HID}'", X, 0)
+expect_error("4c. 其他家的人無法把支出寫進我們家", f"insert into public.expenses (household_id, visibility, amount, spent_on) values ('{HID}','shared',1,'2026-12-01')", X, "row-level security")
+
+print("\n== 改 ID／偽造欄位 ==")
+code, out, err = run(f"update public.expenses set amount=1 where id='{E_SP}' returning id", J)
+expect_value("5. Jimmy 改 ID 也改不到 Shenny 的個人支出", f"select amount from public.expenses where id='{E_SP}'", S, 500)
+expect_error("5b. 無法自己指定 owner_id", f"insert into public.expenses (household_id, owner_id, visibility, amount, spent_on) values ('{HID}','{S}','shared',1,'2026-12-01')", J, "permission denied")
+expect_error("5c. 無法修改 owner_id", f"update public.expenses set owner_id='{J}' where id='{E_SH}'", J, "permission denied")
+expect_error("5d. 無法修改 household_id", f"update public.expenses set household_id='{HIDX}' where id='{E_SH}'", S, "permission denied")
+expect_error("5e. 非建立者不能把共同改成個人", f"update public.expenses set visibility='personal' where id='{E_SH}'", J, "only the owner")
+expect_error("5f. 付款人不能是其他家的人", f"insert into public.expenses (household_id, visibility, amount, spent_on, payer_id) values ('{HID}','shared',1,'2026-12-01','{X}')", J, "row-level security")
+expect_error("5g. 個人支出的付款人只能是自己", f"insert into public.expenses (household_id, visibility, amount, spent_on, payer_id) values ('{HID}','personal',1,'2026-12-01','{S}')", J, "expenses_personal_payer")
+expect_error("5h. 金額不能是負數", f"insert into public.expenses (household_id, visibility, amount, spent_on) values ('{HID}','shared',-5,'2026-12-01')", J, "check constraint")
+
+print("\n== 成員與邀請 ==")
+expect_error("7. 無法自己新增 household 成員", f"insert into public.household_members (household_id, user_id) values ('{HID}','{X}')", X, "permission denied")
+expect_error("7b. 無法把自己改成 owner", f"update public.household_members set role='owner' where user_id='{J}'", J, "permission denied")
+expect_error("10. 用過的邀請碼不能再用", f"select public.accept_invitation('{CODE}')", Y, "invalid or expired")
+run("insert into public.household_invitations (household_id, code_hash, code_hint, invited_by, expires_at) values ('" + HID + "', encode(extensions.digest('EXPDEXPDEXPD','sha256'),'hex'), 'EXPD', '" + S + "', now() - interval '1 day')", role=None)
+expect_error("10d. 過期的邀請碼不能用", "select public.accept_invitation('EXPD-EXPD-EXPD')", Y, "invalid or expired")
+expect_error("10b. 讀不到邀請碼雜湊", "select code_hash from public.household_invitations", J, "permission denied")
+expect_error("10c. 隨便猜的邀請碼無效", "select public.accept_invitation('AAAA-BBBB-CCCC')", Y, "invalid or expired")
+
+print("\n== 繳費函式 ==")
+expect_error("11. Jimmy 不能幫 Shenny 的個人固定支出記帳", f"select public.pay_fixed_expense('{F_SP}')", J, "not found")
+expect_error("11b. 其他家的人不能執行我們家的自動扣款", f"select public.settle_auto_payments('{HID}')", X, "not a member")
+run(f"select public.pay_fixed_expense('{F_SH}', '2026-12-15', 899)", J)
+expect_value("12. 已繳：共同固定支出記成一筆支出", f"select count(*) from public.expenses where fixed_expense_id='{F_SH}'", S, 1)
+expect_value("12b. 已繳：下次繳費日往後一個月", f"select next_due from public.fixed_expenses where id='{F_SH}'", S, "2027-01-15")
+code, n1, err = run(f"select public.settle_auto_payments('{HID}')", S)
+code2, n2, err2 = run(f"select public.settle_auto_payments('{HID}')", J)
+check("13. 自動扣款：補記過期的每一期，第二次執行不會重複", n1 not in ("", "0") and n2 == "0", f"{n1} / {n2} {err} {err2}")
+expect_value("13b. 自動扣款：國民年金下次繳費日在今天之後", f"select next_due > public.taipei_today() from public.fixed_expenses where id='{F_AUTO}'", None, "t", role=None)
+
+passed = sum(1 for _, ok in results if ok)
+print(f"\n{passed}/{len(results)} PASS")
+sys.exit(0 if passed == len(results) else 1)

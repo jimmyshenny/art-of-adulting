@@ -1,11 +1,14 @@
 import { useMemo, useState } from 'react'
-import { CalendarClock, CookingPot, NotebookPen, Plus, ShieldCheck, ShoppingBasket, Wallet } from 'lucide-react'
+import { CalendarClock, ChevronRight, CookingPot, NotebookPen, Plus, Receipt, ShieldCheck, ShoppingBasket, Wallet } from 'lucide-react'
 import { SectionHeader, cx } from '../components/ui'
 import type { View } from '../components/Layout'
 import { useHousehold } from '../context/HouseholdContext'
 import { addDaysISO, formatLong, formatShort, relativeDue, todayISO } from '../lib/dates'
 import { TaskSection } from '../features/tasks/TaskList'
 import { useTasks } from '../features/tasks/useTasks'
+import { useFinance } from '../features/finance/useFinance'
+import { ExpenseForm } from '../features/finance/ExpenseForm'
+import { money, thisMonth } from '../lib/finance'
 
 function Stat({ value, label, tone }: { value: number; label: string; tone?: 'warn' }) {
   return (
@@ -19,7 +22,9 @@ function Stat({ value, label, tone }: { value: number; label: string; tone?: 'wa
 export function HomePage({ setView }: { setView: (v: View) => void }) {
   const { household } = useHousehold()
   const api = useTasks(household?.id)
+  const fin = useFinance(household?.id, thisMonth())
   const [formOpen, setFormOpen] = useState(false)
+  const [expenseOpen, setExpenseOpen] = useState(false)
   const now = new Date()
   const today = todayISO(now)
 
@@ -34,23 +39,44 @@ export function HomePage({ setView }: { setView: (v: View) => void }) {
     }
   }, [api.open, today])
 
+  // 接下來兩週：待辦 + 固定支出
   const upcoming = useMemo(() => {
     const until = addDaysISO(today, 14)
-    return api.open
+    const tasks = api.open
       .filter((t) => (t.due_date && t.due_date <= until) || (t.remind_on && t.remind_on >= today && t.remind_on <= until))
-      .slice(0, 6)
-  }, [api.open, today])
+      .map((t) => ({
+        id: `t-${t.id}`,
+        date: (t.due_date ?? t.remind_on)!,
+        title: t.title,
+        sub: `${t.due_date ? '截止' : '提醒'}${t.visibility === 'personal' ? ' · 只有我' : ''}`,
+        overdue: t.due_date !== null && t.due_date < today,
+        bill: false,
+      }))
+    const bills = fin.fixed
+      .filter((f) => f.is_active && f.next_due <= until)
+      .map((f) => ({
+        id: `f-${f.id}`,
+        date: f.next_due,
+        title: f.name,
+        sub: `${money(f.amount)}${f.auto_pay ? ' · 自動扣款' : ' · 要繳費'}${f.visibility === 'personal' ? ' · 只有我' : ''}`,
+        overdue: f.next_due < today,
+        bill: true,
+      }))
+    return [...tasks, ...bills].sort((a, b) => a.date.localeCompare(b.date)).slice(0, 8)
+  }, [api.open, fin.fixed, today])
+
+  const sharedSpent = fin.expenses.filter((e) => e.visibility === 'shared').reduce((t, e) => t + e.amount, 0)
+  const sharedBudget = fin.budgets.find((b) => b.visibility === 'shared' && b.category === null)
 
   const quick = [
     { label: 'Add Task', zh: '新增待辦', icon: Plus, onClick: () => setFormOpen(true) },
-    { label: 'Add Expense', zh: '記一筆支出', icon: Wallet, phase: 2 },
+    { label: 'Add Expense', zh: '記一筆支出', icon: Wallet, onClick: () => setExpenseOpen(true) },
     { label: 'Add Grocery', zh: '加入採買', icon: ShoppingBasket, phase: 2 },
     { label: 'Add Meal', zh: '安排料理', icon: CookingPot, phase: 3 },
     { label: 'Add Note', zh: '寫筆記', icon: NotebookPen, phase: 2 },
   ]
 
   const comingRows: { label: string; zh: string; view: View; phase: number; icon: typeof Wallet }[] = [
-    { label: 'Monthly budget', zh: '本月預算', view: 'finances', phase: 2, icon: Wallet },
     { label: 'Today’s meals', zh: '今日料理', view: 'cooking', phase: 3, icon: CookingPot },
     { label: 'Insurance & admin', zh: '保險與行政', view: 'insurance', phase: 3, icon: ShieldCheck },
   ]
@@ -80,26 +106,21 @@ export function HomePage({ setView }: { setView: (v: View) => void }) {
               <p className="py-2 text-sm text-ink/50">兩週內沒有到期或提醒的事項。</p>
             ) : (
               <ol>
-                {upcoming.map((t) => {
-                  const date = t.due_date ?? t.remind_on!
-                  const overdue = t.due_date !== null && t.due_date < today
-                  return (
-                    <li key={t.id} className="flex gap-4 border-b hairline py-3 last:border-b-0">
-                      <div className="w-16 shrink-0">
-                        <p className={cx('font-serif text-xl leading-none', overdue && 'text-clay')}>{formatShort(date).split('（')[0]}</p>
-                        <p className="mt-1 text-[11px] text-ink/45">{relativeDue(date)}</p>
-                      </div>
-                      <div className="min-w-0">
-                        <p className="truncate text-[15px]">{t.title}</p>
-                        <p className="mt-0.5 flex items-center gap-1 text-xs text-ink/50">
-                          <CalendarClock className="size-3" aria-hidden />
-                          {t.due_date ? '截止' : '提醒'}
-                          {t.visibility === 'personal' && ' · 只有我'}
-                        </p>
-                      </div>
-                    </li>
-                  )
-                })}
+                {upcoming.map((u) => (
+                  <li key={u.id} className="flex gap-4 border-b hairline py-3 last:border-b-0">
+                    <div className="w-16 shrink-0">
+                      <p className={cx('font-serif text-xl leading-none', u.overdue && 'text-clay')}>{formatShort(u.date).split('（')[0]}</p>
+                      <p className="mt-1 text-[11px] text-ink/45">{relativeDue(u.date)}</p>
+                    </div>
+                    <button type="button" disabled={!u.bill} onClick={() => setView('finances')} className="min-w-0 text-left disabled:cursor-default">
+                      <p className="truncate text-[15px]">{u.title}</p>
+                      <p className="mt-0.5 flex items-center gap-1 text-xs text-ink/50">
+                        {u.bill ? <Receipt className="size-3" aria-hidden /> : <CalendarClock className="size-3" aria-hidden />}
+                        {u.sub}
+                      </p>
+                    </button>
+                  </li>
+                ))}
               </ol>
             )}
           </section>
@@ -129,6 +150,30 @@ export function HomePage({ setView }: { setView: (v: View) => void }) {
             </div>
           </section>
 
+          {/* 本月預算 */}
+          <section aria-label="本月預算">
+            <button type="button" onClick={() => setView('finances')} className="block w-full border-y hairline py-4 text-left">
+              <div className="flex items-center justify-between">
+                <p className="eyebrow">Monthly budget · 本月共同支出</p>
+                <ChevronRight className="size-4 text-ink/40" />
+              </div>
+              <p className="mt-1.5 font-serif text-[28px] leading-none">
+                {money(sharedSpent)}
+                {sharedBudget && <span className="text-base text-ink/45"> / {money(sharedBudget.amount)}</span>}
+              </p>
+              {sharedBudget ? (
+                <div className="mt-2.5 h-1.5 overflow-hidden rounded-full bg-ink/10">
+                  <div
+                    className={cx('h-full rounded-full', sharedSpent > sharedBudget.amount ? 'bg-clay' : 'bg-olive')}
+                    style={{ width: `${Math.min(100, sharedBudget.amount ? (sharedSpent / sharedBudget.amount) * 100 : 0)}%` }}
+                  />
+                </div>
+              ) : (
+                <p className="mt-1.5 text-xs text-olive">還沒設定每月預算 →</p>
+              )}
+            </button>
+          </section>
+
           {/* 即將開放 */}
           <section aria-label="即將開放">
             <ul className="divide-y divide-ink/10 border-y hairline">
@@ -146,6 +191,14 @@ export function HomePage({ setView }: { setView: (v: View) => void }) {
           </section>
         </div>
       </div>
+      <ExpenseForm
+        open={expenseOpen}
+        expense={null}
+        onClose={() => setExpenseOpen(false)}
+        onCreate={fin.addExpense}
+        onUpdate={fin.updateExpense}
+        onDelete={fin.removeExpense}
+      />
     </div>
   )
 }

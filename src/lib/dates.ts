@@ -54,6 +54,6 @@ export function relativeDue(iso: string): string {
   if (n === 1) return '明天'
   if (n === -1) return '昨天'
   if (n < 0) return `逾期 ${-n} 天`
-  if (n <= 7) return `${n} 天後`
+  if (n <= 14) return `${n} 天後`
   return formatShort(iso)
 }

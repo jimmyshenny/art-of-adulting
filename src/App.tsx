@@ -1,4 +1,6 @@
+import { useEffect } from 'react'
 import { Loader2 } from 'lucide-react'
+import { settleAutoPaymentsOnce } from './features/finance/useFinance'
 import { Layout, useView } from './components/Layout'
 import { Button, ErrorState } from './components/ui'
 import { AuthProvider, useAuth } from './context/AuthContext'
@@ -6,6 +8,7 @@ import { HouseholdProvider, useHousehold } from './context/HouseholdContext'
 import { configError } from './lib/supabase'
 import { AuthPage } from './pages/AuthPage'
 import { ComingSoonPage } from './pages/ComingSoonPage'
+import { FinancePage } from './pages/FinancePage'
 import { HomePage } from './pages/HomePage'
 import { OnboardingPage } from './pages/OnboardingPage'
 import { ResetPasswordPage } from './pages/ResetPasswordPage'
@@ -23,9 +26,14 @@ function FullScreenLoading() {
 }
 
 function SignedInApp() {
-  const { status, error, reload } = useHousehold()
+  const { status, error, reload, household } = useHousehold()
   const { signOut } = useAuth()
   const [view, setView] = useView()
+
+  // 每天第一次打開時，把到期的自動扣款補記成支出
+  useEffect(() => {
+    if (household?.id) void settleAutoPaymentsOnce(household.id)
+  }, [household?.id])
 
   if (status === 'loading') return <FullScreenLoading />
   if (status === 'error')
@@ -45,6 +53,8 @@ function SignedInApp() {
         <HomePage setView={setView} />
       ) : view === 'settings' ? (
         <SettingsPage />
+      ) : view === 'finances' ? (
+        <FinancePage />
       ) : (
         <ComingSoonPage view={view} />
       )}
