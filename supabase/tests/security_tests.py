@@ -224,6 +224,21 @@ if has4 == "1":
     expect_error("53d. 不能替另一半新增實踐紀錄", f"insert into public.practice_records (challenge_id, household_id, owner_id, record_date) values ('{C1}','{HID}','{S}','2026-12-09')", J, "permission denied")
     expect_error("53e. 其他家的人無法寫入我們的實踐主題", f"insert into public.practice_records (challenge_id, household_id, record_date) values ('{C1}','{HIDX}','2026-12-09')", X, "challenge not found")
 
+
+# ---------- Phase 4b（有執行 phase4b_growth_plans.sql 才測） ----------
+code, has4b, _ = run("select count(*) from information_schema.tables where table_name='growth_plans'", None, None)
+if has4b == "1":
+    print("\n== Phase 4b 每月成長計畫 ==")
+    _, G1, _ = ins("growth_plans", {"household_id": f"'{HID}'", "month": "'2026-12-01'", "weaknesses": "'容易急躁'", "quality_title": "'耐心'"}, S)
+    expect_value("60. 弱點和計畫預設只有自己看得到", "select count(*) from public.growth_plans", J, 0)
+    expect_value("60b. 其他家的人看不到", "select count(*) from public.growth_plans", X, 0)
+    run(f"update public.growth_plans set visibility='shared' where id='{G1}'", S)
+    expect_value("60c. 本人分享後另一半才看得到", "select count(*) from public.growth_plans", J, 1)
+    run(f"update public.growth_plans set review_progress='still' where id='{G1}'", J)
+    expect_value("60d. 另一半不能替你寫回顧", f"select coalesce(review_progress,'none') from public.growth_plans where id='{G1}'", S, "none")
+    expect_error("60e. 一個人一個月只有一份計畫", f"insert into public.growth_plans (household_id, month, quality_title) values ('{HID}','2026-12-01','x')", S, "duplicate key")
+    expect_error("60f. 月份必須是 1 號", f"insert into public.growth_plans (household_id, month, quality_title) values ('{HID}','2027-01-05','x')", S, "check constraint")
+
 passed = sum(1 for _, ok in results if ok)
 print(f"\n{passed}/{len(results)} PASS")
 sys.exit(0 if passed == len(results) else 1)

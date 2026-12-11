@@ -97,3 +97,44 @@ export const SUGGESTED_QUALITIES: Pick<Quality, 'title' | 'en_title' | 'scriptur
   { title: '感恩', en_title: 'Gratitude', scriptures: '歌羅西書 3:15\n帖撒羅尼迦前書 5:18', practice: '今天有沒有具體謝謝對方一件事？\n睡前想想今天值得感謝的三件事。' },
   { title: '忠貞', en_title: 'Faithfulness', scriptures: '加拉太書 5:22\n希伯來書 13:4\n傳道書 4:12', practice: '有沒有說到做到？\n有沒有在別人面前維護對方？' },
 ]
+
+/* ---------------- 每月成長計畫 ---------------- */
+
+export type Progress = 'better' | 'some' | 'still'
+export const PROGRESS: { value: Progress; label: string; en: string }[] = [
+  { value: 'better', label: '有進步', en: 'Grew' },
+  { value: 'some', label: '有一點點', en: 'A little' },
+  { value: 'still', label: '還在努力', en: 'Still growing' },
+]
+
+export interface GrowthPlan {
+  id: string
+  household_id: string
+  owner_id: string
+  visibility: Visibility
+  month: string
+  weaknesses: string | null
+  quality_id: string | null
+  quality_title: string
+  goal: string | null
+  review_progress: Progress | null
+  review_note: string | null
+  reviewed_at: string | null
+  updated_at: string
+}
+export const PLAN_COLUMNS =
+  'id, household_id, owner_id, visibility, month, weaknesses, quality_id, quality_title, goal, review_progress, review_note, reviewed_at, updated_at'
+
+/** 'YYYY-MM-01' */
+export function monthStart(d: Date = new Date()): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-01`
+}
+export function prevMonthStart(m: string): string {
+  const [y, mo] = m.split('-').map(Number)
+  const d = new Date(y, mo - 2, 1)
+  return monthStart(d)
+}
+export function monthName(m: string): string {
+  const [y, mo] = m.split('-').map(Number)
+  return `${y} 年 ${mo} 月`
+}

@@ -1,46 +1,145 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { BookOpen, Check, ExternalLink, Lock, Pencil, Plus, Sprout, Trash2, Users, X } from 'lucide-react'
+import { ExternalLink, Lock, Pencil, Plus, Sprout, Trash2, Users, X } from 'lucide-react'
 import { Badge, Button, ConfirmDialog, EmptyState, ErrorState, Field, LoadingBlock, Modal, Segmented, SelectField, TextArea, cx } from '../components/ui'
 import { useToast } from '../components/Toast'
 import { useAuth } from '../context/AuthContext'
 import { useHousehold } from '../context/HouseholdContext'
 import { toMessage } from '../lib/errors'
-import { formatDateTime, formatShort, todayISO } from '../lib/dates'
-import { weekDays, weekStart } from '../lib/cooking'
-import { RESOURCE_KINDS, lines, type PracticeRecord, type Quality, type ResourceKind } from '../lib/grow'
+import { formatDateTime } from '../lib/dates'
+import { PROGRESS, RESOURCE_KINDS, lines, monthName, monthStart, prevMonthStart, type GrowthPlan, type Progress, type Quality, type ResourceKind } from '../lib/grow'
 import type { Visibility } from '../lib/types'
 import { useGrow, type GrowApi } from '../features/grow/useGrow'
 
-type Tab = 'week' | 'qualities' | 'resources'
+type Tab = 'month' | 'qualities' | 'resources'
 
 const visOptions = [
   { value: 'personal' as Visibility, label: '只有我', icon: <Lock className="size-3.5" /> },
   { value: 'shared' as Visibility, label: '分享給對方', icon: <Users className="size-3.5" /> },
 ]
 
-/* ---------------- 本週實踐 ---------------- */
+/* ---------------- 這個月 ---------------- */
 
-function DayEditor({ date, record, api, onClose }: { date: string | null; record?: PracticeRecord; api: GrowApi; onClose: () => void }) {
+function PlanForm({ plan, month, api, onDone }: { plan?: GrowthPlan; month: string; api: GrowApi; onDone: () => void }) {
   const toast = useToast()
-  const [practiced, setPracticed] = useState(true)
-  const [text, setText] = useState('')
-  const [vis, setVis] = useState<Visibility>('personal')
+  const [weak, setWeak] = useState(plan?.weaknesses ?? '')
+  const [qid, setQid] = useState<string>(plan?.quality_id ?? '')
+  const [custom, setCustom] = useState(plan && !plan.quality_id ? plan.quality_title : '')
+  const [goal, setGoal] = useState(plan?.goal ?? '')
+  const [vis, setVis] = useState<Visibility>(plan?.visibility ?? 'personal')
   const [saving, setSaving] = useState(false)
+  const picked = api.qualities.find((q) => q.id === qid)
 
-  useEffect(() => {
-    if (!date) return
-    setPracticed(record?.practiced ?? true)
-    setText(record?.reflection ?? '')
-    setVis(record?.visibility ?? 'personal')
-  }, [date, record])
-
-  async function save() {
-    if (!date) return
+  async function submit(e: FormEvent) {
+    e.preventDefault()
+    const title = (picked?.title ?? custom).trim()
+    if (!title) return toast('請選一個這個月想培養的特質。', 'error')
     setSaving(true)
     try {
-      await api.saveRecord(record, date, practiced, text.trim().slice(0, 1000) || null, vis)
-      toast('記下來了')
-      onClose()
+      await api.savePlan(plan, month, {
+        weaknesses: weak.trim().slice(0, 2000) || null,
+        quality_id: picked?.id ?? null,
+        quality_title: title.slice(0, 40),
+        goal: goal.trim().slice(0, 1000) || null,
+        visibility: vis,
+      })
+      toast(plan ? '已更新' : `這個月一起加油：${title}`)
+      onDone()
+    } catch (e2) {
+      toast(toMessage(e2), 'error')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <form onSubmit={submit} className="space-y-7" noValidate>
+      <div>
+        <p className="mb-1.5 flex items-baseline gap-2 font-medium">
+          <span className="font-serif text-xl text-wood">1</span> 我想改進的地方
+        </p>
+        <TextArea label="寫下自己的弱點" value={weak} onChange={(e) => setWeak(e.target.value)} maxLength={2000} rows={4} placeholder="例如：累的時候說話比較衝、容易拖延、不太會表達感謝…" />
+      </div>
+
+      <div>
+        <p className="mb-2 flex items-baseline gap-2 font-medium">
+          <span className="font-serif text-xl text-wood">2</span> 這個月要培養的特質
+        </p>
+        <div className="flex flex-wrap gap-2">
+          {api.qualities.map((q) => (
+            <button
+              key={q.id}
+              type="button"
+              onClick={() => {
+                setQid(q.id)
+                setCustom('')
+              }}
+              aria-pressed={qid === q.id}
+              className={cx('min-h-10 rounded-full border px-3.5 text-[15px]', qid === q.id ? 'border-olive bg-olive text-cream' : 'border-ink/15 bg-paper hover:border-olive')}
+            >
+              {q.title}
+            </button>
+          ))}
+        </div>
+        <div className="mt-2">
+          <Field
+            label="或自己寫"
+            value={custom}
+            onChange={(e) => {
+              setCustom(e.target.value)
+              if (e.target.value) setQid('')
+            }}
+            maxLength={40}
+            placeholder="例如：溫和、勤奮"
+          />
+        </div>
+      </div>
+
+      <div>
+        <p className="mb-1.5 flex items-baseline gap-2 font-medium">
+          <span className="font-serif text-xl text-wood">3</span> 具體想怎麼做（選填）
+        </p>
+        <TextArea
+          label="這個月的小目標"
+          value={goal}
+          onChange={(e) => setGoal(e.target.value)}
+          maxLength={1000}
+          rows={3}
+          placeholder={lines(picked?.practice)[0] ? `例如：${lines(picked?.practice)[0]}` : '例如：生氣時先停 10 秒再說話'}
+        />
+      </div>
+
+      <div className="space-y-1.5">
+        <p className="text-sm font-medium text-ink/80">誰看得到</p>
+        <Segmented<Visibility> label="誰看得到" value={vis} onChange={setVis} options={visOptions} />
+        <p className="text-xs text-ink/50">{vis === 'personal' ? '只有你看得到，包括弱點和回顧。' : '另一半會看到這整份計畫（包括弱點和回顧），但不能修改。'}</p>
+      </div>
+
+      <div className="flex gap-2">
+        <Button type="submit" loading={saving}>
+          {plan ? '儲存' : '開始這個月'}
+        </Button>
+        {plan && (
+          <Button variant="secondary" onClick={onDone}>
+            取消
+          </Button>
+        )}
+      </div>
+    </form>
+  )
+}
+
+function ReviewCard({ plan, api, title }: { plan: GrowthPlan; api: GrowApi; title: string }) {
+  const toast = useToast()
+  const [progress, setProgress] = useState<Progress | null>(plan.review_progress)
+  const [note, setNote] = useState(plan.review_note ?? '')
+  const [saving, setSaving] = useState(false)
+
+  async function save() {
+    if (!progress) return toast('先選一個最接近的感覺。', 'error')
+    setSaving(true)
+    try {
+      await api.reviewPlan(plan.id, progress, note.trim().slice(0, 2000) || null)
+      toast('回顧完成，辛苦了！')
     } catch (e) {
       toast(toMessage(e), 'error')
     } finally {
@@ -49,214 +148,152 @@ function DayEditor({ date, record, api, onClose }: { date: string | null; record
   }
 
   return (
-    <Modal
-      open={!!date}
-      onClose={onClose}
-      eyebrow="Reflection"
-      title={date ? `${formatShort(date)} 的實踐` : ''}
-      footer={
-        <div className="flex items-center justify-between gap-2">
-          {record ? (
-            <Button
-              variant="ghost"
-              className="px-3 text-clay hover:bg-clay/10"
-              onClick={() =>
-                void api
-                  .removeRecord(record.id)
-                  .then(onClose)
-                  .catch((e) => toast(toMessage(e), 'error'))
-              }
-            >
-              <Trash2 className="size-4" /> 清除
-            </Button>
-          ) : (
-            <span />
-          )}
-          <Button onClick={() => void save()} loading={saving}>
-            儲存
-          </Button>
-        </div>
-      }
-    >
-      <div className="space-y-5">
-        <Segmented<'yes' | 'no'>
-          label="今天"
-          value={practiced ? 'yes' : 'no'}
-          onChange={(v) => setPracticed(v === 'yes')}
-          options={[
-            { value: 'yes', label: '有做到' },
-            { value: 'no', label: '還在學習' },
-          ]}
-        />
-        <TextArea label="想記下的心得（選填）" value={text} onChange={(e) => setText(e.target.value)} maxLength={1000} rows={5} placeholder="今天發生了什麼？下次想怎麼做？" />
-        <div className="space-y-1.5">
-          <p className="text-sm font-medium text-ink/80">誰看得到</p>
-          <Segmented<Visibility> label="誰看得到" value={vis} onChange={setVis} options={visOptions} />
-          <p className="text-xs text-ink/50">預設只有你看得到。想讓另一半知道，再選「分享給對方」。</p>
-        </div>
+    <section aria-label="回顧" className="rounded-2xl border border-olive/30 bg-paper p-5">
+      <p className="eyebrow">Look back · 回顧</p>
+      <p className="mt-1.5 text-[17px] font-medium">{title}</p>
+      <p className="mt-1 text-[15px] text-ink/70">
+        你想培養「<span className="font-medium text-olive">{plan.quality_title}</span>」
+      </p>
+      {plan.weaknesses && <p className="mt-2 whitespace-pre-line rounded-lg bg-cream px-3 py-2 text-sm text-ink/70">當時寫下的弱點：{plan.weaknesses}</p>}
+      {plan.goal && <p className="mt-2 text-sm text-ink/65">小目標：{plan.goal}</p>}
+      <p className="mb-2 mt-5 text-sm font-medium text-ink/80">這一個月，你覺得…</p>
+      <div className="flex flex-wrap gap-2">
+        {PROGRESS.map((p) => (
+          <button
+            key={p.value}
+            type="button"
+            onClick={() => setProgress(p.value)}
+            aria-pressed={progress === p.value}
+            className={cx('min-h-11 rounded-full border px-4 text-[15px]', progress === p.value ? 'border-olive bg-olive text-cream' : 'border-ink/15 bg-cream hover:border-olive')}
+          >
+            {p.label}
+          </button>
+        ))}
       </div>
-    </Modal>
+      <div className="mt-4">
+        <TextArea label="有什麼改變？下個月想繼續或換一個方向？" value={note} onChange={(e) => setNote(e.target.value)} maxLength={2000} rows={4} />
+      </div>
+      <Button className="mt-3" onClick={() => void save()} loading={saving}>
+        完成回顧
+      </Button>
+    </section>
   )
 }
 
-function WeekTab({ api, start, onOpenQuality }: { api: GrowApi; start: string; onOpenQuality: (q: Quality) => void }) {
+function MonthTab({ api }: { api: GrowApi }) {
   const { user } = useAuth()
   const { nameOf } = useHousehold()
-  const toast = useToast()
-  const [editing, setEditing] = useState<string | null>(null)
-  const [choosing, setChoosing] = useState(false)
+  const [editing, setEditing] = useState(false)
   const [seeding, setSeeding] = useState(false)
-  const today = todayISO()
-  const mine = api.records.filter((r) => r.owner_id === user?.id)
-  const sharedOthers = api.records.filter((r) => r.owner_id !== user?.id && r.reflection)
-  const myShared = mine.filter((r) => r.visibility === 'shared' && r.reflection)
-  const quality = api.qualities.find((q) => q.id === api.challenge?.quality_id)
-
-  async function choose(q: Quality) {
-    try {
-      await api.setChallenge(q, q.title, q.practice ?? '')
-      toast(`這週一起練習「${q.title}」`)
-      setChoosing(false)
-    } catch (e) {
-      toast(toMessage(e), 'error')
-    }
-  }
-
-  async function seed() {
-    setSeeding(true)
-    try {
-      await api.seedQualities()
-      toast('已加入 10 個特質')
-    } catch (e) {
-      toast(toMessage(e), 'error')
-    } finally {
-      setSeeding(false)
-    }
-  }
-
-  if (!api.challenge || choosing) {
-    return (
-      <section aria-label="選擇本週主題">
-        <p className="mb-4 text-[15px] text-ink/75">這週想一起練習哪一個特質？</p>
-        {api.qualities.length === 0 ? (
-          <EmptyState
-            title="特質庫還是空的"
-            en="Grow together"
-            body="可以先加入建議的 10 個特質（愛心、耐心、仁慈…），只有名稱、經文出處和簡單的實踐提醒，之後可以自己修改。"
-            action={
-              <Button onClick={() => void seed()} loading={seeding}>
-                <Sprout className="size-4" /> 加入建議的特質
-              </Button>
-            }
-          />
-        ) : (
-          <div className="flex flex-wrap gap-2">
-            {api.qualities.map((q) => (
-              <button
-                key={q.id}
-                type="button"
-                onClick={() => void choose(q)}
-                className={cx('min-h-11 rounded-full border px-4 text-[15px]', q.id === api.challenge?.quality_id ? 'border-olive bg-olive text-cream' : 'border-ink/15 bg-paper hover:border-olive')}
-              >
-                {q.title}
-                {q.en_title && <span className="ml-1.5 font-serif text-sm italic opacity-70">{q.en_title}</span>}
-              </button>
-            ))}
-          </div>
-        )}
-        {choosing && (
-          <Button variant="ghost" className="mt-4" onClick={() => setChoosing(false)}>
-            取消
-          </Button>
-        )}
-      </section>
-    )
-  }
+  const toast = useToast()
+  const month = monthStart()
+  const prev = prevMonthStart(month)
+  const day = new Date().getDate()
+  const mine = api.plans.filter((p) => p.owner_id === user?.id)
+  const current = mine.find((p) => p.month === month)
+  const last = mine.find((p) => p.month === prev && !p.review_progress)
+  const reviewNow = current && !current.review_progress && day >= 25
+  const others = api.plans.filter((p) => p.owner_id !== user?.id && p.month === month)
+  const history = mine.filter((p) => p.month < month)
 
   return (
-    <section aria-label="本週實踐" className="space-y-8">
-      <div className="border-y hairline py-5">
-        <div className="flex items-start justify-between gap-3">
-          <div>
-            <p className="eyebrow">This week · 本週主題</p>
-            <p className="mt-1 font-serif text-[32px] font-semibold leading-tight">
-              {api.challenge.theme}
-              {quality?.en_title && <span className="ml-2 font-serif text-lg font-normal italic text-olive">{quality.en_title}</span>}
-            </p>
+    <div className="space-y-10">
+      {last && <ReviewCard plan={last} api={api} title={`${monthName(prev)}結束了`} />}
+
+      <section aria-label="這個月">
+        <p className="eyebrow mb-3">{monthName(month)} · This month</p>
+        {api.qualities.length === 0 && !current && (
+          <div className="mb-5 rounded-xl border border-dashed border-ink/20 p-4 text-sm text-ink/65">
+            特質庫還是空的，可以先加入建議的 10 個特質，再從裡面挑。
+            <Button
+              variant="secondary"
+              className="mt-3 min-h-9 px-3"
+              loading={seeding}
+              onClick={() => {
+                setSeeding(true)
+                void api
+                  .seedQualities()
+                  .then(() => toast('已加入 10 個特質'))
+                  .catch((e) => toast(toMessage(e), 'error'))
+                  .finally(() => setSeeding(false))
+              }}
+            >
+              <Sprout className="size-4" /> 加入建議的特質
+            </Button>
           </div>
-          <button type="button" onClick={() => setChoosing(true)} className="inline-flex min-h-9 shrink-0 items-center gap-1 text-sm text-olive">
-            <Pencil className="size-3.5" /> 換主題
-          </button>
-        </div>
-        {lines(api.challenge.prompts).length > 0 && (
-          <ul className="mt-4 space-y-2">
-            {lines(api.challenge.prompts).map((p) => (
-              <li key={p} className="flex gap-2.5 text-[16px] leading-relaxed">
-                <span className="mt-2.5 size-1.5 shrink-0 rounded-full bg-wood" />
-                {p}
+        )}
+        {!current || editing ? (
+          <PlanForm plan={current} month={month} api={api} onDone={() => setEditing(false)} />
+        ) : (
+          <div className="border-y hairline py-5">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <p className="text-sm text-ink/55">這個月要培養</p>
+                <p className="mt-1 font-serif text-[34px] font-semibold leading-tight">{current.quality_title}</p>
+              </div>
+              <button type="button" onClick={() => setEditing(true)} className="inline-flex min-h-9 shrink-0 items-center gap-1 text-sm text-olive">
+                <Pencil className="size-3.5" /> 修改
+              </button>
+            </div>
+            {current.goal && <p className="mt-3 whitespace-pre-line text-[16px] leading-relaxed">{current.goal}</p>}
+            {current.weaknesses && (
+              <div className="mt-4 rounded-lg bg-paper px-3.5 py-3">
+                <p className="flex items-center gap-1 text-xs text-ink/50">
+                  {current.visibility === 'personal' ? <Lock className="size-3" /> : <Users className="size-3" />} 我想改進的地方
+                </p>
+                <p className="mt-1 whitespace-pre-line text-[15px] text-ink/80">{current.weaknesses}</p>
+              </div>
+            )}
+            {current.quality_id && (
+              <p className="mt-4 text-sm text-ink/55">
+                到「特質庫」可以看「{current.quality_title}」的經文、討論問題和研讀資料。
+              </p>
+            )}
+            {!reviewNow && <p className="mt-3 text-xs text-ink/45">每月 25 號之後，這裡會出現回顧；下個月一開始也會提醒你回顧。</p>}
+          </div>
+        )}
+      </section>
+
+      {reviewNow && current && <ReviewCard plan={current} api={api} title={`${monthName(month)}快結束了`} />}
+
+      {others.length > 0 && (
+        <section aria-label="另一半的計畫">
+          <p className="eyebrow mb-3">Together · 對方分享的</p>
+          <ul className="space-y-3">
+            {others.map((p) => (
+              <li key={p.id} className="rounded-xl border border-ink/10 bg-paper p-4">
+                <p className="text-xs text-ink/50">{nameOf(p.owner_id)} 這個月在培養</p>
+                <p className="mt-0.5 text-[18px] font-medium">{p.quality_title}</p>
+                {p.goal && <p className="mt-1 text-sm text-ink/70">{p.goal}</p>}
+                {p.weaknesses && <p className="mt-2 text-sm text-ink/60">想改進：{p.weaknesses}</p>}
               </li>
             ))}
           </ul>
-        )}
-        {quality && (
-          <button type="button" onClick={() => onOpenQuality(quality)} className="mt-4 inline-flex min-h-9 items-center gap-1 text-sm text-olive">
-            <BookOpen className="size-4" /> 看經文、討論問題和研讀資料
-          </button>
-        )}
-      </div>
-
-      <div>
-        <p className="eyebrow mb-3">My week · 我的這一週</p>
-        <div className="grid grid-cols-7 gap-1.5">
-          {weekDays(start).map((d) => {
-            const r = mine.find((x) => x.record_date === d)
-            const future = d > today
-            return (
-              <button
-                key={d}
-                type="button"
-                disabled={future}
-                onClick={() => setEditing(d)}
-                className={cx('flex flex-col items-center gap-1.5 rounded-xl py-2 disabled:opacity-35', d === today && 'bg-olive/8')}
-                aria-label={`${formatShort(d)}${r ? (r.practiced ? '，有做到' : '，還在學習') : ''}`}
-              >
-                <span className="text-xs text-ink/55">{formatShort(d).slice(-2, -1)}</span>
-                <span
-                  className={cx(
-                    'grid size-9 place-items-center rounded-full border',
-                    r?.practiced ? 'border-olive bg-olive text-cream' : r ? 'border-wood bg-wood/15 text-wood' : 'border-ink/20',
-                  )}
-                >
-                  {r?.practiced ? <Check className="size-4" strokeWidth={3} /> : r ? '·' : ''}
-                </span>
-                <span className="text-[11px] text-ink/45">{formatShort(d).split('（')[0].split('/')[1]}</span>
-              </button>
-            )
-          })}
-        </div>
-        <p className="mt-2 text-xs text-ink/45">點某一天記下有沒有做到和心得。這只是給自己的提醒，不是分數。</p>
-      </div>
-
-      {(sharedOthers.length > 0 || myShared.length > 0) && (
-        <div>
-          <p className="eyebrow mb-3">Shared · 分享的心得</p>
-          <ul className="space-y-3">
-            {[...sharedOthers, ...myShared]
-              .sort((a, b) => b.record_date.localeCompare(a.record_date))
-              .map((r) => (
-                <li key={r.id} className="rounded-xl border border-ink/10 bg-paper p-3.5">
-                  <p className="text-xs text-ink/50">
-                    {nameOf(r.owner_id)} · {formatShort(r.record_date)}
-                  </p>
-                  <p className="mt-1 whitespace-pre-line text-[15px] leading-relaxed">{r.reflection}</p>
-                </li>
-              ))}
-          </ul>
-        </div>
+          <p className="mt-2 text-xs text-ink/45">用鼓勵代替提醒：看到對方有在努力，說一句「我有感覺到」就很夠了。</p>
+        </section>
       )}
 
-      <DayEditor date={editing} record={mine.find((r) => r.record_date === editing)} api={api} onClose={() => setEditing(null)} />
-    </section>
+      {history.length > 0 && (
+        <section aria-label="過去的月份">
+          <p className="eyebrow mb-3">Looking back · 一路走來</p>
+          <ol className="border-t hairline">
+            {history.map((p) => (
+              <li key={p.id} className="flex gap-4 border-b hairline py-3">
+                <span className="w-20 shrink-0 text-sm text-ink/55">{monthName(p.month).replace(' 年 ', '/').replace(' 月', '')}</span>
+                <div className="min-w-0 flex-1">
+                  <p className="flex flex-wrap items-center gap-2 text-[15px]">
+                    {p.quality_title}
+                    {p.review_progress && <Badge tone="shared">{PROGRESS.find((x) => x.value === p.review_progress)?.label}</Badge>}
+                    {!p.review_progress && <span className="text-xs text-ink/40">還沒回顧</span>}
+                  </p>
+                  {p.review_note && <p className="mt-1 whitespace-pre-line text-sm text-ink/65">{p.review_note}</p>}
+                </div>
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
+    </div>
   )
 }
 
@@ -362,7 +399,7 @@ function QualityForm({ open, quality, api, onClose }: { open: boolean; quality: 
   )
 }
 
-function QualityDetail({ quality, api, onClose, onEdit, start }: { quality: Quality | null; api: GrowApi; onClose: () => void; onEdit: (q: Quality) => void; start: string }) {
+function QualityDetail({ quality, api, onClose, onEdit }: { quality: Quality | null; api: GrowApi; onClose: () => void; onEdit: (q: Quality) => void }) {
   const { user } = useAuth()
   const { nameOf } = useHousehold()
   const toast = useToast()
@@ -372,7 +409,7 @@ function QualityDetail({ quality, api, onClose, onEdit, start }: { quality: Qual
   if (!quality) return null
   const res = api.resources.filter((r) => r.quality_id === quality.id)
   const notes = api.notes.filter((n) => n.quality_id === quality.id)
-  const isCurrent = api.challenge?.quality_id === quality.id && api.challenge.week_start === start
+  const isCurrent = api.plans.some((p) => p.owner_id === user?.id && p.month === monthStart() && p.quality_id === quality.id)
 
   async function addNote(e: FormEvent) {
     e.preventDefault()
@@ -408,22 +445,7 @@ function QualityDetail({ quality, api, onClose, onEdit, start }: { quality: Qual
     <Modal open={!!quality} onClose={onClose} eyebrow={quality.en_title ?? 'Quality'} title={quality.title}>
       <div className="space-y-7">
         <div className="flex items-center justify-between gap-2">
-          {isCurrent ? (
-            <Badge tone="shared">本週主題</Badge>
-          ) : (
-            <Button
-              variant="secondary"
-              className="min-h-9 px-3"
-              onClick={() =>
-                void api
-                  .setChallenge(quality, quality.title, quality.practice ?? '')
-                  .then(() => toast(`這週一起練習「${quality.title}」`))
-                  .catch((e) => toast(toMessage(e), 'error'))
-              }
-            >
-              <Sprout className="size-4" /> 設成本週主題
-            </Button>
-          )}
+          {isCurrent ? <Badge tone="shared">這個月在培養</Badge> : <span />}
           <button type="button" onClick={() => onEdit(quality)} className="inline-flex min-h-9 items-center gap-1 text-sm text-olive">
             <Pencil className="size-3.5" /> 編輯
           </button>
@@ -638,9 +660,8 @@ function ResourcesTab({ api }: { api: GrowApi }) {
 
 export function GrowPage() {
   const { household } = useHousehold()
-  const start = weekStart()
-  const api = useGrow(household?.id, start)
-  const [tab, setTab] = useState<Tab>('week')
+  const api = useGrow(household?.id)
+  const [tab, setTab] = useState<Tab>('month')
   const [viewingId, setViewingId] = useState<string | null>(null)
   const [editing, setEditing] = useState<Quality | null>(null)
   const viewing = api.qualities.find((q) => q.id === viewingId) ?? null
@@ -657,20 +678,19 @@ export function GrowPage() {
           value={tab}
           onChange={setTab}
           options={[
-            { value: 'week', label: '本週實踐' },
+            { value: 'month', label: '這個月' },
             { value: 'qualities', label: '特質庫' },
             { value: 'resources', label: '研讀資料' },
           ]}
         />
       </div>
-      {tab === 'week' && <WeekTab api={api} start={start} onOpenQuality={(q) => setViewingId(q.id)} />}
+      {tab === 'month' && <MonthTab api={api} />}
       {tab === 'qualities' && <QualitiesTab api={api} onOpen={(q) => setViewingId(q.id)} />}
       {tab === 'resources' && <ResourcesTab api={api} />}
 
       <QualityDetail
         quality={viewing}
         api={api}
-        start={start}
         onClose={() => setViewingId(null)}
         onEdit={(q) => {
           setViewingId(null)
