@@ -10,6 +10,7 @@ import { useFinance } from '../features/finance/useFinance'
 import { ExpenseForm } from '../features/finance/ExpenseForm'
 import { money, thisMonth } from '../lib/finance'
 import { setLifeIntent } from '../lib/life'
+import { lastExport } from '../lib/exportData'
 import { MEALS, weekStart } from '../lib/cooking'
 import { useMealPlan, useRecipes } from '../features/cooking/useCooking'
 
@@ -70,6 +71,11 @@ export function HomePage({ setView }: { setView: (v: View) => void }) {
     return [...tasks, ...bills].sort((a, b) => a.date.localeCompare(b.date)).slice(0, 8)
   }, [api.open, fin.fixed, today])
 
+  // 超過 30 天沒備份（或用了一個月還沒備份過）就提醒
+  const last = lastExport()
+  const since = last ?? household?.created_at ?? null
+  const needBackup = since ? Date.now() - new Date(since).getTime() > 30 * 86400000 : false
+
   const mealOrder = { breakfast: 0, lunch: 1, dinner: 2 } as const
   const todayMeals = mealPlan.items.filter((m) => m.plan_date === today).sort((a, b) => mealOrder[a.meal] - mealOrder[b.meal])
 
@@ -88,6 +94,13 @@ export function HomePage({ setView }: { setView: (v: View) => void }) {
   return (
     <div className="space-y-10">
       {/* 今日數字：一進來先看到 */}
+      {needBackup && (
+        <button type="button" onClick={() => setView('settings')} className="flex w-full items-center justify-between rounded-xl border border-clay/30 bg-clay/5 px-4 py-3 text-left text-sm text-clay">
+          <span>{last ? '已經超過一個月沒有備份資料了' : '還沒有備份過資料'}，花 10 秒下載一份吧</span>
+          <ChevronRight className="size-4 shrink-0" />
+        </button>
+      )}
+
       <section aria-label="今日總覽">
         <p className="eyebrow mb-3">{formatLong(now)} · Today</p>
         <div className="grid grid-cols-4 border-y hairline py-4">

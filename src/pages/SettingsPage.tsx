@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
-import { Copy, KeyRound, LogOut, MessageCircle, ShieldCheck } from 'lucide-react'
-import { Avatar, Badge, Button, ConfirmDialog, ErrorState, Field, LoadingBlock, Modal, SectionHeader } from '../components/ui'
+import { Copy, Download, KeyRound, LogOut, MessageCircle, ShieldCheck } from 'lucide-react'
+import { Avatar, Badge, Button, ConfirmDialog, ErrorState, Field, LoadingBlock, Modal, SectionHeader, cx } from '../components/ui'
 import { useToast } from '../components/Toast'
 import { useAuth } from '../context/AuthContext'
 import { useHousehold } from '../context/HouseholdContext'
@@ -8,6 +8,9 @@ import { appUrl, supabase } from '../lib/supabase'
 import { toMessage } from '../lib/errors'
 import { formatDateTime } from '../lib/dates'
 import { formatCode, inviteLink } from '../lib/invite'
+import { buildBackup, download, expensesCsv, lastExport, markExported } from '../lib/exportData'
+import { categoryLabel } from '../lib/finance'
+import { todayISO } from '../lib/dates'
 import { INVITATION_COLUMNS, type Invitation } from '../lib/types'
 
 async function copy(text: string): Promise<boolean> {
@@ -278,6 +281,63 @@ function InvitationsCard() {
   )
 }
 
+function ExportCard() {
+  const { household, nameOf } = useHousehold()
+  const toast = useToast()
+  const [busy, setBusy] = useState<'json' | 'csv' | null>(null)
+  const [progress, setProgress] = useState('')
+  const [last, setLast] = useState(lastExport)
+  const days = last ? Math.floor((Date.now() - new Date(last).getTime()) / 86400000) : null
+
+  async function exportAll(kind: 'json' | 'csv') {
+    if (!household) return
+    setBusy(kind)
+    setProgress('')
+    try {
+      const backup = await buildBackup(household.id, (d, t) => setProgress(`${d}/${t}`))
+      const stamp = todayISO()
+      if (kind === 'json') {
+        download(`art-of-adulting-backup-${stamp}.json`, JSON.stringify(backup, null, 2), 'application/json')
+        markExported()
+        setLast(lastExport())
+        toast('已下載完整備份')
+      } else {
+        download(`art-of-adulting-expenses-${stamp}.csv`, expensesCsv(backup.tables.expenses ?? [], nameOf, categoryLabel), 'text/csv;charset=utf-8')
+        toast('已下載支出 CSV')
+      }
+    } catch (e) {
+      toast(toMessage(e), 'error')
+    } finally {
+      setBusy(null)
+      setProgress('')
+    }
+  }
+
+  return (
+    <section>
+      <SectionHeader eyebrow="Backup" title="匯出與備份" />
+      <p className={cx('mb-4 text-sm', days === null || days > 30 ? 'text-clay' : 'text-ink/65')}>
+        {last ? `上次在這台裝置備份：${formatDateTime(last)}（${days} 天前）` : '這台裝置還沒有備份過。'}
+        {(days === null || days > 30) && ' 建議每個月備份一次。'}
+      </p>
+      <div className="flex flex-wrap gap-2">
+        <Button onClick={() => void exportAll('json')} loading={busy === 'json'} disabled={!!busy}>
+          <Download className="size-4" /> {busy === 'json' && progress ? `整理中 ${progress}` : '下載完整備份'}
+        </Button>
+        <Button variant="secondary" onClick={() => void exportAll('csv')} loading={busy === 'csv'} disabled={!!busy}>
+          支出 CSV（Excel）
+        </Button>
+      </div>
+      <ul className="mt-4 space-y-1.5 text-xs leading-relaxed text-ink/55">
+        <li>· 完整備份是一個 .json 檔，包含待辦、財務、採買、筆記、食譜、菜單、保險、研讀紀錄。</li>
+        <li>· 只會包含共同資料和你自己的個人資料，另一半的個人資料請他自己備份。</li>
+        <li>· 保單 PDF、照片不在備份檔裡，請到保險頁個別下載保存。</li>
+        <li>· 備份檔有保單號碼等個人資料，請存在自己的電腦或私人雲端，不要傳到公開的地方。</li>
+      </ul>
+    </section>
+  )
+}
+
 function AccountCard() {
   const { user, signOut } = useAuth()
   const toast = useToast()
@@ -339,6 +399,7 @@ export function SettingsPage() {
         <ProfileCard />
         <HouseholdCard />
         <InvitationsCard />
+        <ExportCard />
         <AccountCard />
       </div>
     </div>
