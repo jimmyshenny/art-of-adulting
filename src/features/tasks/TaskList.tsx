@@ -134,7 +134,7 @@ export function TaskSection({ api, formOpen, setFormOpen }: { api: TasksApi; for
           onClick={() => setQuickVis((v) => (v === 'shared' ? 'personal' : 'shared'))}
           className={cx(
             'inline-flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-1 text-xs',
-            quickVis === 'shared' ? 'border-sage/50 bg-sage/12 text-sage-dark' : 'border-ink/25 bg-ink/5 text-ink/70',
+            quickVis === 'shared' ? 'border-olive/40 bg-olive/12 text-sage-dark' : 'border-linen bg-linen/50 text-ink/70',
           )}
           aria-label={`目前：${quickVis === 'shared' ? '共同' : '只有我'}，點一下切換`}
         >

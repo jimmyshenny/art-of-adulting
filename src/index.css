@@ -1,17 +1,17 @@
 @import "tailwindcss";
 
 @theme {
-  /* 淺色主題 · 復古酒紅 × 羊皮紙 */
-  --color-cream: #F0E6D5;      /* 背景（羊皮紙） */
-  --color-paper: #F8F2E8;      /* 卡片、輸入框（比背景亮一點） */
-  --color-linen: #D7BFA5;      /* 邊框、頭像底色 */
-  --color-sage: #A36A5D;       /* 玫瑰陶：共同資料標籤 */
-  --color-sage-dark: #7E4A40;  /* 共同標籤文字（小字可讀性） */
-  --color-wood: #A36A5D;       /* 玫瑰陶：裝飾線、圖示 */
-  --color-olive: #713D3D;      /* 復古酒紅：主色（按鈕、重點文字） */
-  --color-olive-dark: #5C3131; /* 主色按下 */
-  --color-ink: #4A453D;        /* 文字（暖炭灰） */
-  --color-clay: #B23A2E;       /* 警示、逾期、刪除 */
+  /* 淺色主題 · 霧藍 × 沙色 */
+  --color-cream: #F4EFE5;      /* 背景（米白沙） */
+  --color-paper: #FAF7F1;      /* 卡片、輸入框（比背景亮一點） */
+  --color-linen: #D6CBB9;      /* 沙色：邊框、頭像底色 */
+  --color-sage: #9EADB0;       /* 淺霧藍：共同資料標籤 */
+  --color-sage-dark: #4F6873;  /* 共同標籤文字（小字可讀性） */
+  --color-wood: #827765;       /* 灰褐：裝飾線、圖示、序號 */
+  --color-olive: #637D89;      /* 霧藍：主色（按鈕、重點文字） */
+  --color-olive-dark: #526A75; /* 主色按下 */
+  --color-ink: #3F3B34;        /* 文字（深灰褐，好讀） */
+  --color-clay: #B4533F;       /* 警示、逾期、刪除 */
 
   --font-serif: "Cormorant Garamond", "Noto Serif TC", Georgia, serif;
   --font-sans: "DM Sans", "Noto Sans TC", -apple-system, "PingFang TC", system-ui, sans-serif;

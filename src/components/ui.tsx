@@ -284,8 +284,8 @@ export function EmptyState({ title, en, body, action }: { title: string; en?: st
 export function Badge({ children, tone = 'neutral' }: { children: ReactNode; tone?: 'neutral' | 'shared' | 'personal' | 'warn' | 'high' }) {
   const tones = {
     neutral: 'border-ink/15 text-ink/60',
-    shared: 'border-sage/50 bg-sage/12 text-sage-dark',
-    personal: 'border-ink/25 bg-ink/5 text-ink/70',
+    shared: 'border-olive/40 bg-olive/12 text-sage-dark',
+    personal: 'border-linen bg-linen/50 text-ink/70',
     warn: 'border-clay/40 bg-clay/10 text-clay',
     high: 'border-clay/40 text-clay',
   }
