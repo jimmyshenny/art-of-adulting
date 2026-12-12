@@ -546,6 +546,11 @@ function QualityDetail({ quality, api, onClose, onEdit }: { quality: Quality | n
   const [note, setNote] = useState('')
   const [vis, setVis] = useState<Visibility>('personal')
   const [saving, setSaving] = useState(false)
+  const [editingNote, setEditingNote] = useState<string | null>(null)
+  const [editBody, setEditBody] = useState('')
+  const [editVis, setEditVis] = useState<Visibility>('personal')
+  const [removingNote, setRemovingNote] = useState<string | null>(null)
+  const [resForm, setResForm] = useState<{ open: boolean; resource: Resource | null }>({ open: false, resource: null })
   if (!quality) return null
   const res = api.resources.filter((r) => r.quality_id === quality.id)
   const notes = api.notes.filter((n) => n.quality_id === quality.id)
@@ -559,6 +564,21 @@ function QualityDetail({ quality, api, onClose, onEdit }: { quality: Quality | n
       await api.addNote(quality!.id, note.trim().slice(0, 3000), vis)
       setNote('')
       toast('已記下心得')
+    } catch (e2) {
+      toast(toMessage(e2), 'error')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  async function saveEdit(id: string, mine: boolean) {
+    const n = api.notes.find((x) => x.id === id)
+    if (!n || !editBody.trim()) return
+    setSaving(true)
+    try {
+      await api.updateNote(id, editBody.trim().slice(0, 3000), mine ? editVis : n.visibility)
+      setEditingNote(null)
+      toast('已更新心得')
     } catch (e2) {
       toast(toMessage(e2), 'error')
     } finally {
@@ -582,6 +602,7 @@ function QualityDetail({ quality, api, onClose, onEdit }: { quality: Quality | n
     ) : null
 
   return (
+    <>
     <Modal open={!!quality} onClose={onClose} eyebrow={quality.en_title ?? 'Quality'} title={quality.title}>
       <div className="space-y-7">
         <div className="flex items-center justify-between gap-2">
@@ -603,24 +624,16 @@ function QualityDetail({ quality, api, onClose, onEdit }: { quality: Quality | n
 
         <section>
           <p className="eyebrow mb-2">Resources · 研讀資料</p>
-          {res.length === 0 ? (
-            <p className="text-sm text-ink/65">還沒有資料，可以到「研讀資料」分頁加入 JW.org 文章連結。</p>
-          ) : (
-            <ul className="divide-y divide-ink/10 border-y hairline">
+          {res.length > 0 && (
+            <ul className="mb-2 divide-y divide-ink/10 border-y hairline">
               {res.map((r) => (
-                <li key={r.id} className="py-2.5">
-                  {r.url ? (
-                    <a href={r.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-[0.9375rem] text-olive underline-offset-2 hover:underline">
-                      {r.title} <ExternalLink className="size-3.5" />
-                    </a>
-                  ) : (
-                    <p className="text-[0.9375rem]">{r.title}</p>
-                  )}
-                  {r.source && <p className="text-xs text-ink/65">{r.source}</p>}
-                </li>
+                <ResourceItem key={r.id} r={r} api={api} onEdit={(x) => setResForm({ open: true, resource: x })} />
               ))}
             </ul>
           )}
+          <button type="button" onClick={() => setResForm({ open: true, resource: null })} className="inline-flex min-h-9 items-center gap-1 text-sm text-olive">
+            <Plus className="size-4" /> 加入這個特質的研讀資料
+          </button>
         </section>
 
         <section>
@@ -632,13 +645,46 @@ function QualityDetail({ quality, api, onClose, onEdit }: { quality: Quality | n
                   <p className="flex items-center gap-1.5 text-xs text-ink/65">
                     {n.visibility === 'personal' ? <Lock className="size-3" /> : <Users className="size-3" />}
                     {nameOf(n.owner_id)} · {formatDateTime(n.created_at)}
-                    {n.owner_id === user?.id && (
-                      <button type="button" onClick={() => void api.removeNote(n.id).catch((e) => toast(toMessage(e), 'error'))} className="ml-auto grid size-7 place-items-center text-ink/45 hover:text-clay" aria-label="刪除心得">
-                        <X className="size-3.5" />
-                      </button>
+                    {(n.owner_id === user?.id || n.visibility === 'shared') && editingNote !== n.id && (
+                      <span className="ml-auto flex">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingNote(n.id)
+                            setEditBody(n.body)
+                            setEditVis(n.visibility)
+                          }}
+                          className="grid size-7 place-items-center text-ink/55 hover:text-olive"
+                          aria-label="編輯心得"
+                        >
+                          <Pencil className="size-3.5" />
+                        </button>
+                        {n.owner_id === user?.id && (
+                          <button type="button" onClick={() => setRemovingNote(n.id)} className="grid size-7 place-items-center text-ink/45 hover:text-clay" aria-label="刪除心得">
+                            <X className="size-3.5" />
+                          </button>
+                        )}
+                      </span>
                     )}
                   </p>
-                  <p className="mt-1 whitespace-pre-line text-[0.9375rem] leading-relaxed">{n.body}</p>
+                  {editingNote === n.id ? (
+                    <div className="mt-2 space-y-2">
+                      <TextArea label="修改心得" value={editBody} onChange={(e) => setEditBody(e.target.value)} maxLength={3000} rows={5} />
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        {n.owner_id === user?.id ? <Segmented<Visibility> label="誰看得到" value={editVis} onChange={setEditVis} options={visOptions} /> : <span />}
+                        <div className="flex gap-2">
+                          <Button variant="secondary" onClick={() => setEditingNote(null)}>
+                            取消
+                          </Button>
+                          <Button onClick={() => void saveEdit(n.id, n.owner_id === user?.id)} loading={saving} disabled={!editBody.trim()}>
+                            儲存
+                          </Button>
+                        </div>
+                      </div>
+                    </div>
+                  ) : (
+                    <p className="mt-1 whitespace-pre-line text-[0.9375rem] leading-relaxed">{n.body}</p>
+                  )}
                 </li>
               ))}
             </ul>
@@ -655,6 +701,21 @@ function QualityDetail({ quality, api, onClose, onEdit }: { quality: Quality | n
         </section>
       </div>
     </Modal>
+      <ResourceForm open={resForm.open} resource={resForm.resource} defaultQuality={quality.id} api={api} onClose={() => setResForm({ open: false, resource: null })} />
+      <ConfirmDialog
+        open={!!removingNote}
+        title="刪除這則心得？"
+        message="刪除後無法復原。"
+        confirmLabel="刪除"
+        danger
+        onConfirm={() => {
+          const id = removingNote
+          setRemovingNote(null)
+          if (id) void api.removeNote(id).then(() => toast('已刪除')).catch((e) => toast(toMessage(e), 'error'))
+        }}
+        onCancel={() => setRemovingNote(null)}
+      />
+    </>
   )
 }
 
@@ -700,11 +761,25 @@ function QualitiesTab({ api, onOpen }: { api: GrowApi; onOpen: (q: Quality) => v
 
 /* ---------------- 研讀資料 ---------------- */
 
-function ResourcesTab({ api }: { api: GrowApi }) {
+type Resource = GrowApi['resources'][number]
+const emptyRes = { title: '', url: '', source: '', kind: 'article' as ResourceKind, quality_id: '', note: '' }
+
+/** 新增／編輯研讀資料（研讀資料分頁和特質頁共用） */
+function ResourceForm({ open, resource, defaultQuality, api, onClose }: { open: boolean; resource: Resource | null; defaultQuality?: string; api: GrowApi; onClose: () => void }) {
   const toast = useToast()
-  const [open, setOpen] = useState(false)
-  const [f, setF] = useState({ title: '', url: '', source: '', kind: 'article' as ResourceKind, quality_id: '', note: '' })
+  const [f, setF] = useState(emptyRes)
   const [saving, setSaving] = useState(false)
+  const [deleting, setDeleting] = useState(false)
+  const [lastOpen, setLastOpen] = useState(false)
+  if (open !== lastOpen) {
+    setLastOpen(open)
+    if (open)
+      setF(
+        resource
+          ? { title: resource.title, url: resource.url ?? '', source: resource.source ?? '', kind: resource.kind, quality_id: resource.quality_id ?? '', note: resource.note ?? '' }
+          : { ...emptyRes, quality_id: defaultQuality ?? '' },
+      )
+  }
 
   async function submit(e: FormEvent) {
     e.preventDefault()
@@ -713,17 +788,18 @@ function ResourcesTab({ api }: { api: GrowApi }) {
     if (url && !/^https:\/\//i.test(url)) return toast('連結要以 https:// 開頭。', 'error')
     setSaving(true)
     try {
-      await api.addResource({
+      const input = {
         title: f.title.trim().slice(0, 120),
         url: url.slice(0, 500) || null,
         source: f.source.trim().slice(0, 120) || null,
         kind: f.kind,
         quality_id: f.quality_id || null,
         note: f.note.trim().slice(0, 1000) || null,
-      })
-      toast('已加入研讀資料')
-      setOpen(false)
-      setF({ title: '', url: '', source: '', kind: 'article', quality_id: '', note: '' })
+      }
+      if (resource) await api.updateResource(resource.id, input)
+      else await api.addResource(input)
+      toast(resource ? '已更新' : '已加入研讀資料')
+      onClose()
     } catch (e2) {
       toast(toMessage(e2), 'error')
     } finally {
@@ -731,54 +807,39 @@ function ResourcesTab({ api }: { api: GrowApi }) {
     }
   }
 
-  return (
-    <section aria-label="研讀資料">
-      <div className="mb-4 flex justify-end">
-        <Button className="min-h-10 px-4" onClick={() => setOpen(true)}>
-          <Plus className="size-4" /> 加入資料
-        </Button>
-      </div>
-      {api.resources.length === 0 ? (
-        <EmptyState title="還沒有研讀資料" en="Study resources" body="把 JW.org 文章、影片連結或經文出處存在這裡，之後可以從特質頁直接打開。" />
-      ) : (
-        <ul className="divide-y divide-ink/10 border-y hairline">
-          {api.resources.map((r) => (
-            <li key={r.id} className="flex items-start gap-3 py-3">
-              <div className="min-w-0 flex-1">
-                <p className="text-xs text-ink/65">
-                  {RESOURCE_KINDS.find((k) => k.value === r.kind)?.label}
-                  {r.quality_id && ` · ${api.qualities.find((q) => q.id === r.quality_id)?.title ?? ''}`}
-                </p>
-                {r.url ? (
-                  <a href={r.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-[0.9375rem] text-olive underline-offset-2 hover:underline">
-                    {r.title} <ExternalLink className="size-3.5 shrink-0" />
-                  </a>
-                ) : (
-                  <p className="text-[0.9375rem]">{r.title}</p>
-                )}
-                {r.source && <p className="text-xs text-ink/70">出處：{r.source}</p>}
-                {r.note && <p className="mt-1 whitespace-pre-line text-sm text-ink/80">{r.note}</p>}
-              </div>
-              <button type="button" onClick={() => void api.removeResource(r.id).catch((e) => toast(toMessage(e), 'error'))} className="grid size-9 place-items-center text-ink/45 hover:text-clay" aria-label={`刪除 ${r.title}`}>
-                <X className="size-4" />
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-      <p className="mt-4 text-xs leading-relaxed text-ink/60">請保留原始連結與出處，筆記用自己的話整理，不要整段複製文章內容。</p>
+  async function remove() {
+    if (!resource) return
+    try {
+      await api.removeResource(resource.id)
+      toast('已刪除')
+      setDeleting(false)
+      onClose()
+    } catch (e2) {
+      toast(toMessage(e2), 'error')
+    }
+  }
 
+  return (
+    <>
       <Modal
         open={open}
-        onClose={() => setOpen(false)}
-        eyebrow="Add resource"
-        title="加入研讀資料"
+        onClose={onClose}
+        eyebrow={resource ? 'Edit resource' : 'Add resource'}
+        title={resource ? '編輯研讀資料' : '加入研讀資料'}
         footer={
-          <div className="flex justify-end">
+          <>
+            {resource && (
+              <Button variant="ghost" onClick={() => setDeleting(true)} className="mr-auto text-clay!">
+                <Trash2 className="size-4" /> 刪除
+              </Button>
+            )}
+            <Button variant="secondary" onClick={onClose}>
+              取消
+            </Button>
             <Button type="submit" form="resource-form" loading={saving}>
               儲存
             </Button>
-          </div>
+          </>
         }
       >
         <form id="resource-form" onSubmit={submit} className="space-y-4" noValidate>
@@ -789,9 +850,60 @@ function ResourcesTab({ api }: { api: GrowApi }) {
             <SelectField label="類型" value={f.kind} onChange={(v) => setF({ ...f, kind: v as ResourceKind })} options={RESOURCE_KINDS} />
             <SelectField label="相關特質" value={f.quality_id} onChange={(v) => setF({ ...f, quality_id: v })} options={[{ value: '', label: '不指定' }, ...api.qualities.map((q) => ({ value: q.id, label: q.title }))]} />
           </div>
-          <TextArea label="自己的筆記" value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} maxLength={1000} placeholder="選填" />
+          <TextArea label="自己的筆記" value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} maxLength={1000} rows={6} placeholder="選填" />
         </form>
       </Modal>
+      <ConfirmDialog open={deleting} title={`刪除「${resource?.title ?? ''}」？`} message="連同自己的筆記一起刪除，無法復原。" confirmLabel="刪除" danger onConfirm={() => void remove()} onCancel={() => setDeleting(false)} />
+    </>
+  )
+}
+
+/** 一筆研讀資料：點整列可以看完整筆記和編輯，連結另外點 */
+function ResourceItem({ r, api, showQuality, onEdit }: { r: Resource; api: GrowApi; showQuality?: boolean; onEdit: (r: Resource) => void }) {
+  return (
+    <li className="flex items-start gap-2 py-3">
+      <div className="min-w-0 flex-1">
+        <p className="text-xs text-ink/65">
+          {RESOURCE_KINDS.find((k) => k.value === r.kind)?.label}
+          {showQuality && r.quality_id && ` · ${api.qualities.find((q) => q.id === r.quality_id)?.title ?? ''}`}
+        </p>
+        {r.url ? (
+          <a href={r.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-[0.9375rem] text-olive underline-offset-2 hover:underline">
+            {r.title} <ExternalLink className="size-3.5 shrink-0" />
+          </a>
+        ) : (
+          <p className="text-[0.9375rem]">{r.title}</p>
+        )}
+        {r.source && <p className="text-xs text-ink/70">出處：{r.source}</p>}
+        {r.note && <p className="mt-1.5 whitespace-pre-line rounded-lg bg-paper px-3 py-2 text-sm leading-relaxed text-ink/80">{r.note}</p>}
+      </div>
+      <button type="button" onClick={() => onEdit(r)} className="grid size-9 shrink-0 place-items-center rounded-full text-ink/55 hover:bg-ink/5" aria-label={`編輯「${r.title}」`}>
+        <Pencil className="size-4" />
+      </button>
+    </li>
+  )
+}
+
+function ResourcesTab({ api }: { api: GrowApi }) {
+  const [form, setForm] = useState<{ open: boolean; resource: Resource | null }>({ open: false, resource: null })
+  return (
+    <section aria-label="研讀資料">
+      <div className="mb-4 flex justify-end">
+        <Button className="min-h-10 px-4" onClick={() => setForm({ open: true, resource: null })}>
+          <Plus className="size-4" /> 加入資料
+        </Button>
+      </div>
+      {api.resources.length === 0 ? (
+        <EmptyState title="還沒有研讀資料" en="Study resources" body="把 JW.org 文章、影片連結或經文出處存在這裡，之後可以從特質頁直接打開。" />
+      ) : (
+        <ul className="divide-y divide-ink/10 border-y hairline">
+          {api.resources.map((r) => (
+            <ResourceItem key={r.id} r={r} api={api} showQuality onEdit={(x) => setForm({ open: true, resource: x })} />
+          ))}
+        </ul>
+      )}
+      <p className="mt-4 text-xs leading-relaxed text-ink/60">請保留原始連結與出處，筆記用自己的話整理，不要整段複製文章內容。按右邊的筆可以修改或刪除。</p>
+      <ResourceForm open={form.open} resource={form.resource} api={api} onClose={() => setForm({ open: false, resource: null })} />
     </section>
   )
 }

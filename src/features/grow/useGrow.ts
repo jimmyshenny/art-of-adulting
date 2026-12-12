@@ -113,6 +113,8 @@ export function useGrow(householdId: string | undefined) {
     removeQuality: (id: string) => run(supabase.from('qualities').delete().eq('id', id)),
     addResource: (input: ResourceInput) => run(supabase.from('study_resources').insert({ ...input, household_id: householdId })),
     removeResource: (id: string) => run(supabase.from('study_resources').delete().eq('id', id)),
+    updateResource: (id: string, input: ResourceInput) => run(supabase.from('study_resources').update(input).eq('id', id)),
+    updateNote: (id: string, body: string, visibility: Visibility) => run(supabase.from('study_notes').update({ body, visibility }).eq('id', id)),
     addNote: (qualityId: string | null, body: string, visibility: Visibility) =>
       run(supabase.from('study_notes').insert({ household_id: householdId, quality_id: qualityId, body, visibility })),
     removeNote: (id: string) => run(supabase.from('study_notes').delete().eq('id', id)),
