@@ -1,0 +1,192 @@
+// 全站搜尋：用目前登入者的權限查詢（RLS 會自動過濾掉另一半的個人資料）
+import { supabase } from './supabase'
+import { money } from './finance'
+import type { View } from '../components/Layout'
+
+export interface SearchHit {
+  id: string
+  group: string
+  title: string
+  snippet: string
+  meta: string
+  view: View
+  /** 生活頁要打開的分頁 */
+  lifeTab?: 'shopping' | 'tasks' | 'notes'
+  growTab?: 'month' | 'thanks' | 'qualities' | 'resources'
+}
+
+interface Source {
+  table: string
+  group: string
+  columns: string[]
+  select: string
+  view: View
+  lifeTab?: SearchHit['lifeTab']
+  growTab?: SearchHit['growTab']
+  order?: string
+  toHit: (r: Record<string, unknown>) => Omit<SearchHit, 'id' | 'group' | 'view' | 'snippet' | 'lifeTab' | 'growTab'> & { text: string }
+}
+
+const s = (v: unknown) => (v === null || v === undefined ? '' : String(v))
+
+const SOURCES: Source[] = [
+  {
+    table: 'household_tasks',
+    group: '待辦',
+    columns: ['title', 'notes'],
+    select: 'id, title, notes, is_done, due_date',
+    view: 'life',
+    lifeTab: 'tasks',
+    order: 'created_at',
+    toHit: (r) => ({ title: s(r.title), text: `${s(r.title)} ${s(r.notes)}`, meta: `${r.is_done ? '已完成' : '進行中'}${r.due_date ? ` · ${s(r.due_date)}` : ''}` }),
+  },
+  {
+    table: 'expenses',
+    group: '支出',
+    columns: ['description', 'notes'],
+    select: 'id, description, notes, amount, spent_on',
+    view: 'finances',
+    order: 'spent_on',
+    toHit: (r) => ({ title: s(r.description) || '支出', text: `${s(r.description)} ${s(r.notes)}`, meta: `${money(Number(r.amount))} · ${s(r.spent_on)}` }),
+  },
+  {
+    table: 'fixed_expenses',
+    group: '固定支出',
+    columns: ['name', 'notes'],
+    select: 'id, name, notes, amount, next_due',
+    view: 'finances',
+    toHit: (r) => ({ title: s(r.name), text: `${s(r.name)} ${s(r.notes)}`, meta: `${money(Number(r.amount))} · 下次 ${s(r.next_due)}` }),
+  },
+  {
+    table: 'shopping_items',
+    group: '採買',
+    columns: ['name', 'notes'],
+    select: 'id, name, notes, is_bought, quantity',
+    view: 'life',
+    lifeTab: 'shopping',
+    order: 'created_at',
+    toHit: (r) => ({ title: s(r.name), text: `${s(r.name)} ${s(r.notes)}`, meta: `${r.is_bought ? '已買' : '還沒買'}${r.quantity ? ` · ${s(r.quantity)}` : ''}` }),
+  },
+  {
+    table: 'household_notes',
+    group: '筆記',
+    columns: ['title', 'body'],
+    select: 'id, title, body, updated_at',
+    view: 'life',
+    lifeTab: 'notes',
+    order: 'updated_at',
+    toHit: (r) => ({ title: s(r.title), text: `${s(r.title)} ${s(r.body)}`, meta: s(r.updated_at).slice(0, 10) }),
+  },
+  {
+    table: 'recipes',
+    group: '食譜',
+    columns: ['title', 'tips', 'notes'],
+    select: 'id, title, tips, notes',
+    view: 'cooking',
+    toHit: (r) => ({ title: s(r.title), text: `${s(r.title)} ${s(r.tips)} ${s(r.notes)}`, meta: '' }),
+  },
+  {
+    table: 'insurance_policies',
+    group: '保險',
+    // 不搜尋保單號碼（敏感欄位）
+    columns: ['insurer', 'name', 'coverage_summary', 'notes'],
+    select: 'id, insurer, name, coverage_summary, notes',
+    view: 'insurance',
+    toHit: (r) => ({ title: `${s(r.insurer)} ${s(r.name)}`, text: `${s(r.insurer)} ${s(r.name)} ${s(r.coverage_summary)} ${s(r.notes)}`, meta: '' }),
+  },
+  {
+    table: 'gratitude_entries',
+    group: '感謝',
+    columns: ['body'],
+    select: 'id, body, kind, entry_date',
+    view: 'grow',
+    growTab: 'thanks',
+    order: 'entry_date',
+    toHit: (r) => ({ title: r.kind === 'jehovah' ? '感謝耶和華' : '感謝對方', text: s(r.body), meta: s(r.entry_date) }),
+  },
+  {
+    table: 'growth_plans',
+    group: '成長計畫',
+    columns: ['quality_title', 'weaknesses', 'goal', 'review_note'],
+    select: 'id, quality_title, weaknesses, goal, review_note, month',
+    view: 'grow',
+    growTab: 'month',
+    order: 'month',
+    toHit: (r) => ({ title: s(r.quality_title), text: `${s(r.quality_title)} ${s(r.weaknesses)} ${s(r.goal)} ${s(r.review_note)}`, meta: s(r.month).slice(0, 7) }),
+  },
+  {
+    table: 'study_notes',
+    group: '研讀心得',
+    columns: ['body'],
+    select: 'id, body, created_at',
+    view: 'grow',
+    growTab: 'qualities',
+    order: 'created_at',
+    toHit: (r) => ({ title: '研讀心得', text: s(r.body), meta: s(r.created_at).slice(0, 10) }),
+  },
+  {
+    table: 'study_resources',
+    group: '研讀資料',
+    columns: ['title', 'source', 'note'],
+    select: 'id, title, source, note',
+    view: 'grow',
+    growTab: 'resources',
+    toHit: (r) => ({ title: s(r.title), text: `${s(r.title)} ${s(r.source)} ${s(r.note)}`, meta: s(r.source) }),
+  },
+  {
+    table: 'qualities',
+    group: '特質',
+    columns: ['title', 'en_title', 'intro', 'examples', 'questions'],
+    select: 'id, title, en_title, intro, examples, questions',
+    view: 'grow',
+    growTab: 'qualities',
+    toHit: (r) => ({ title: s(r.title), text: `${s(r.title)} ${s(r.en_title)} ${s(r.intro)} ${s(r.examples)} ${s(r.questions)}`, meta: s(r.en_title) }),
+  },
+]
+
+/** 移除會影響查詢語法的符號 */
+export function cleanQuery(q: string): string {
+  return q.replace(/[%_,()"'\\*:.]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 50)
+}
+
+/** 取出關鍵字附近的一小段文字 */
+function snippet(text: string, q: string): string {
+  const t = text.replace(/\s+/g, ' ').trim()
+  const i = t.toLowerCase().indexOf(q.toLowerCase())
+  if (i < 0) return t.slice(0, 60)
+  const start = Math.max(0, i - 18)
+  return `${start > 0 ? '…' : ''}${t.slice(start, i + q.length + 36)}${i + q.length + 36 < t.length ? '…' : ''}`
+}
+
+export async function searchAll(householdId: string, raw: string): Promise<SearchHit[]> {
+  const q = cleanQuery(raw)
+  if (!q) return []
+  const pattern = `%${q}%`
+  const results = await Promise.all(
+    SOURCES.map(async (src) => {
+      let query = supabase
+        .from(src.table)
+        .select(src.select)
+        .eq('household_id', householdId)
+        .or(src.columns.map((c) => `${c}.ilike.${pattern}`).join(','))
+        .limit(8)
+      if (src.order) query = query.order(src.order, { ascending: false })
+      const { data, error } = await query
+      if (error) return [] // 還沒建立的資料表就略過
+      return ((data ?? []) as unknown as Record<string, unknown>[]).map((r) => {
+        const h = src.toHit(r)
+        return {
+          id: `${src.table}:${s(r.id)}`,
+          group: src.group,
+          title: h.title,
+          snippet: snippet(h.text, q),
+          meta: h.meta,
+          view: src.view,
+          lifeTab: src.lifeTab,
+          growTab: src.growTab,
+        } satisfies SearchHit
+      })
+    }),
+  )
+  return results.flat()
+}

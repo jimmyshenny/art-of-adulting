@@ -1,8 +1,10 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { CookingPot, House, Settings, ShieldCheck, Sofa, Sprout, Wallet, WifiOff } from 'lucide-react'
+import { CookingPot, House, Search, Settings, ShieldCheck, Sofa, Sprout, Wallet, WifiOff } from 'lucide-react'
 import { Brand } from './Brand'
 import { Avatar, cx } from './ui'
 import { useHousehold } from '../context/HouseholdContext'
+import { SearchDialog } from './SearchDialog'
+import { setTabIntent } from '../lib/intent'
 
 export type View = 'home' | 'finances' | 'life' | 'cooking' | 'insurance' | 'grow' | 'settings'
 
@@ -57,9 +59,10 @@ function useOnline(): boolean {
   return online
 }
 
-export function Layout({ view, setView, children }: { view: View; setView: (v: View) => void; children: ReactNode }) {
+export function Layout({ view, setView, onNavigate, children }: { view: View; setView: (v: View) => void; onNavigate: (v: View) => void; children: ReactNode }) {
   const { profile, household } = useHousehold()
   const online = useOnline()
+  const [searching, setSearching] = useState(false)
   const me = profile?.display_name || '我'
 
   return (
@@ -67,7 +70,14 @@ export function Layout({ view, setView, children }: { view: View; setView: (v: V
       {/* 桌面：側邊欄 */}
       <aside className="sticky top-0 hidden h-dvh w-72 shrink-0 flex-col border-r hairline bg-paper/60 px-7 py-9 lg:flex">
         <Brand size="sm" />
-        <nav className="mt-12 flex flex-col gap-0.5" aria-label="主要功能">
+        <button
+          type="button"
+          onClick={() => setSearching(true)}
+          className="mt-8 flex items-center gap-2 rounded-lg border border-ink/15 bg-cream px-3 py-2 text-left text-sm text-ink/60 hover:border-olive"
+        >
+          <Search className="size-4" /> 搜尋
+        </button>
+        <nav className="mt-8 flex flex-col gap-0.5" aria-label="主要功能">
           {NAV.map(({ view: v, label, zh, icon: Icon }, i) => {
             const active = view === v
             return (
@@ -113,9 +123,14 @@ export function Layout({ view, setView, children }: { view: View; setView: (v: V
             <button type="button" onClick={() => setView('home')} className="font-serif text-[17px] font-semibold tracking-[0.12em]">
               鳴日之心 家庭小窩
             </button>
-            <button type="button" onClick={() => setView('settings')} aria-label="帳號與家庭設定" className="-mr-1.5 p-1.5">
-              <Avatar name={me} size="sm" />
-            </button>
+            <div className="-mr-1.5 flex items-center">
+              <button type="button" onClick={() => setSearching(true)} aria-label="搜尋" className="grid size-10 place-items-center text-ink/75">
+                <Search className="size-5" />
+              </button>
+              <button type="button" onClick={() => setView('settings')} aria-label="帳號與家庭設定" className="p-1.5">
+                <Avatar name={me} size="sm" />
+              </button>
+            </div>
           </div>
         </header>
 
@@ -150,6 +165,16 @@ export function Layout({ view, setView, children }: { view: View; setView: (v: V
           </div>
         </nav>
       </div>
+      <SearchDialog
+        open={searching}
+        onClose={() => setSearching(false)}
+        onPick={(h) => {
+          if (h.lifeTab) setTabIntent('life', h.lifeTab)
+          if (h.growTab) setTabIntent('grow', h.growTab)
+          setSearching(false)
+          onNavigate(h.view)
+        }}
+      />
     </div>
   )
 }

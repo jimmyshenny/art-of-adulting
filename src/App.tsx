@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { Loader2 } from 'lucide-react'
 import { settleAutoPaymentsOnce } from './features/finance/useFinance'
 import { Layout, useView } from './components/Layout'
@@ -32,6 +32,12 @@ function SignedInApp() {
   const { status, error, reload, household } = useHousehold()
   const { signOut } = useAuth()
   const [view, setView] = useView()
+  // 從搜尋跳頁時重新載入該頁，讓指定的分頁生效
+  const [nonce, setNonce] = useState(0)
+  const navigate = (v: typeof view) => {
+    setView(v)
+    setNonce((n) => n + 1)
+  }
 
   // 每天第一次打開時，把到期的自動扣款補記成支出
   useEffect(() => {
@@ -51,7 +57,8 @@ function SignedInApp() {
   if (status === 'none') return <OnboardingPage />
 
   return (
-    <Layout view={view} setView={setView}>
+    <Layout view={view} setView={setView} onNavigate={navigate}>
+      <div key={nonce} className="contents">
       {view === 'home' ? (
         <HomePage setView={setView} />
       ) : view === 'settings' ? (
@@ -67,6 +74,7 @@ function SignedInApp() {
       ) : (
         <GrowPage />
       )}
+      </div>
     </Layout>
   )
 }

@@ -9,6 +9,7 @@ import { formatDateTime, formatShort, todayISO } from '../lib/dates'
 import { PROGRESS, type GratitudeKind, RESOURCE_KINDS, lines, monthName, monthStart, prevMonthStart, type GrowthPlan, type Progress, type Quality, type ResourceKind } from '../lib/grow'
 import type { Visibility } from '../lib/types'
 import { useGrow, type GrowApi } from '../features/grow/useGrow'
+import { takeTabIntent } from '../lib/intent'
 
 type Tab = 'month' | 'thanks' | 'qualities' | 'resources'
 
@@ -795,7 +796,7 @@ function ResourcesTab({ api }: { api: GrowApi }) {
 export function GrowPage() {
   const { household } = useHousehold()
   const api = useGrow(household?.id)
-  const [tab, setTab] = useState<Tab>('month')
+  const [tab, setTab] = useState<Tab>(() => takeTabIntent<Tab>('grow', ['month', 'thanks', 'qualities', 'resources']) ?? 'month')
   const [viewingId, setViewingId] = useState<string | null>(null)
   const [editing, setEditing] = useState<Quality | null>(null)
   const viewing = api.qualities.find((q) => q.id === viewingId) ?? null

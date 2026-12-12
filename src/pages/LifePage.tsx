@@ -7,6 +7,7 @@ import { toMessage } from '../lib/errors'
 import { formatDateTime } from '../lib/dates'
 import { NOTE_CATEGORIES, SHOP_CATEGORIES, splitQuantity, takeLifeIntent, type Note, type ShopCategory, type ShoppingItem } from '../lib/life'
 import { useNotes, useShopping } from '../features/life/useLife'
+import { takeTabIntent } from '../lib/intent'
 import { NoteForm } from '../features/life/NoteForm'
 import { TaskSection } from '../features/tasks/TaskList'
 import { useTasks } from '../features/tasks/useTasks'
@@ -291,7 +292,7 @@ function TasksTab() {
 
 export function LifePage() {
   const [intent] = useState(takeLifeIntent)
-  const [tab, setTab] = useState<Tab>(intent === 'note' ? 'notes' : 'shopping')
+  const [tab, setTab] = useState<Tab>(() => takeTabIntent<Tab>('life', ['shopping', 'tasks', 'notes']) ?? (intent === 'note' ? 'notes' : 'shopping'))
 
   return (
     <div>
