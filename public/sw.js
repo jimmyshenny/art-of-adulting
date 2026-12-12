@@ -1,6 +1,6 @@
 // 離線可看：快取 App 本身（網頁、程式、圖示）。
 // 不處理任何 Supabase 請求——資料的離線快取由 App 內 offlineCache.ts 負責（依使用者分開、登出清除）。
-const SHELL = 'aoa-shell-v2'
+const SHELL = 'aoa-shell-v3'
 const SCOPE = new URL('./', self.location).pathname
 
 async function precache() {
