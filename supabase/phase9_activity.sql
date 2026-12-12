@@ -3,7 +3,7 @@
 -- - activity_log：共同資料的新增／修改／刪除紀錄，由 trigger 自動寫入
 -- - 只記「共同」的資料；個人（只有我）的資料不會留下任何紀錄
 -- - 使用者不能自己新增、修改或刪除紀錄（只能讀自己家的）
--- - 同一個人 10 分鐘內連續修改同一筆，只保留一則；紀錄保留 60 天
+-- - 同一個人 10 分鐘內連續修改同一筆，只保留一則；紀錄保留 30 天
 -- - 不記保單號碼、內容全文等細節，只記標題
 -- 可重複執行。
 -- =====================================================================
@@ -159,9 +159,9 @@ begin
   insert into public.activity_log (household_id, actor_id, entity, action, row_id, title, detail)
   values (v_hid, v_actor, v_entity, v_action, (r->>'id')::uuid, v_title, v_detail);
 
-  -- 清掉 60 天前的紀錄
+  -- 清掉 30 天前的紀錄
   delete from public.activity_log
-    where household_id = v_hid and created_at < now() - interval '60 days';
+    where household_id = v_hid and created_at < now() - interval '30 days';
 
   return null;
 end;

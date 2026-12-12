@@ -122,7 +122,7 @@ export function ActivityBell({ onNavigate, className }: { onNavigate: (v: View) 
                       </ul>
                     </section>
                   ))}
-                  <p className="pb-2 text-xs text-ink/50">只顯示對方對「共同」資料的變動，保留 60 天。</p>
+                  <p className="pb-2 text-xs text-ink/50">只顯示對方對「共同」資料的變動，保留 30 天。</p>
                 </div>
               )}
             </div>
