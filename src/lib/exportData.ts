@@ -38,11 +38,12 @@ const HOUSEHOLD_TABLES = [
   'gratitude_entries',
   'anniversaries',
   'memories',
+  'goals',
   'practice_challenges',
   'practice_records',
 ]
 // 沒有 household_id、靠上層資料表權限保護的表
-const CHILD_TABLES = ['recipe_ingredients', 'recipe_steps', 'recipe_ratings', 'cooking_logs', 'insurance_review_items', 'insurance_documents', 'memory_photos']
+const CHILD_TABLES = ['recipe_ingredients', 'recipe_steps', 'recipe_ratings', 'cooking_logs', 'insurance_review_items', 'insurance_documents', 'memory_photos', 'goal_entries', 'goal_steps']
 
 export async function buildBackup(householdId: string, onProgress?: (done: number, total: number) => void) {
   const total = HOUSEHOLD_TABLES.length + CHILD_TABLES.length + 2

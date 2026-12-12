@@ -12,8 +12,10 @@ import { useGrow, type GrowApi } from '../features/grow/useGrow'
 import { takeTabIntent } from '../lib/intent'
 import { useMemories } from '../features/grow/useMemories'
 import { MemoriesTab } from '../features/grow/MemoriesTab'
+import { useGoals } from '../features/grow/useGoals'
+import { GoalsTab } from '../features/grow/GoalsTab'
 
-type Tab = 'month' | 'thanks' | 'memories' | 'study'
+type Tab = 'month' | 'goals' | 'thanks' | 'memories' | 'study'
 type StudyTab = 'qualities' | 'resources'
 
 const visOptions = [
@@ -800,7 +802,8 @@ export function GrowPage() {
   const { household } = useHousehold()
   const api = useGrow(household?.id)
   const memApi = useMemories(household?.id)
-  const [intent] = useState(() => takeTabIntent('grow', ['month', 'thanks', 'memories', 'study', 'qualities', 'resources'] as const))
+  const goalsApi = useGoals(household?.id)
+  const [intent] = useState(() => takeTabIntent('grow', ['month', 'goals', 'thanks', 'memories', 'study', 'qualities', 'resources'] as const))
   const [tab, setTab] = useState<Tab>(intent === 'qualities' || intent === 'resources' ? 'study' : (intent ?? 'month'))
   const [study, setStudy] = useState<StudyTab>(intent === 'resources' ? 'resources' : 'qualities')
   const [viewingId, setViewingId] = useState<string | null>(null)
@@ -820,6 +823,7 @@ export function GrowPage() {
           onChange={setTab}
           options={[
             { value: 'month', label: '這個月' },
+            { value: 'goals', label: '目標' },
             { value: 'thanks', label: '感謝' },
             { value: 'memories', label: '回憶' },
             { value: 'study', label: '研讀' },
@@ -827,6 +831,7 @@ export function GrowPage() {
         />
       </div>
       {tab === 'month' && <MonthTab api={api} />}
+      {tab === 'goals' && <GoalsTab api={goalsApi} />}
       {tab === 'thanks' && <ThanksTab api={api} />}
       {tab === 'memories' && <MemoriesTab api={memApi} />}
       {tab === 'study' && (

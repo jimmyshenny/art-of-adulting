@@ -48,6 +48,7 @@ const SPECS: Spec[] = [
   { table: 'gratitude_entries', label: '感謝', cols: ['visibility', 'kind', 'body', 'entry_date'], key: ['kind', 'body', 'entry_date'], ownOnly: 'owner_id' },
   { table: 'anniversaries', label: '紀念日', cols: ['visibility', 'title', 'kind', 'event_date', 'yearly', 'note'], key: ['visibility', 'title', 'event_date'] },
   { table: 'memories', label: '回憶', cols: ['visibility', 'title', 'body', 'memory_date', 'place'], key: ['visibility', 'title', 'memory_date'] },
+  { table: 'goals', label: '目標', cols: ['visibility', 'title', 'why', 'kind', 'target_count', 'unit', 'target_amount', 'habit_period', 'habit_times', 'due_date', 'status'], key: ['visibility', 'title', 'kind'], mapIds: true },
   { table: 'insurance_policies', label: '保單', cols: ['visibility', 'insured_id', 'insurer', 'name', 'policy_type', 'policyholder', 'policy_number', 'coverage_amount', 'premium', 'cycle', 'next_payment', 'start_date', 'end_date', 'coverage_summary', 'notes', 'agent_contact', 'fixed_expense_id'], key: ['insurer', 'name', 'start_date'], userCols: ['insured_id'], fk: { fixed_expense_id: 'fixed_expenses' }, mapIds: true },
 ]
 
@@ -57,6 +58,8 @@ const CHILDREN: { table: string; parent: string; parentCol: string; cols: string
   { table: 'recipe_steps', parent: 'recipes', parentCol: 'recipe_id', cols: ['position', 'body', 'minutes', 'heat', 'tip'] },
   { table: 'recipe_ratings', parent: 'recipes', parentCol: 'recipe_id', cols: ['rating', 'comment'], ownOnly: 'user_id' },
   { table: 'cooking_logs', parent: 'recipes', parentCol: 'recipe_id', cols: ['cooked_on', 'adjust'], ownOnly: 'user_id' },
+  { table: 'goal_entries', parent: 'goals', parentCol: 'goal_id', cols: ['entry_date', 'amount', 'count', 'note'] },
+  { table: 'goal_steps', parent: 'goals', parentCol: 'goal_id', cols: ['title', 'position', 'is_done'] },
   { table: 'insurance_review_items', parent: 'insurance_policies', parentCol: 'policy_id', cols: ['kind', 'body', 'is_resolved'] },
 ]
 

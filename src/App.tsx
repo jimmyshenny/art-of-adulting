@@ -64,7 +64,7 @@ function SignedInApp() {
       ) : view === 'settings' ? (
         <SettingsPage />
       ) : view === 'finances' ? (
-        <FinancePage />
+        <FinancePage onNavigate={navigate} />
       ) : view === 'life' ? (
         <LifePage />
       ) : view === 'cooking' ? (

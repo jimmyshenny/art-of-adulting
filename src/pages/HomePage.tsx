@@ -1,3 +1,6 @@
+import { useGoals } from '../features/grow/useGoals'
+import { ProgressBar } from '../features/grow/GoalsTab'
+import { progressOf } from '../lib/goals'
 import { supabase } from '../lib/supabase'
 import { setTabIntent } from '../lib/intent'
 import { ANNIVERSARY_COLUMNS, sortUpcoming, yearsText, type Anniversary, type Upcoming } from '../lib/memories'
@@ -16,15 +19,6 @@ import { setLifeIntent } from '../lib/life'
 import { lastExport } from '../lib/exportData'
 import { MEALS, weekStart } from '../lib/cooking'
 import { useMealPlan, useRecipes } from '../features/cooking/useCooking'
-
-function Stat({ value, label, tone }: { value: number; label: string; tone?: 'warn' }) {
-  return (
-    <div className="border-l hairline px-4 first:border-l-0 first:pl-0">
-      <p className={cx('font-sans font-semibold tabular-nums text-[2.125rem] leading-none', tone === 'warn' && value > 0 ? 'text-clay' : 'text-ink')}>{value}</p>
-      <p className="mt-1.5 text-xs text-ink/70">{label}</p>
-    </div>
-  )
-}
 
 /** 首頁紀念日倒數：前 30 天開始顯示 */
 function useSoonAnniversaries(householdId: string | undefined) {
@@ -54,21 +48,22 @@ export function HomePage({ setView }: { setView: (v: View) => void }) {
   const mealPlan = useMealPlan(household?.id, weekStart())
   const recipes = useRecipes(household?.id)
   const soon = useSoonAnniversaries(household?.id)
+  const goalsApi = useGoals(household?.id)
+  // 首頁只放共同、進行中的前 2 個目標（還沒完成的優先）
+  const homeGoals = useMemo(
+    () =>
+      goalsApi.goals
+        .filter((g) => g.status === 'active' && g.visibility === 'shared')
+        .map((g) => ({ g, p: progressOf(g, goalsApi.entriesOf(g.id), goalsApi.stepsOf(g.id)) }))
+        .sort((a, b) => Number(a.p.reached) - Number(b.p.reached))
+        .slice(0, 2),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [goalsApi.goals, goalsApi.entries, goalsApi.steps],
+  )
   const [formOpen, setFormOpen] = useState(false)
   const [expenseOpen, setExpenseOpen] = useState(false)
   const now = new Date()
   const today = todayISO(now)
-
-  const stats = useMemo(() => {
-    const open = api.open
-    const in7 = addDaysISO(today, 7)
-    return {
-      today: open.filter((t) => t.due_date === today || t.remind_on === today).length,
-      overdue: open.filter((t) => t.due_date && t.due_date < today).length,
-      week: open.filter((t) => t.due_date && t.due_date > today && t.due_date <= in7).length,
-      shared: open.filter((t) => t.visibility === 'shared').length,
-    }
-  }, [api.open, today])
 
   // 接下來兩週：待辦 + 固定支出
   const upcoming = useMemo(() => {
@@ -118,6 +113,7 @@ export function HomePage({ setView }: { setView: (v: View) => void }) {
 
   return (
     <div className="space-y-10">
+      <p className="eyebrow mb-4">{formatLong(now)} · Today</p>
       {/* 今日數字：一進來先看到 */}
       {needBackup && (
         <button type="button" onClick={() => setView('settings')} className="flex w-full items-center justify-between rounded-xl border border-clay/30 bg-clay/5 px-4 py-3 text-left text-sm text-clay">
@@ -152,15 +148,6 @@ export function HomePage({ setView }: { setView: (v: View) => void }) {
         </section>
       )}
 
-      <section aria-label="今日總覽">
-        <p className="eyebrow mb-3">{formatLong(now)} · Today</p>
-        <div className="grid grid-cols-4 border-y hairline py-4">
-          <Stat value={stats.today} label="今天" />
-          <Stat value={stats.overdue} label="逾期" tone="warn" />
-          <Stat value={stats.week} label="7 天內" />
-          <Stat value={stats.shared} label="共同" />
-        </div>
-      </section>
 
       <div className="grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] lg:gap-12">
         {/* 待辦清單 */}
@@ -259,6 +246,26 @@ export function HomePage({ setView }: { setView: (v: View) => void }) {
               )}
             </button>
           </section>
+
+          {/* 我們的目標 */}
+          {homeGoals.length > 0 && (
+            <section aria-label="我們的目標">
+              <SectionHeader eyebrow="Our goals" title="我們的目標" />
+              <ul className="space-y-3">
+                {homeGoals.map(({ g, p }) => (
+                  <li key={g.id}>
+                    <button type="button" onClick={() => (setTabIntent('grow', 'goals'), setView('grow'))} className="block w-full text-left">
+                      <div className="flex items-baseline justify-between gap-3">
+                        <span className="truncate text-[0.9375rem]">{g.title}</span>
+                        <span className="shrink-0 text-sm font-medium tabular-nums text-olive">{p.label}</span>
+                      </div>
+                      <ProgressBar p={p} className="mt-1.5" />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
 
           {/* 一起成長 */}
           <section aria-label="一起成長">

@@ -1,3 +1,8 @@
+import type { View } from '../components/Layout'
+import { useGoals } from '../features/grow/useGoals'
+import { ProgressBar } from '../features/grow/GoalsTab'
+import { progressOf } from '../lib/goals'
+import { setTabIntent } from '../lib/intent'
 import { allItems } from '../lib/categories'
 import { useMemo, useState } from 'react'
 import { ChevronLeft, ChevronRight, Lock, Plus, Repeat, SlidersHorizontal, Users } from 'lucide-react'
@@ -34,12 +39,16 @@ function Bar({ value, max, over }: { value: number; max: number; over?: boolean 
   )
 }
 
-export function FinancePage() {
+export function FinancePage({ onNavigate }: { onNavigate?: (v: View) => void }) {
   const { user } = useAuth()
   const { household, nameOf } = useHousehold()
   const toast = useToast()
   const [month, setMonth] = useState(thisMonth)
   const api = useFinance(household?.id, month)
+  const goalsApi = useGoals(household?.id)
+  const savings = goalsApi.goals
+    .filter((g) => g.kind === 'money' && g.status === 'active')
+    .map((g) => ({ g, p: progressOf(g, goalsApi.entriesOf(g.id), goalsApi.stepsOf(g.id)) }))
   const me = user?.id
 
   const [filter, setFilter] = useState<Filter>('all')
@@ -166,6 +175,27 @@ export function FinancePage() {
           </button>
         </div>
       </section>
+
+      {savings.length > 0 && (
+        <section aria-label="存錢目標">
+          <SectionHeader eyebrow="Savings" title="存錢目標" />
+          <ul className="space-y-3">
+            {savings.map(({ g, p }) => (
+              <li key={g.id}>
+                <button type="button" onClick={() => (setTabIntent('grow', 'goals'), onNavigate?.('grow'))} className="block w-full text-left">
+                  <div className="flex items-baseline justify-between gap-3">
+                    <span className="truncate text-[0.9375rem]">{g.title}</span>
+                    <span className="shrink-0 text-sm font-medium tabular-nums text-olive">{p.label}</span>
+                  </div>
+                  <ProgressBar p={p} className="mt-1.5" />
+                  {p.sub && <p className="mt-1 text-xs text-ink/60">{p.sub}</p>}
+                </button>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-2 text-xs text-ink/55">存錢不算支出，不會影響上面的月支出。</p>
+        </section>
+      )}
 
       <div className="grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:gap-12">
         {/* 固定支出 */}

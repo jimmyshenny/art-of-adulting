@@ -12,7 +12,7 @@ export interface SearchHit {
   view: View
   /** 生活頁要打開的分頁 */
   lifeTab?: 'shopping' | 'tasks' | 'notes'
-  growTab?: 'month' | 'thanks' | 'memories' | 'qualities' | 'resources'
+  growTab?: 'month' | 'goals' | 'thanks' | 'memories' | 'qualities' | 'resources'
 }
 
 interface Source {
@@ -93,6 +93,16 @@ const SOURCES: Source[] = [
     select: 'id, insurer, name, coverage_summary, notes',
     view: 'insurance',
     toHit: (r) => ({ title: `${s(r.insurer)} ${s(r.name)}`, text: `${s(r.insurer)} ${s(r.name)} ${s(r.coverage_summary)} ${s(r.notes)}`, meta: '' }),
+  },
+  {
+    table: 'goals',
+    group: '目標',
+    columns: ['title', 'why'],
+    select: 'id, title, why, status',
+    view: 'grow',
+    growTab: 'goals',
+    order: 'created_at',
+    toHit: (r) => ({ title: s(r.title), text: `${s(r.title)} ${s(r.why)}`, meta: r.status === 'done' ? '已完成' : r.status === 'archived' ? '已封存' : '進行中' }),
   },
   {
     table: 'anniversaries',
