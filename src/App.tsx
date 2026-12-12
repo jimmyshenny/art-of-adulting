@@ -16,6 +16,7 @@ import { HomePage } from './pages/HomePage'
 import { OnboardingPage } from './pages/OnboardingPage'
 import { ResetPasswordPage } from './pages/ResetPasswordPage'
 import { SettingsPage } from './pages/SettingsPage'
+import { WelcomeTour, hasSeenTour } from './components/WelcomeTour'
 
 function FullScreenLoading() {
   return (
@@ -30,7 +31,17 @@ function FullScreenLoading() {
 
 function SignedInApp() {
   const { status, error, reload, household } = useHousehold()
-  const { signOut } = useAuth()
+  const { signOut, user } = useAuth()
+  // 第一次進入家庭時顯示使用導覽；設定頁也可以再打開
+  const [tourOpen, setTourOpen] = useState(false)
+  useEffect(() => {
+    if (status === 'ready' && user && !hasSeenTour(user.id)) setTourOpen(true)
+  }, [status, user])
+  useEffect(() => {
+    const open = () => setTourOpen(true)
+    window.addEventListener('aoa:tour', open)
+    return () => window.removeEventListener('aoa:tour', open)
+  }, [])
   const [view, setView] = useView()
   // 從搜尋跳頁時重新載入該頁，讓指定的分頁生效
   const [nonce, setNonce] = useState(0)
@@ -75,6 +86,7 @@ function SignedInApp() {
         <GrowPage />
       )}
       </div>
+      <WelcomeTour open={tourOpen} onClose={() => setTourOpen(false)} />
     </Layout>
   )
 }

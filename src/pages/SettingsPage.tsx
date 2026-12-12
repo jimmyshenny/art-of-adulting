@@ -819,6 +819,13 @@ export function SettingsPage() {
         <ProfileCard />
         <HouseholdCard />
         <InvitationsCard />
+        <section>
+          <SectionHeader eyebrow="Guide" title="使用導覽" />
+          <p className="mb-4 text-sm text-ink/75">再看一次各頁面的功能介紹。</p>
+          <Button variant="secondary" onClick={() => window.dispatchEvent(new Event('aoa:tour'))}>
+            打開使用導覽
+          </Button>
+        </section>
         <AppearanceCard />
         <CategoriesCard />
         <ExportCard />
