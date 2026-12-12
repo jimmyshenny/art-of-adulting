@@ -6,7 +6,8 @@ import { useAuth } from '../../context/AuthContext'
 import { useHousehold } from '../../context/HouseholdContext'
 import { toMessage } from '../../lib/errors'
 import { formatDateTime } from '../../lib/dates'
-import { NOTE_CATEGORIES, type Note, type NoteCategory } from '../../lib/life'
+import { optionsWith } from '../../lib/categories'
+import { type Note, type NoteCategory } from '../../lib/life'
 import type { Visibility } from '../../lib/types'
 import type { NoteInput } from './useLife'
 
@@ -122,7 +123,7 @@ export function NoteForm({
         <form id="note-form" onSubmit={submit} className="space-y-5" noValidate>
           <Field label="標題" value={d.title} onChange={(e) => set('title', e.target.value)} maxLength={80} autoFocus={!note} placeholder="例如：過年回誰家、蜜月想去的地方" />
           <TextArea label="內容" value={d.body} onChange={(e) => set('body', e.target.value)} maxLength={5000} rows={7} placeholder="想到什麼就寫下來" />
-          <SelectField label="分類" value={d.category} onChange={(v) => set('category', v as NoteCategory)} options={NOTE_CATEGORIES} />
+          <SelectField label="分類" value={d.category} onChange={(v) => set('category', v as NoteCategory)} options={optionsWith('note', d.category)} />
           <div className="space-y-1.5">
             <p className="text-sm font-medium text-ink/80">誰看得到</p>
             <Segmented<Visibility>
@@ -139,7 +140,7 @@ export function NoteForm({
           </div>
           <label className="flex min-h-11 cursor-pointer items-center gap-3">
             <input type="checkbox" checked={d.pinned} onChange={(e) => set('pinned', e.target.checked)} className="size-5 accent-olive" />
-            <span className="text-[15px]">置頂</span>
+            <span className="text-[0.9375rem]">置頂</span>
           </label>
           {note && (
             <p className="border-t hairline pt-3 text-xs text-ink/65">

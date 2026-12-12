@@ -57,7 +57,7 @@
 ## C2. 本機模擬測試（2026/12/11，Phase 1 ~ 4）
 
 用 PostgreSQL 16 模擬 Supabase 的 `auth.uid()`、`anon`、`authenticated` 角色，實際執行 phase1.sql 與 phase2a_finances.sql，
-再用 4 個假帳號（Shenny、Jimmy、其他家的人、新帳號）測試：**93/93 PASS**。
+再用 4 個假帳號（Shenny、Jimmy、其他家的人、新帳號）測試：**106/106 PASS**。
 測試程式：`supabase/tests/security_tests.py`。
 
 涵蓋：個人支出／待辦／固定支出／預算互相看不到、未登入讀不到、其他家讀不到也寫不進、改 ID 改不到、

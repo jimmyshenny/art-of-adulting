@@ -1,8 +1,9 @@
 // 料理模組：型別、常數、週次、食材合併、依預算排菜單（對應 supabase/phase3a_cooking.sql）
-import type { Visibility } from './types'
+import type { CustomCategory, Visibility } from './types'
+import { labelOf } from './categoryLabels'
 import { addDaysISO, parseISODate, todayISO } from './dates'
 
-export type RecipeCategory = 'breakfast' | 'lunch' | 'dinner' | 'soup' | 'side' | 'dessert' | 'meal_prep'
+export type RecipeCategory = 'breakfast' | 'lunch' | 'dinner' | 'soup' | 'side' | 'dessert' | 'meal_prep' | 'other' | CustomCategory
 export const RECIPE_CATEGORIES: { value: RecipeCategory; label: string }[] = [
   { value: 'breakfast', label: '早餐' },
   { value: 'lunch', label: '午餐' },
@@ -11,8 +12,9 @@ export const RECIPE_CATEGORIES: { value: RecipeCategory; label: string }[] = [
   { value: 'side', label: '配菜' },
   { value: 'dessert', label: '甜點' },
   { value: 'meal_prep', label: '備餐' },
+  { value: 'other', label: '其他' },
 ]
-export const recipeCategoryLabel = (c: string) => RECIPE_CATEGORIES.find((x) => x.value === c)?.label ?? ''
+export const recipeCategoryLabel = (c: string) => labelOf('recipe', c)
 
 export type Difficulty = 'easy' | 'medium' | 'hard'
 export const DIFFICULTIES: { value: Difficulty; label: string }[] = [
@@ -157,11 +159,13 @@ export interface PlanProposal extends PlanSlot {
   cost: number
 }
 
-const FITS: Record<Meal, RecipeCategory[]> = {
+const FITS_BASE: Record<Meal, RecipeCategory[]> = {
   breakfast: ['breakfast'],
   lunch: ['lunch', 'dinner', 'meal_prep', 'soup'],
   dinner: ['dinner', 'meal_prep', 'soup'],
 }
+// 自訂分類和「其他」可以排進午餐、晚餐
+const fits = (meal: Meal, c: RecipeCategory) => FITS_BASE[meal].includes(c) || (meal !== 'breakfast' && (c === 'other' || c.startsWith('c:')))
 
 /** 每道菜換算成 servings 人份的花費 */
 export const costFor = (r: Recipe, servings: number) => ((r.est_cost ?? 0) * servings) / r.servings
@@ -191,7 +195,7 @@ export function planByBudget(
   const unfilled: PlanSlot[] = []
 
   const minCost = (meal: Meal) => {
-    const c = usable.filter((r) => FITS[meal].includes(r.category)).map((r) => costFor(r, servings))
+    const c = usable.filter((r) => fits(meal, r.category)).map((r) => costFor(r, servings))
     return c.length ? Math.min(...c) : 0
   }
 
@@ -200,7 +204,7 @@ export function planByBudget(
     const prevDay = byDate.get(addDaysISO(slot.date, -1)) ?? new Set<string>()
     const sameDay = byDate.get(slot.date) ?? new Set<string>()
     const candidates = usable
-      .filter((r) => FITS[slot.meal].includes(r.category))
+      .filter((r) => fits(slot.meal, r.category))
       .filter((r) => (used.get(r.id) ?? 0) < 2 && !prevDay.has(r.id) && !sameDay.has(r.id))
       .map((r) => {
         const cost = costFor(r, servings)

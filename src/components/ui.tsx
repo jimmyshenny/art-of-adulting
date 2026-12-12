@@ -29,7 +29,7 @@ export function Button({
     <button
       type={type}
       className={cx(
-        'inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-5 text-sm font-medium tracking-wide transition-colors',
+        'inline-flex min-h-11 items-center justify-center gap-2 whitespace-nowrap rounded-full px-5 text-sm font-medium tracking-wide transition-colors',
         'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-olive disabled:cursor-not-allowed disabled:opacity-50',
         VARIANTS[variant],
         className,
@@ -140,7 +140,7 @@ export function Segmented<T extends string>({
             disabled={disabled}
             onClick={() => onChange(o.value)}
             className={cx(
-              'inline-flex min-h-9 items-center gap-1.5 rounded-full px-3.5 text-[13px] transition-colors',
+              'inline-flex min-h-9 items-center gap-1.5 rounded-full px-3.5 text-[0.8125rem] transition-colors',
               active ? 'bg-olive text-cream' : 'text-ink/75 hover:text-ink',
             )}
           >
@@ -185,12 +185,12 @@ export function Modal({
   if (!open) return null
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-6" role="dialog" aria-modal="true" aria-label={title}>
-      <div className="animate-fade absolute inset-0 bg-ink/40" onClick={onClose} />
+      <div className="animate-fade absolute inset-0 bg-black/45" onClick={onClose} />
       <div className="animate-sheet relative flex max-h-[92dvh] w-full flex-col rounded-t-2xl border-t border-ink/10 bg-paper shadow-2xl shadow-ink/25 sm:border sm:max-w-lg sm:rounded-2xl">
         <div className="flex items-start justify-between gap-4 border-b hairline px-5 pb-3 pt-5">
           <div>
             {eyebrow && <p className="eyebrow mb-1">{eyebrow}</p>}
-            <h2 className="font-serif text-[22px] font-semibold leading-tight">{title}</h2>
+            <h2 className="font-serif text-[1.375rem] font-semibold leading-tight">{title}</h2>
           </div>
           <button type="button" onClick={onClose} className="-mr-2 grid size-10 place-items-center rounded-full text-ink/72 hover:bg-cream" aria-label="關閉">
             <X className="size-5" />
@@ -238,7 +238,7 @@ export function ConfirmDialog({
         </div>
       }
     >
-      <div className="text-[15px] leading-relaxed text-ink/80">{message}</div>
+      <div className="text-[0.9375rem] leading-relaxed text-ink/80">{message}</div>
     </Modal>
   )
 }
@@ -289,7 +289,7 @@ export function Badge({ children, tone = 'neutral' }: { children: ReactNode; ton
     warn: 'border-clay/40 bg-clay/10 text-clay',
     high: 'border-clay/40 text-clay',
   }
-  return <span className={cx('inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] leading-4', tones[tone])}>{children}</span>
+  return <span className={cx('inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[0.6875rem] leading-4', tones[tone])}>{children}</span>
 }
 
 export function SectionHeader({ eyebrow, title, action }: { eyebrow?: string; title: string; action?: ReactNode }) {

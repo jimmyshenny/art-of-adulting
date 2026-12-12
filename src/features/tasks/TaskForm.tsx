@@ -6,7 +6,8 @@ import { useAuth } from '../../context/AuthContext'
 import { useHousehold } from '../../context/HouseholdContext'
 import { toMessage } from '../../lib/errors'
 import { formatDateTime } from '../../lib/dates'
-import { TASK_CATEGORIES, TASK_REPEATS, type Task, type TaskCategory, type TaskPriority, type TaskRepeat, type Visibility } from '../../lib/types'
+import { optionsWith } from '../../lib/categories'
+import { TASK_REPEATS, type Task, type TaskCategory, type TaskPriority, type TaskRepeat, type Visibility } from '../../lib/types'
 import type { TasksApi } from './useTasks'
 
 interface Draft {
@@ -208,7 +209,7 @@ export function TaskForm({
               label="分類"
               value={draft.category}
               onChange={(v) => set('category', v as TaskCategory | '')}
-              options={[{ value: '', label: '未分類' }, ...TASK_CATEGORIES]}
+              options={[{ value: '', label: '未分類' }, ...optionsWith('task', draft.category)]}
             />
             <SelectField label="重複" value={draft.repeat} onChange={(v) => set('repeat', v as TaskRepeat)} options={TASK_REPEATS} />
           </div>

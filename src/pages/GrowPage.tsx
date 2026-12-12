@@ -75,7 +75,7 @@ function PlanForm({ plan, month, api, onDone }: { plan?: GrowthPlan; month: stri
                 setCustom('')
               }}
               aria-pressed={qid === q.id}
-              className={cx('min-h-10 rounded-full border px-3.5 text-[15px]', qid === q.id ? 'border-olive bg-olive text-cream' : 'border-ink/15 bg-paper hover:border-olive')}
+              className={cx('min-h-10 rounded-full border px-3.5 text-[0.9375rem]', qid === q.id ? 'border-olive bg-olive text-cream' : 'border-ink/15 bg-paper hover:border-olive')}
             >
               {q.title}
             </button>
@@ -151,8 +151,8 @@ function ReviewCard({ plan, api, title }: { plan: GrowthPlan; api: GrowApi; titl
   return (
     <section aria-label="回顧" className="rounded-2xl border border-olive/30 bg-paper p-5">
       <p className="eyebrow">Look back · 回顧</p>
-      <p className="mt-1.5 text-[17px] font-medium">{title}</p>
-      <p className="mt-1 text-[15px] text-ink/80">
+      <p className="mt-1.5 text-[1.0625rem] font-medium">{title}</p>
+      <p className="mt-1 text-[0.9375rem] text-ink/80">
         你想培養「<span className="font-medium text-olive">{plan.quality_title}</span>」
       </p>
       {plan.weaknesses && <p className="mt-2 whitespace-pre-line rounded-lg bg-cream px-3 py-2 text-sm text-ink/80">當時寫下的弱點：{plan.weaknesses}</p>}
@@ -165,7 +165,7 @@ function ReviewCard({ plan, api, title }: { plan: GrowthPlan; api: GrowApi; titl
             type="button"
             onClick={() => setProgress(p.value)}
             aria-pressed={progress === p.value}
-            className={cx('min-h-11 rounded-full border px-4 text-[15px]', progress === p.value ? 'border-olive bg-olive text-cream' : 'border-ink/15 bg-cream hover:border-olive')}
+            className={cx('min-h-11 rounded-full border px-4 text-[0.9375rem]', progress === p.value ? 'border-olive bg-olive text-cream' : 'border-ink/15 bg-cream hover:border-olive')}
           >
             {p.label}
           </button>
@@ -230,19 +230,19 @@ function MonthTab({ api }: { api: GrowApi }) {
             <div className="flex items-start justify-between gap-3">
               <div>
                 <p className="text-sm text-ink/70">這個月要培養</p>
-                <p className="mt-1 font-serif text-[34px] font-semibold leading-tight">{current.quality_title}</p>
+                <p className="mt-1 font-serif text-[2.125rem] font-semibold leading-tight">{current.quality_title}</p>
               </div>
               <button type="button" onClick={() => setEditing(true)} className="inline-flex min-h-9 shrink-0 items-center gap-1 text-sm text-olive">
                 <Pencil className="size-3.5" /> 修改
               </button>
             </div>
-            {current.goal && <p className="mt-3 whitespace-pre-line text-[16px] leading-relaxed">{current.goal}</p>}
+            {current.goal && <p className="mt-3 whitespace-pre-line text-[1rem] leading-relaxed">{current.goal}</p>}
             {current.weaknesses && (
               <div className="mt-4 rounded-lg bg-paper px-3.5 py-3">
                 <p className="flex items-center gap-1 text-xs text-ink/65">
                   {current.visibility === 'personal' ? <Lock className="size-3" /> : <Users className="size-3" />} 我想改進的地方
                 </p>
-                <p className="mt-1 whitespace-pre-line text-[15px] text-ink/80">{current.weaknesses}</p>
+                <p className="mt-1 whitespace-pre-line text-[0.9375rem] text-ink/80">{current.weaknesses}</p>
               </div>
             )}
             {current.quality_id && (
@@ -264,7 +264,7 @@ function MonthTab({ api }: { api: GrowApi }) {
             {others.map((p) => (
               <li key={p.id} className="rounded-xl border border-ink/10 bg-paper p-4">
                 <p className="text-xs text-ink/65">{nameOf(p.owner_id)} 這個月在培養</p>
-                <p className="mt-0.5 text-[18px] font-medium">{p.quality_title}</p>
+                <p className="mt-0.5 text-[1.125rem] font-medium">{p.quality_title}</p>
                 {p.goal && <p className="mt-1 text-sm text-ink/80">{p.goal}</p>}
                 {p.weaknesses && <p className="mt-2 text-sm text-ink/72">想改進：{p.weaknesses}</p>}
               </li>
@@ -282,7 +282,7 @@ function MonthTab({ api }: { api: GrowApi }) {
               <li key={p.id} className="flex gap-4 border-b hairline py-3">
                 <span className="w-20 shrink-0 text-sm text-ink/70">{monthName(p.month).replace(' 年 ', '/').replace(' 月', '')}</span>
                 <div className="min-w-0 flex-1">
-                  <p className="flex flex-wrap items-center gap-2 text-[15px]">
+                  <p className="flex flex-wrap items-center gap-2 text-[0.9375rem]">
                     {p.quality_title}
                     {p.review_progress && <Badge tone="shared">{PROGRESS.find((x) => x.value === p.review_progress)?.label}</Badge>}
                     {!p.review_progress && <span className="text-xs text-ink/55">還沒回顧</span>}
@@ -419,7 +419,7 @@ function ThanksTab({ api }: { api: GrowApi }) {
                           </button>
                         )}
                       </p>
-                      <p className="mt-1 whitespace-pre-line text-[15px] leading-relaxed">{g.body}</p>
+                      <p className="mt-1 whitespace-pre-line text-[0.9375rem] leading-relaxed">{g.body}</p>
                     </li>
                   ))}
                 </ul>
@@ -567,7 +567,7 @@ function QualityDetail({ quality, api, onClose, onEdit }: { quality: Quality | n
         <p className="eyebrow mb-2">{label}</p>
         <ul className="space-y-1.5">
           {items.map((t, i) => (
-            <li key={i} className="flex gap-2.5 text-[16px] leading-relaxed">
+            <li key={i} className="flex gap-2.5 text-[1rem] leading-relaxed">
               <span className="w-5 shrink-0 font-sans font-semibold tabular-nums text-wood">{numbered ? i + 1 : '·'}</span>
               {t}
             </li>
@@ -585,12 +585,12 @@ function QualityDetail({ quality, api, onClose, onEdit }: { quality: Quality | n
             <Pencil className="size-3.5" /> 編輯
           </button>
         </div>
-        {quality.intro && <p className="whitespace-pre-line text-[16px] leading-relaxed text-ink/80">{quality.intro}</p>}
+        {quality.intro && <p className="whitespace-pre-line text-[1rem] leading-relaxed text-ink/80">{quality.intro}</p>}
         <Block label="Scriptures · 相關經文" items={lines(quality.scriptures)} />
         {quality.examples && (
           <section>
             <p className="eyebrow mb-2">Examples · 生活中的例子</p>
-            <p className="whitespace-pre-line text-[15px] leading-relaxed text-ink/80">{quality.examples}</p>
+            <p className="whitespace-pre-line text-[0.9375rem] leading-relaxed text-ink/80">{quality.examples}</p>
           </section>
         )}
         <Block label="Discuss · 一起討論" items={lines(quality.questions)} numbered />
@@ -605,11 +605,11 @@ function QualityDetail({ quality, api, onClose, onEdit }: { quality: Quality | n
               {res.map((r) => (
                 <li key={r.id} className="py-2.5">
                   {r.url ? (
-                    <a href={r.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-[15px] text-olive underline-offset-2 hover:underline">
+                    <a href={r.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-[0.9375rem] text-olive underline-offset-2 hover:underline">
                       {r.title} <ExternalLink className="size-3.5" />
                     </a>
                   ) : (
-                    <p className="text-[15px]">{r.title}</p>
+                    <p className="text-[0.9375rem]">{r.title}</p>
                   )}
                   {r.source && <p className="text-xs text-ink/65">{r.source}</p>}
                 </li>
@@ -633,7 +633,7 @@ function QualityDetail({ quality, api, onClose, onEdit }: { quality: Quality | n
                       </button>
                     )}
                   </p>
-                  <p className="mt-1 whitespace-pre-line text-[15px] leading-relaxed">{n.body}</p>
+                  <p className="mt-1 whitespace-pre-line text-[0.9375rem] leading-relaxed">{n.body}</p>
                 </li>
               ))}
             </ul>
@@ -677,7 +677,7 @@ function QualitiesTab({ api, onOpen }: { api: GrowApi; onOpen: (q: Quality) => v
             return (
               <li key={q.id}>
                 <button type="button" onClick={() => onOpen(q)} className="block h-full w-full rounded-xl border border-ink/10 bg-paper p-4 text-left hover:border-olive/40">
-                  <p className="text-[18px] font-medium">{q.title}</p>
+                  <p className="text-[1.125rem] font-medium">{q.title}</p>
                   {q.en_title && <p className="font-serif text-sm italic text-olive">{q.en_title}</p>}
                   <p className="mt-2 text-xs text-ink/65">
                     {lines(q.scriptures).length} 個經文出處{count ? ` · ${count} 篇心得` : ''}
@@ -745,11 +745,11 @@ function ResourcesTab({ api }: { api: GrowApi }) {
                   {r.quality_id && ` · ${api.qualities.find((q) => q.id === r.quality_id)?.title ?? ''}`}
                 </p>
                 {r.url ? (
-                  <a href={r.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-[15px] text-olive underline-offset-2 hover:underline">
+                  <a href={r.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-[0.9375rem] text-olive underline-offset-2 hover:underline">
                     {r.title} <ExternalLink className="size-3.5 shrink-0" />
                   </a>
                 ) : (
-                  <p className="text-[15px]">{r.title}</p>
+                  <p className="text-[0.9375rem]">{r.title}</p>
                 )}
                 {r.source && <p className="text-xs text-ink/70">出處：{r.source}</p>}
                 {r.note && <p className="mt-1 whitespace-pre-line text-sm text-ink/80">{r.note}</p>}

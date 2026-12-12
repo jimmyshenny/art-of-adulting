@@ -1,7 +1,7 @@
 // 生活模組：採買清單與筆記（對應 supabase/phase2b_life.sql）
-import type { Visibility } from './types'
+import type { CustomCategory, Visibility } from './types'
 
-export type ShopCategory = 'groceries' | 'household_supplies' | 'personal_care' | 'other'
+export type ShopCategory = 'groceries' | 'household_supplies' | 'personal_care' | 'other' | CustomCategory
 export const SHOP_CATEGORIES: { value: ShopCategory; label: string }[] = [
   { value: 'groceries', label: '食材' },
   { value: 'household_supplies', label: '家用品' },
@@ -24,7 +24,7 @@ export interface ShoppingItem {
 }
 export const SHOP_COLUMNS = 'id, household_id, owner_id, name, category, quantity, notes, is_bought, bought_by, bought_at, created_at'
 
-export type NoteCategory = 'discussion' | 'plans' | 'together' | 'ideas' | 'decisions' | 'other'
+export type NoteCategory = 'discussion' | 'plans' | 'together' | 'ideas' | 'decisions' | 'other' | CustomCategory
 export const NOTE_CATEGORIES: { value: NoteCategory; label: string }[] = [
   { value: 'discussion', label: '討論紀錄' },
   { value: 'plans', label: '未來計畫' },

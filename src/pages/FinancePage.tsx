@@ -1,3 +1,4 @@
+import { allItems } from '../lib/categories'
 import { useMemo, useState } from 'react'
 import { ChevronLeft, ChevronRight, Lock, Plus, Repeat, SlidersHorizontal, Users } from 'lucide-react'
 import { Badge, Button, EmptyState, ErrorState, LoadingBlock, Segmented, SectionHeader, cx } from '../components/ui'
@@ -7,7 +8,6 @@ import { useHousehold } from '../context/HouseholdContext'
 import { toMessage } from '../lib/errors'
 import { formatShort, relativeDue, todayISO, daysFromToday } from '../lib/dates'
 import {
-  CATEGORIES,
   categoryLabel,
   cycleLabel,
   money,
@@ -63,7 +63,8 @@ export function FinancePage() {
   const myBudget = api.budgets.find((b) => b.visibility === 'personal' && b.category === null && b.owner_id === me)
   const catBudget = (c: string) => api.budgets.find((b) => b.visibility === 'shared' && b.category === c)
 
-  const catRows = CATEGORIES.map((c) => ({ ...c, spent: s.byCat.get(c.value) ?? 0, budget: catBudget(c.value)?.amount }))
+  const catRows = allItems('expense')
+    .map((c) => ({ value: c.value, label: c.label, spent: s.byCat.get(c.value) ?? 0, budget: catBudget(c.value)?.amount }))
     .filter((r) => r.spent > 0 || r.budget)
     .sort((a, b) => b.spent - a.spent)
 
@@ -107,7 +108,7 @@ export function FinancePage() {
             <button type="button" onClick={() => setMonth((m) => shiftMonth(m, -1))} className="grid size-10 place-items-center rounded-full hover:bg-ink/5" aria-label="上個月">
               <ChevronLeft className="size-5" />
             </button>
-            <p className="min-w-[7.5em] text-center text-[15px] font-medium">{monthLabel(month)}</p>
+            <p className="min-w-[7.5em] text-center text-[0.9375rem] font-medium">{monthLabel(month)}</p>
             <button type="button" onClick={() => setMonth((m) => shiftMonth(m, 1))} className="grid size-10 place-items-center rounded-full hover:bg-ink/5" aria-label="下個月">
               <ChevronRight className="size-5" />
             </button>
@@ -120,7 +121,7 @@ export function FinancePage() {
         <div className="border-y hairline py-5">
           <p className="eyebrow">Spent this month</p>
           <div className="mt-2 flex flex-wrap items-baseline gap-x-3">
-            <p className="font-sans font-semibold tabular-nums text-[44px] leading-none">{money(s.total)}</p>
+            <p className="font-sans font-semibold tabular-nums text-[2.75rem] leading-none">{money(s.total)}</p>
             {delta !== null && (
               <p className={cx('text-sm', delta > 0 ? 'text-clay' : 'text-sage-dark')}>
                 比上個月 {delta > 0 ? '+' : ''}
@@ -189,7 +190,7 @@ export function FinancePage() {
                   return (
                     <li key={f.id} className="flex items-center gap-3 border-b hairline py-3 last:border-b-0">
                       <button type="button" onClick={() => setEditingFixed(f)} className="min-w-0 flex-1 text-left">
-                        <p className="flex items-center gap-1.5 text-[15px]">
+                        <p className="flex items-center gap-1.5 text-[0.9375rem]">
                           <span className="truncate">{f.name}</span>
                           {f.visibility === 'personal' && <Lock className="size-3 shrink-0 text-ink/55" aria-label="只有我" />}
                         </p>
@@ -300,7 +301,7 @@ export function FinancePage() {
                     <li key={e.id}>
                       <button type="button" onClick={() => setEditingExpense(e)} className="flex w-full items-center gap-3 py-2.5 text-left">
                         <div className="min-w-0 flex-1">
-                          <p className="truncate text-[15px]">{e.description || categoryLabel(e.category)}</p>
+                          <p className="truncate text-[0.9375rem]">{e.description || categoryLabel(e.category)}</p>
                           <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-xs text-ink/70">
                             {e.visibility === 'shared' ? (
                               <Badge tone="shared">

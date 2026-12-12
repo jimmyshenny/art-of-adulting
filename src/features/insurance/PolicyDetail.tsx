@@ -12,7 +12,7 @@ import { fetchPolicyNumber, useDocuments, useReview, type PoliciesApi } from './
 function Row({ label, value }: { label: string; value: ReactNode }) {
   if (value === null || value === undefined || value === '') return null
   return (
-    <div className="flex gap-4 border-b hairline py-2.5 text-[15px]">
+    <div className="flex gap-4 border-b hairline py-2.5 text-[0.9375rem]">
       <dt className="w-24 shrink-0 text-ink/70">{label}</dt>
       <dd className="min-w-0 flex-1 whitespace-pre-line">{value}</dd>
     </div>
@@ -148,7 +148,7 @@ export function PolicyDetail({ policy, api, onClose, onEdit }: { policy: Policy 
                 <li key={d.id} className="flex items-center gap-3 py-2.5">
                   {d.mime_type === 'application/pdf' ? <FileText className="size-5 shrink-0 text-wood" /> : <ImageIcon className="size-5 shrink-0 text-wood" />}
                   <button type="button" onClick={() => void docs.open(d).catch((e) => toast(toMessage(e), 'error'))} className="min-w-0 flex-1 text-left">
-                    <p className="truncate text-[15px] text-olive underline-offset-2 hover:underline">{d.file_name}</p>
+                    <p className="truncate text-[0.9375rem] text-olive underline-offset-2 hover:underline">{d.file_name}</p>
                     <p className="text-xs text-ink/60">
                       {fileSize(d.size_bytes)} · {nameOf(d.uploaded_by)} · {formatDateTime(d.created_at)}
                     </p>
@@ -181,7 +181,7 @@ export function PolicyDetail({ policy, api, onClose, onEdit }: { policy: Policy 
                   {list.map((i) => (
                     <li key={i.id} className="flex items-center gap-2.5 py-1.5">
                       <input type="checkbox" className="size-5 accent-olive" checked={i.is_resolved} onChange={() => void review.toggle(i).catch((e) => toast(toMessage(e), 'error'))} aria-label="已處理" />
-                      <span className={cx('flex-1 text-[15px]', i.is_resolved && 'text-ink/55 line-through')}>{i.body}</span>
+                      <span className={cx('flex-1 text-[0.9375rem]', i.is_resolved && 'text-ink/55 line-through')}>{i.body}</span>
                       <button type="button" onClick={() => void review.remove(i.id).catch((e) => toast(toMessage(e), 'error'))} className="grid size-8 place-items-center text-ink/45 hover:text-clay" aria-label="刪除">
                         <X className="size-3.5" />
                       </button>

@@ -202,7 +202,7 @@ export function PolicyForm({ open, policy, api, onClose }: { open: boolean; poli
             <label className="flex min-h-11 cursor-pointer items-start gap-3">
               <input type="checkbox" checked={d.sync} onChange={(e) => set('sync', e.target.checked)} className="mt-1 size-5 accent-olive" />
               <span>
-                <span className="block text-[15px]">同步到財務的固定支出</span>
+                <span className="block text-[0.9375rem]">同步到財務的固定支出</span>
                 <span className="block text-xs text-ink/70">繳費日前在首頁提醒，按「已繳」會自動記帳並推到下一期。</span>
               </span>
             </label>

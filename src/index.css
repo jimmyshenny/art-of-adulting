@@ -17,11 +17,28 @@
   --font-sans: "DM Sans", "Noto Sans TC", -apple-system, "PingFang TC", system-ui, sans-serif;
 }
 
+/* 深色主題：只換顏色變數，元件不用改 */
+:root[data-theme='dark'] {
+  --color-cream: #1C1A17;
+  --color-paper: #27231F;
+  --color-linen: #5A5040;
+  --color-sage: #7F9AA4;
+  --color-sage-dark: #BBD0D8;
+  --color-wood: #B3A48C;
+  --color-olive: #9DBBC8;
+  --color-olive-dark: #B8D0DB;
+  --color-ink: #EEE7DB;
+  --color-clay: #E38A74;
+}
+
 @layer base {
   html {
     color-scheme: light;
     -webkit-text-size-adjust: 100%;
     -webkit-tap-highlight-color: transparent;
+  }
+  :root[data-theme='dark'] {
+    color-scheme: dark;
   }
   body {
     background-color: var(--color-cream);
@@ -33,8 +50,8 @@
   input,
   textarea,
   select {
-    /* iOS 小於 16px 會自動放大畫面 */
-    font-size: 16px;
+    /* iOS 小於 16px 會自動放大畫面；字體調大時跟著變大 */
+    font-size: max(16px, 1rem);
   }
   ::selection {
     background: color-mix(in srgb, var(--color-sage) 35%, transparent);
@@ -42,7 +59,7 @@
 }
 
 @utility eyebrow {
-  font-size: 11px;
+  font-size: 0.6875rem;
   letter-spacing: 0.22em;
   text-transform: uppercase;
   color: var(--color-olive);

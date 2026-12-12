@@ -1,10 +1,11 @@
 // 財務模組：型別、常數與格式化（對應 supabase/phase2a_finances.sql）
-import type { Visibility } from './types'
+import type { CustomCategory, Visibility } from './types'
 import { todayISO } from './dates'
+import { labelOf } from './categoryLabels'
 
 export type Category =
   | 'food' | 'dining' | 'transport' | 'household' | 'shopping' | 'entertainment'
-  | 'medical' | 'insurance' | 'bills' | 'gifts' | 'travel' | 'other'
+  | 'medical' | 'insurance' | 'bills' | 'gifts' | 'travel' | 'other' | CustomCategory
 
 export const CATEGORIES: { value: Category; label: string }[] = [
   { value: 'food', label: '食材雜貨' },
@@ -20,7 +21,7 @@ export const CATEGORIES: { value: Category; label: string }[] = [
   { value: 'travel', label: '旅行' },
   { value: 'other', label: '其他' },
 ]
-export const categoryLabel = (c: string | null) => (c ? CATEGORIES.find((x) => x.value === c)?.label ?? '其他' : '總預算')
+export const categoryLabel = (c: string | null) => (c ? labelOf('expense', c) || '其他' : '總預算')
 
 export type PaymentMethod = 'cash' | 'card' | 'transfer' | 'mobile' | 'other'
 export const PAYMENT_METHODS: { value: PaymentMethod; label: string }[] = [

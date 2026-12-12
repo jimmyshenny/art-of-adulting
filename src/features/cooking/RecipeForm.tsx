@@ -5,7 +5,8 @@ import { useToast } from '../../components/Toast'
 import { useAuth } from '../../context/AuthContext'
 import { useHousehold } from '../../context/HouseholdContext'
 import { toMessage } from '../../lib/errors'
-import { DIFFICULTIES, HEATS, RECIPE_CATEGORIES, type Difficulty, type Heat, type Recipe, type RecipeCategory } from '../../lib/cooking'
+import { optionsWith } from '../../lib/categories'
+import { DIFFICULTIES, HEATS, type Difficulty, type Heat, type Recipe, type RecipeCategory } from '../../lib/cooking'
 import type { Visibility } from '../../lib/types'
 import { fetchRecipeDetail, type RecipesApi } from './useCooking'
 
@@ -194,7 +195,7 @@ export function RecipeForm({ open, recipe, api, onClose, onSaved }: { open: bool
           <form id="recipe-form" onSubmit={submit} className="space-y-6" noValidate>
             <Field label="料理名稱" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={80} autoFocus={!recipe} placeholder="例如：番茄炒蛋" />
             <div className="grid grid-cols-2 gap-3">
-              <SelectField label="分類" value={category} onChange={(v) => setCategory(v as RecipeCategory)} options={RECIPE_CATEGORIES} />
+              <SelectField label="分類" value={category} onChange={(v) => setCategory(v as RecipeCategory)} options={optionsWith('recipe', category)} />
               <SelectField label="難度" value={difficulty} onChange={(v) => setDifficulty(v as Difficulty)} options={DIFFICULTIES} />
             </div>
             <div className="grid grid-cols-3 gap-3">

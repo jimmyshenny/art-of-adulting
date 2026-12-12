@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
-import { Copy, Download, KeyRound, LogOut, MessageCircle, ShieldCheck, Upload } from 'lucide-react'
-import { Avatar, Badge, Button, ConfirmDialog, ErrorState, Field, LoadingBlock, Modal, SectionHeader, cx } from '../components/ui'
+import { ArrowDown, ArrowUp, Copy, Download, Eye, EyeOff, KeyRound, LogOut, MessageCircle, Pencil, Plus, ShieldCheck, Trash2, Upload } from 'lucide-react'
+import { Avatar, Badge, Button, ConfirmDialog, ErrorState, Field, LoadingBlock, Modal, SectionHeader, Segmented, cx } from '../components/ui'
 import { useToast } from '../components/Toast'
 import { useAuth } from '../context/AuthContext'
 import { useHousehold } from '../context/HouseholdContext'
@@ -10,6 +10,8 @@ import { formatDateTime } from '../lib/dates'
 import { formatCode, inviteLink } from '../lib/invite'
 import { buildBackup, download, expensesCsv, lastExport, markExported } from '../lib/exportData'
 import { categoryLabel } from '../lib/finance'
+import { allItems, CAT_KINDS, type CatItem, type CatKind } from '../lib/categories'
+import { FONT_SCALES, THEMES, readAppearance, saveAppearance, type Appearance } from '../lib/appearance'
 import { planRestore, readBackupFile, runRestore, summarize, type BackupFile, type RestorePlan, type RestoreResult } from '../lib/restore'
 import { todayISO } from '../lib/dates'
 import { INVITATION_COLUMNS, type Invitation } from '../lib/types'
@@ -110,7 +112,7 @@ function HouseholdCard() {
           <li key={m.user_id} className="flex items-center gap-3 py-3">
             <Avatar name={m.display_name} />
             <div className="min-w-0 flex-1">
-              <p className="truncate text-[15px]">{m.display_name}</p>
+              <p className="truncate text-[0.9375rem]">{m.display_name}</p>
               <p className="text-xs text-ink/65">{formatDateTime(m.joined_at)} 加入</p>
             </div>
             <Badge>{m.role === 'owner' ? '建立者' : '成員'}</Badge>
@@ -478,6 +480,234 @@ function RestoreCard() {
   )
 }
 
+function AppearanceCard() {
+  const [a, setA] = useState<Appearance>(readAppearance)
+  const update = (patch: Partial<Appearance>) => {
+    const next = { ...a, ...patch }
+    setA(next)
+    saveAppearance(next)
+  }
+  return (
+    <section>
+      <SectionHeader eyebrow="Display" title="外觀" />
+      <div className="space-y-4">
+        <div>
+          <p className="mb-2 text-sm font-medium text-ink/80">字體大小</p>
+          <Segmented label="字體大小" value={a.font} onChange={(v) => update({ font: v })} options={FONT_SCALES} />
+        </div>
+        <div>
+          <p className="mb-2 text-sm font-medium text-ink/80">顏色</p>
+          <Segmented label="顏色" value={a.theme} onChange={(v) => update({ theme: v })} options={THEMES} />
+        </div>
+        <p className="text-xs text-ink/60">只會改這支手機，Jimmy 那邊可以自己設定。</p>
+      </div>
+    </section>
+  )
+}
+
+function CategoriesCard() {
+  const { household, categoryVersion, reloadCategories } = useHousehold()
+  const toast = useToast()
+  const [open, setOpen] = useState(false)
+  const [kind, setKind] = useState<CatKind>('expense')
+  const [busy, setBusy] = useState(false)
+  const [editing, setEditing] = useState<string | null>(null)
+  const [editLabel, setEditLabel] = useState('')
+  const [newLabel, setNewLabel] = useState('')
+  const [removing, setRemoving] = useState<CatItem | null>(null)
+  const items = allItems(kind)
+  void categoryVersion
+
+  async function act(fn: () => Promise<{ error: unknown } | void>, ok?: string) {
+    if (!household) return
+    setBusy(true)
+    try {
+      const r = await fn()
+      if (r && r.error) throw r.error
+      await reloadCategories()
+      if (ok) toast(ok)
+    } catch (e) {
+      toast(toMessage(e), 'error')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  /** 內建分類第一次修改時建立設定，之後更新 */
+  const upsert = (it: CatItem, patch: { label?: string; hidden?: boolean; position?: number }) => {
+    if (it.setting) return supabase.from('category_settings').update(patch).eq('id', it.setting.id)
+    return supabase.from('category_settings').insert({
+      household_id: household!.id,
+      kind,
+      builtin: it.value,
+      label: patch.label ?? it.label,
+      hidden: patch.hidden ?? it.hidden,
+      position: patch.position ?? it.position,
+    })
+  }
+
+  const clean = (t: string) => t.trim().slice(0, 12)
+  const dup = (label: string, except?: string) => items.some((i) => i.value !== except && i.label === label)
+
+  function rename(it: CatItem) {
+    const label = clean(editLabel)
+    setEditing(null)
+    if (!label || label === it.label) return
+    if (dup(label, it.value)) return toast('已經有同名的分類了', 'error')
+    void act(() => upsert(it, { label }))
+  }
+
+  function toggle(it: CatItem) {
+    if (!it.hidden && items.filter((i) => !i.hidden).length <= 1) return toast('至少要留一個分類', 'error')
+    void act(() => upsert(it, { hidden: !it.hidden }), it.hidden ? `已顯示「${it.label}」` : `已隱藏「${it.label}」`)
+  }
+
+  function move(i: number, dir: -1 | 1) {
+    const a = items[i]
+    const b = items[i + dir]
+    if (!a || !b) return
+    void act(async () => {
+      const r1 = await upsert(a, { position: b.position })
+      if (r1.error) return r1
+      return upsert(b, { position: a.position })
+    })
+  }
+
+  function add() {
+    const label = clean(newLabel)
+    if (!label) return
+    if (dup(label)) return toast('已經有同名的分類了', 'error')
+    const position = Math.min(1000, Math.max(0, ...items.map((i) => i.position)) + 10)
+    void act(async () => {
+      const r = await supabase.from('category_settings').insert({ household_id: household!.id, kind, label, position })
+      if (!r.error) setNewLabel('')
+      return r
+    }, `已新增「${label}」`)
+  }
+
+  function restore(it: CatItem) {
+    if (!it.setting) return
+    void act(() => supabase.from('category_settings').delete().eq('id', it.setting!.id), '已還原成原本的設定')
+  }
+
+  async function remove() {
+    const it = removing
+    setRemoving(null)
+    if (!it?.setting) return
+    await act(() => supabase.from('category_settings').delete().eq('id', it.setting!.id), `已刪除「${it.label}」`)
+  }
+
+  const iconBtn = 'grid size-9 shrink-0 place-items-center rounded-full text-ink/65 hover:bg-ink/5 disabled:opacity-30'
+
+  return (
+    <section>
+      <SectionHeader eyebrow="Categories" title="分類" />
+      <p className="mb-4 text-sm text-ink/75">新增、改名、隱藏或調整順序。改了之後兩個人看到的都一樣。</p>
+      <Button variant="secondary" onClick={() => setOpen(true)}>
+        管理分類
+      </Button>
+
+      <Modal open={open} onClose={() => setOpen(false)} eyebrow="Categories" title="管理分類">
+        <div className="space-y-4">
+          <div className="overflow-x-auto">
+            <Segmented label="分類種類" value={kind} onChange={(v) => { setKind(v); setEditing(null) }} options={CAT_KINDS} />
+          </div>
+          <ul className="divide-y divide-ink/10">
+            {items.map((it, i) => (
+              <li key={it.value} className="flex items-center gap-1 py-1.5">
+                {editing === it.value ? (
+                  <input
+                    autoFocus
+                    value={editLabel}
+                    maxLength={12}
+                    onChange={(e) => setEditLabel(e.target.value)}
+                    onBlur={() => rename(it)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') rename(it)
+                      if (e.key === 'Escape') setEditing(null)
+                    }}
+                    className="min-w-0 flex-1 rounded-lg border border-olive bg-paper px-2 py-1.5"
+                    aria-label="分類名稱"
+                  />
+                ) : (
+                  <div className={cx('min-w-0 flex-1', it.hidden && 'opacity-45')}>
+                    <p className="truncate text-[0.9375rem]">{it.label}</p>
+                    <p className="text-xs text-ink/55">
+                      {it.defaultLabel === null ? '自訂' : it.label !== it.defaultLabel ? `原本：${it.defaultLabel}` : '內建'}
+                      {it.hidden && ' · 已隱藏'}
+                    </p>
+                  </div>
+                )}
+                <button type="button" className={iconBtn} disabled={busy || i === 0} onClick={() => move(i, -1)} aria-label={`把「${it.label}」往上移`}>
+                  <ArrowUp className="size-4" />
+                </button>
+                <button type="button" className={iconBtn} disabled={busy || i === items.length - 1} onClick={() => move(i, 1)} aria-label={`把「${it.label}」往下移`}>
+                  <ArrowDown className="size-4" />
+                </button>
+                <button type="button" className={iconBtn} disabled={busy} onClick={() => { setEditing(it.value); setEditLabel(it.label) }} aria-label={`改「${it.label}」的名稱`}>
+                  <Pencil className="size-4" />
+                </button>
+                <button type="button" className={iconBtn} disabled={busy} onClick={() => toggle(it)} aria-label={it.hidden ? `顯示「${it.label}」` : `隱藏「${it.label}」`}>
+                  {it.hidden ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+                </button>
+                {it.defaultLabel === null ? (
+                  <button type="button" className={cx(iconBtn, 'text-clay')} disabled={busy} onClick={() => setRemoving(it)} aria-label={`刪除「${it.label}」`}>
+                    <Trash2 className="size-4" />
+                  </button>
+                ) : (
+                  <span className="size-9 shrink-0" />
+                )}
+              </li>
+            ))}
+          </ul>
+          {items.some((i) => i.defaultLabel !== null && i.setting && (i.label !== i.defaultLabel || i.hidden)) && (
+            <div className="flex flex-wrap gap-1.5">
+              {items
+                .filter((i) => i.defaultLabel !== null && i.setting && (i.label !== i.defaultLabel || i.hidden))
+                .map((i) => (
+                  <button key={i.value} type="button" disabled={busy} onClick={() => restore(i)} className="rounded-full border border-ink/15 px-2.5 py-1 text-xs text-ink/70">
+                    還原「{i.defaultLabel}」
+                  </button>
+                ))}
+            </div>
+          )}
+          <form
+            className="flex gap-2"
+            onSubmit={(e) => {
+              e.preventDefault()
+              add()
+            }}
+          >
+            <input
+              value={newLabel}
+              maxLength={12}
+              onChange={(e) => setNewLabel(e.target.value)}
+              placeholder="新增分類，例如：寵物"
+              className="min-w-0 flex-1 rounded-xl border border-ink/15 bg-paper px-3 py-2.5 placeholder:text-ink/45 focus:border-olive focus:outline-none"
+              aria-label="新增分類名稱"
+            />
+            <Button type="submit" disabled={busy || !newLabel.trim()}>
+              <Plus className="size-4" /> 新增
+            </Button>
+          </form>
+          <p className="text-xs leading-relaxed text-ink/60">隱藏的分類不會出現在選單裡，但舊資料還是會顯示原本的分類。刪除自訂分類時，用到它的資料會改成「其他」。</p>
+        </div>
+      </Modal>
+
+      <ConfirmDialog
+        open={!!removing}
+        title={`刪除「${removing?.label ?? ''}」？`}
+        message="用到這個分類的資料會改成「其他」（待辦會變成未分類，這個分類的預算會一起刪除）。"
+        confirmLabel="刪除"
+        danger
+        loading={busy}
+        onConfirm={() => void remove()}
+        onCancel={() => setRemoving(null)}
+      />
+    </section>
+  )
+}
+
 function OfflineStatus() {
   const [ready, setReady] = useState<boolean | null>(null)
   useEffect(() => {
@@ -589,6 +819,8 @@ export function SettingsPage() {
         <ProfileCard />
         <HouseholdCard />
         <InvitationsCard />
+        <AppearanceCard />
+        <CategoriesCard />
         <ExportCard />
         <RestoreCard />
         <AccountCard />

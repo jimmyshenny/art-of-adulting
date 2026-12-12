@@ -63,7 +63,7 @@ export function OnboardingPage() {
     <form onSubmit={join} className="space-y-4 rounded-2xl border border-ink/10 bg-paper p-5 sm:p-6">
       <div className="flex items-center gap-2">
         <KeyRound className="size-5 text-wood" aria-hidden />
-        <h2 className="font-serif text-[22px] font-semibold">用邀請碼加入</h2>
+        <h2 className="font-serif text-[1.375rem] font-semibold">用邀請碼加入</h2>
       </div>
             <Field
         label="邀請碼"
@@ -90,7 +90,7 @@ export function OnboardingPage() {
     <form onSubmit={create} className="space-y-4 rounded-2xl border border-ink/10 bg-paper p-5 sm:p-6">
       <div className="flex items-center gap-2">
         <Home className="size-5 text-wood" aria-hidden />
-        <h2 className="font-serif text-[22px] font-semibold">建立我們的家</h2>
+        <h2 className="font-serif text-[1.375rem] font-semibold">建立我們的家</h2>
       </div>
             <Field label="家的名稱" value={name} onChange={(e) => setName(e.target.value)} maxLength={60} />
       {createError && (

@@ -346,7 +346,7 @@ function GroceryBuilder({ open, recipes, plan, onClose }: { open: boolean; recip
                     onChange={() => setPick((s) => (s.has(l.key) ? new Set([...s].filter((x) => x !== l.key)) : new Set(s).add(l.key)))}
                   />
                   <span className="min-w-0 flex-1">
-                    <span className="block text-[15px]">
+                    <span className="block text-[0.9375rem]">
                       {l.name}
                       {onList.has(l.name.toLowerCase()) && <span className="ml-1.5 text-xs text-olive">（清單上已經有）</span>}
                     </span>
@@ -391,7 +391,7 @@ function WeekPlan({ recipesApi }: { recipesApi: RecipesApi }) {
           <button type="button" onClick={() => setStart((s) => addDaysISO(s, -7))} className="grid size-10 place-items-center rounded-full hover:bg-ink/5" aria-label="上一週">
             <ChevronLeft className="size-5" />
           </button>
-          <p className="text-center text-[15px] font-medium">
+          <p className="text-center text-[0.9375rem] font-medium">
             {formatShort(start).split('（')[0]} – {formatShort(addDaysISO(start, 6)).split('（')[0]}
           </p>
           <button type="button" onClick={() => setStart((s) => addDaysISO(s, 7))} className="grid size-10 place-items-center rounded-full hover:bg-ink/5" aria-label="下一週">
@@ -432,7 +432,7 @@ function WeekPlan({ recipesApi }: { recipesApi: RecipesApi }) {
                     return (
                       <div key={i.id} className="flex items-center gap-2">
                         <span className="w-9 shrink-0 text-xs text-ink/65">{mealLabel(i.meal)}</span>
-                        <button type="button" disabled={!r} onClick={() => r && setViewing(r)} className="min-w-0 flex-1 truncate text-left text-[15px] disabled:cursor-default">
+                        <button type="button" disabled={!r} onClick={() => r && setViewing(r)} className="min-w-0 flex-1 truncate text-left text-[0.9375rem] disabled:cursor-default">
                           {r ? r.title : i.custom_title}
                           {i.servings !== 2 && <span className="ml-1 text-xs text-ink/60">{i.servings} 人份</span>}
                         </button>
@@ -504,7 +504,7 @@ function RecipeLibrary({ api }: { api: RecipesApi }) {
             type="button"
             onClick={() => setCat(c.value)}
             aria-pressed={cat === c.value}
-            className={cx('min-h-9 shrink-0 rounded-full border px-3 text-[13px]', cat === c.value ? 'border-olive bg-olive text-cream' : 'border-ink/15 bg-paper text-ink/75')}
+            className={cx('min-h-9 shrink-0 rounded-full border px-3 text-[0.8125rem]', cat === c.value ? 'border-olive bg-olive text-cream' : 'border-ink/15 bg-paper text-ink/75')}
           >
             {c.label}
           </button>
@@ -536,7 +536,7 @@ function RecipeLibrary({ api }: { api: RecipesApi }) {
               <li key={r.id}>
                 <button type="button" onClick={() => setViewing(r)} className="block h-full w-full rounded-xl border border-ink/10 bg-paper p-4 text-left hover:border-olive/40">
                   <p className="text-xs text-ink/65">{recipeCategoryLabel(r.category)}</p>
-                  <p className="mt-0.5 text-[17px] font-medium">{r.title}</p>
+                  <p className="mt-0.5 text-[1.0625rem] font-medium">{r.title}</p>
                   <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink/70">
                     {avg !== null && (
                       <span className="inline-flex items-center gap-0.5">

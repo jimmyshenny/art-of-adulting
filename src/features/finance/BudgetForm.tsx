@@ -98,7 +98,7 @@ export function BudgetForm({ open, api, onClose }: { open: boolean; api: Finance
           <div className="grid grid-cols-2 gap-x-3 gap-y-2">
             {CATEGORIES.map((c) => (
               <label key={c.value} className="flex items-center gap-2 rounded-lg border border-ink/12 bg-paper px-3 py-1.5 focus-within:border-olive">
-                <span className="w-[4.5em] shrink-0 text-[13px] text-ink/80">{c.label}</span>
+                <span className="w-[4.5em] shrink-0 text-[0.8125rem] text-ink/80">{c.label}</span>
                 <input
                   inputMode="numeric"
                   value={val('shared', c.value)}

@@ -5,6 +5,7 @@ import { useToast } from '../../components/Toast'
 import { useHousehold } from '../../context/HouseholdContext'
 import { toMessage } from '../../lib/errors'
 import { daysFromToday, formatDateTime, relativeDue } from '../../lib/dates'
+import { labelOf } from '../../lib/categoryLabels'
 import { TASK_CATEGORIES, repeatLabel, type Task, type Visibility } from '../../lib/types'
 import { TaskForm } from './TaskForm'
 import type { TasksApi } from './useTasks'
@@ -46,7 +47,7 @@ function TaskRow({ task, api, onOpen }: { task: Task; api: TasksApi; onOpen: (t:
       </button>
 
       <button type="button" onClick={() => onOpen(task)} className="min-w-0 flex-1 text-left">
-        <p className={cx('text-[15px] leading-snug', task.is_done && 'text-ink/60 line-through decoration-ink/30')}>
+        <p className={cx('text-[0.9375rem] leading-snug', task.is_done && 'text-ink/60 line-through decoration-ink/30')}>
           {task.priority === 'high' && !task.is_done && <span className="mr-1 text-clay">●</span>}
           {task.title}
         </p>
@@ -72,7 +73,7 @@ function TaskRow({ task, api, onOpen }: { task: Task; api: TasksApi; onOpen: (t:
                   {repeatLabel(task.repeat, task.repeat_days)}
                 </span>
               )}
-              {task.category && <span>{TASK_CATEGORIES.find((c) => c.value === task.category)?.label}</span>}
+              {task.category && labelOf('task', task.category) && <span>{labelOf('task', task.category)}</span>}
               {task.assignee_id && <span>負責：{nameOf(task.assignee_id)}</span>}
               {task.due_date && <span className={cx(overdue && 'font-medium text-clay')}>· {relativeDue(task.due_date)}</span>}
               {task.visibility === 'shared' && <span className="text-ink/55">· {nameOf(task.owner_id)} 新增</span>}
@@ -185,7 +186,7 @@ export function TaskSection({
               onClick={() => setCat(c.value)}
               aria-pressed={cat === c.value}
               className={cx(
-                'min-h-9 shrink-0 rounded-full border px-3 text-[13px]',
+                'min-h-9 shrink-0 rounded-full border px-3 text-[0.8125rem]',
                 cat === c.value ? 'border-olive bg-olive text-cream' : 'border-ink/15 bg-paper text-ink/75',
               )}
             >

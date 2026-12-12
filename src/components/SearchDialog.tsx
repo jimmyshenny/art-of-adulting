@@ -71,7 +71,7 @@ export function SearchDialog({ open, onClose, onPick }: { open: boolean; onClose
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex flex-col bg-cream sm:items-center sm:bg-ink/40 sm:p-6 sm:pt-[10vh]" role="dialog" aria-modal="true" aria-label="搜尋">
+    <div className="fixed inset-0 z-50 flex flex-col bg-cream sm:items-center sm:bg-black/45 sm:p-6 sm:pt-[10vh]" role="dialog" aria-modal="true" aria-label="搜尋">
       <div className="pt-safe flex h-full w-full flex-col bg-cream sm:h-auto sm:max-h-[75vh] sm:max-w-xl sm:rounded-2xl sm:shadow-2xl">
         <div className="flex items-center gap-2 border-b hairline px-4 py-3">
           <Search className="size-5 shrink-0 text-ink/55" aria-hidden />
@@ -80,7 +80,7 @@ export function SearchDialog({ open, onClose, onPick }: { open: boolean; onClose
             value={q}
             onChange={(e) => setQ(e.target.value)}
             placeholder="搜尋待辦、支出、筆記、食譜、保單…"
-            className="min-w-0 flex-1 bg-transparent py-2 text-[17px] placeholder:text-ink/45 focus:outline-none"
+            className="min-w-0 flex-1 bg-transparent py-2 text-[1.0625rem] placeholder:text-ink/45 focus:outline-none"
             aria-label="搜尋"
             enterKeyHint="search"
           />
@@ -106,7 +106,7 @@ export function SearchDialog({ open, onClose, onPick }: { open: boolean; onClose
                     {list.map((h) => (
                       <li key={h.id}>
                         <button type="button" onClick={() => onPick(h)} className="block w-full py-2.5 text-left hover:bg-ink/3">
-                          <p className="text-[15px] font-medium">
+                          <p className="text-[0.9375rem] font-medium">
                             <Mark text={h.title} q={clean} />
                           </p>
                           {h.snippet && h.snippet !== h.title && (

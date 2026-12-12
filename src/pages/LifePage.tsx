@@ -5,7 +5,9 @@ import { useToast } from '../components/Toast'
 import { useHousehold } from '../context/HouseholdContext'
 import { toMessage } from '../lib/errors'
 import { formatDateTime } from '../lib/dates'
-import { NOTE_CATEGORIES, SHOP_CATEGORIES, splitQuantity, takeLifeIntent, type Note, type ShopCategory, type ShoppingItem } from '../lib/life'
+import { labelOf } from '../lib/categoryLabels'
+import { allItems } from '../lib/categories'
+import { SHOP_CATEGORIES, splitQuantity, takeLifeIntent, type Note, type ShopCategory, type ShoppingItem } from '../lib/life'
 import { useNotes, useShopping } from '../features/life/useLife'
 import { takeTabIntent } from '../lib/intent'
 import { NoteForm } from '../features/life/NoteForm'
@@ -17,7 +19,7 @@ type Tab = 'shopping' | 'tasks' | 'notes'
 /* ---------------- 採買清單 ---------------- */
 
 function ShoppingSection({ focus }: { focus: boolean }) {
-  const { household, nameOf } = useHousehold()
+  const { household, nameOf, categoryVersion } = useHousehold()
   const api = useShopping(household?.id)
   const toast = useToast()
   const [text, setText] = useState('')
@@ -35,8 +37,15 @@ function ShoppingSection({ focus }: { focus: boolean }) {
   const toBuy = api.items.filter((i) => !i.is_bought)
   const bought = api.items.filter((i) => i.is_bought)
   const grouped = useMemo(
-    () => SHOP_CATEGORIES.map((c) => ({ ...c, items: toBuy.filter((i) => i.category === c.value) })).filter((g) => g.items.length > 0),
-    [toBuy],
+    () => {
+      const known = allItems('shopping')
+      const groups = known.map((c) => ({ value: c.value, label: c.label, items: toBuy.filter((i) => i.category === c.value) }))
+      // 分類已被刪除的項目放到最後
+      const orphan = toBuy.filter((i) => !known.some((c) => c.value === i.category))
+      if (orphan.length) groups.push({ value: 'other-orphan', label: '其他', items: orphan })
+      return groups.filter((g) => g.items.length > 0)
+    },
+    [toBuy, categoryVersion],
   )
 
   async function add(e: FormEvent) {
@@ -91,7 +100,7 @@ function ShoppingSection({ focus }: { focus: boolean }) {
         {i.is_bought && <Check className="size-3.5" strokeWidth={3} />}
       </button>
       <div className="min-w-0 flex-1">
-        <p className={cx('text-[15px]', i.is_bought && 'text-ink/60 line-through decoration-ink/30')}>
+        <p className={cx('text-[0.9375rem]', i.is_bought && 'text-ink/60 line-through decoration-ink/30')}>
           {i.name}
           {i.quantity && <span className="ml-1.5 text-sm text-ink/70">× {i.quantity}</span>}
         </p>
@@ -258,7 +267,7 @@ function NotesSection({ openNew }: { openNew: boolean }) {
                       <Lock className="size-3" /> 只有我
                     </Badge>
                   )}
-                  <span>{NOTE_CATEGORIES.find((c) => c.value === n.category)?.label}</span>
+                  <span>{labelOf('note', n.category) || '其他'}</span>
                   <span>· {nameOf(n.updated_by ?? n.owner_id)} {formatDateTime(n.updated_at)}</span>
                 </div>
               </button>

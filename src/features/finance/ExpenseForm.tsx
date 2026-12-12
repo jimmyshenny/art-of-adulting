@@ -6,7 +6,8 @@ import { useAuth } from '../../context/AuthContext'
 import { useHousehold } from '../../context/HouseholdContext'
 import { toMessage } from '../../lib/errors'
 import { todayISO, formatDateTime } from '../../lib/dates'
-import { CATEGORIES, PAYMENT_METHODS, money, parseAmount, type Category, type Expense, type PaymentMethod } from '../../lib/finance'
+import { optionsWith } from '../../lib/categories'
+import { PAYMENT_METHODS, money, parseAmount, type Category, type Expense, type PaymentMethod } from '../../lib/finance'
 import type { Visibility } from '../../lib/types'
 import type { ExpenseInput } from './useFinance'
 
@@ -164,7 +165,7 @@ export function ExpenseForm({
                 value={d.amount}
                 onChange={(e) => set('amount', e.target.value.replace(/[^\d,]/g, ''))}
                 placeholder="0"
-                className="w-full bg-transparent font-sans font-semibold tabular-nums text-[40px] leading-tight text-ink placeholder:text-ink/25 focus:outline-none"
+                className="w-full bg-transparent font-sans font-semibold tabular-nums text-[2.5rem] leading-tight text-ink placeholder:text-ink/25 focus:outline-none"
               />
             </div>
           </div>
@@ -172,14 +173,14 @@ export function ExpenseForm({
           <div>
             <p className="mb-2 text-sm font-medium text-ink/80">類別</p>
             <div className="flex flex-wrap gap-1.5">
-              {CATEGORIES.map((c) => (
+              {optionsWith('expense', d.category).map((c) => (
                 <button
                   key={c.value}
                   type="button"
-                  onClick={() => set('category', c.value)}
+                  onClick={() => set('category', c.value as Category)}
                   aria-pressed={d.category === c.value}
                   className={cx(
-                    'min-h-9 rounded-full border px-3 text-[13px] transition-colors',
+                    'min-h-9 rounded-full border px-3 text-[0.8125rem] transition-colors',
                     d.category === c.value ? 'border-olive bg-olive text-cream' : 'border-ink/15 bg-paper text-ink/80 hover:border-olive/50',
                   )}
                 >

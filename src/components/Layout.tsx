@@ -96,8 +96,8 @@ export function Layout({ view, setView, onNavigate, children }: { view: View; se
               >
                 <span className="w-5 font-sans font-semibold tabular-nums text-sm text-wood/80">{String(i + 1).padStart(2, '0')}</span>
                 <Icon className={cx('size-4', active ? 'text-olive' : 'text-ink/55')} aria-hidden />
-                <span className="whitespace-nowrap text-[15px] font-medium">{zh}</span>
-                <span className="ml-auto whitespace-nowrap pr-1 font-serif text-[13px] italic text-ink/50">{label}</span>
+                <span className="whitespace-nowrap text-[0.9375rem] font-medium">{zh}</span>
+                <span className="ml-auto whitespace-nowrap pr-1 font-serif text-[0.8125rem] italic text-ink/50">{label}</span>
               </button>
             )
           })}
@@ -123,7 +123,7 @@ export function Layout({ view, setView, onNavigate, children }: { view: View; se
         {/* 手機：上方列 */}
         <header className="pt-safe sticky top-0 z-30 border-b hairline bg-cream/90 backdrop-blur lg:hidden">
           <div className="flex h-14 items-center justify-between px-5">
-            <button type="button" onClick={() => setView('home')} className="font-serif text-[17px] font-semibold tracking-[0.12em]">
+            <button type="button" onClick={() => setView('home')} className="font-serif text-[1.0625rem] font-semibold tracking-[0.12em]">
               鳴日之心 家庭小窩
             </button>
             <div className="-mr-1.5 flex items-center">
@@ -158,7 +158,7 @@ export function Layout({ view, setView, onNavigate, children }: { view: View; se
                   type="button"
                   onClick={() => setView(v)}
                   aria-current={active ? 'page' : undefined}
-                  className={cx('flex h-16 flex-col items-center justify-center gap-1 text-[11px] transition-colors', active ? 'text-olive' : 'text-ink/60')}
+                  className={cx('flex h-16 flex-col items-center justify-center gap-1 text-[0.6875rem] transition-colors', active ? 'text-olive' : 'text-ink/60')}
                 >
                   <Icon className="size-[22px]" strokeWidth={active ? 2 : 1.6} aria-hidden />
                   <span className={cx(active && 'font-medium')}>{zh}</span>

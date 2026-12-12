@@ -6,7 +6,8 @@ import { useAuth } from '../../context/AuthContext'
 import { useHousehold } from '../../context/HouseholdContext'
 import { toMessage } from '../../lib/errors'
 import { addDaysISO, todayISO } from '../../lib/dates'
-import { CATEGORIES, CYCLES, money, parseAmount, type Category, type Cycle, type FixedExpense } from '../../lib/finance'
+import { optionsWith } from '../../lib/categories'
+import { CYCLES, money, parseAmount, type Category, type Cycle, type FixedExpense } from '../../lib/finance'
 import type { Visibility } from '../../lib/types'
 import type { FixedInput } from './useFinance'
 
@@ -160,7 +161,7 @@ export function FixedExpenseForm({
           </div>
           <div className="grid grid-cols-2 gap-3">
             <Field label="下次繳費日" type="date" value={d.next_due} onChange={(e) => set('next_due', e.target.value)} />
-            <SelectField label="類別" value={d.category} onChange={(v) => set('category', v as Category)} options={CATEGORIES} />
+            <SelectField label="類別" value={d.category} onChange={(v) => set('category', v as Category)} options={optionsWith('expense', d.category)} />
           </div>
 
           <div className="space-y-1.5">
@@ -190,7 +191,7 @@ export function FixedExpenseForm({
           <label className="flex min-h-11 cursor-pointer items-start gap-3">
             <input type="checkbox" checked={d.auto_pay} onChange={(e) => set('auto_pay', e.target.checked)} className="mt-1 size-5 accent-olive" />
             <span>
-              <span className="block text-[15px]">自動扣款</span>
+              <span className="block text-[0.9375rem]">自動扣款</span>
               <span className="block text-xs text-ink/70">到期後打開 App 時會自動記成一筆支出，不用手動按「已繳」。</span>
             </span>
           </label>
@@ -199,7 +200,7 @@ export function FixedExpenseForm({
             <label className="flex min-h-11 cursor-pointer items-start gap-3">
               <input type="checkbox" checked={!d.is_active} onChange={(e) => set('is_active', !e.target.checked)} className="mt-1 size-5 accent-olive" />
               <span>
-                <span className="block text-[15px]">暫停</span>
+                <span className="block text-[0.9375rem]">暫停</span>
                 <span className="block text-xs text-ink/70">暫時不需要繳（例如已解約），保留紀錄但不再提醒。</span>
               </span>
             </label>

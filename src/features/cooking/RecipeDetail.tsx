@@ -124,8 +124,8 @@ export function RecipeDetail({ recipe, api, onClose, onEdit }: { recipe: Recipe 
                           checked={checked.has(i)}
                           onChange={() => setChecked((s) => (s.has(i) ? new Set([...s].filter((x) => x !== i)) : new Set(s).add(i)))}
                         />
-                        <span className={cx('flex-1 text-[16px]', checked.has(i) && 'text-ink/55 line-through')}>{g.name}</span>
-                        <span className="text-[15px] tabular-nums text-ink/80">{fmtQty(g.quantity, g.unit)}</span>
+                        <span className={cx('flex-1 text-[1rem]', checked.has(i) && 'text-ink/55 line-through')}>{g.name}</span>
+                        <span className="text-[0.9375rem] tabular-nums text-ink/80">{fmtQty(g.quantity, g.unit)}</span>
                       </label>
                     </li>
                   ))}
@@ -143,7 +143,7 @@ export function RecipeDetail({ recipe, api, onClose, onEdit }: { recipe: Recipe 
                     <li key={s.id ?? i} className="flex gap-3">
                       <span className="w-7 shrink-0 font-sans font-semibold tabular-nums text-2xl leading-none text-wood">{i + 1}</span>
                       <div className="min-w-0 flex-1">
-                        <p className="whitespace-pre-line text-[17px] leading-relaxed">{s.body}</p>
+                        <p className="whitespace-pre-line text-[1.0625rem] leading-relaxed">{s.body}</p>
                         {(s.heat || s.minutes != null) && (
                           <p className="mt-1.5 flex flex-wrap gap-3 text-sm text-ink/72">
                             {s.heat && (
@@ -173,7 +173,7 @@ export function RecipeDetail({ recipe, api, onClose, onEdit }: { recipe: Recipe 
             {recipe.tips && (
               <section>
                 <p className="eyebrow mb-2">Tips · 容易失敗的地方</p>
-                <p className="whitespace-pre-line text-[15px] leading-relaxed text-ink/80">{recipe.tips}</p>
+                <p className="whitespace-pre-line text-[0.9375rem] leading-relaxed text-ink/80">{recipe.tips}</p>
               </section>
             )}
             {recipe.notes && <p className="whitespace-pre-line text-sm text-ink/72">{recipe.notes}</p>}

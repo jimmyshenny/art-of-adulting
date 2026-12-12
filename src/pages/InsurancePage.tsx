@@ -40,7 +40,7 @@ export function InsurancePage() {
             <p className="eyebrow">Next premium</p>
             {upcoming ? (
               <>
-                <p className={cx('mt-1.5 font-sans font-semibold tabular-nums text-[30px] leading-none', daysFromToday(upcoming.due) < 0 && 'text-clay')}>
+                <p className={cx('mt-1.5 font-sans font-semibold tabular-nums text-[1.875rem] leading-none', daysFromToday(upcoming.due) < 0 && 'text-clay')}>
                   {formatShort(upcoming.due).split('（')[0]} <span className="text-base text-ink/70">{relativeDue(upcoming.due)}</span>
                 </p>
                 <p className="mt-1.5 text-sm text-ink/75">
@@ -80,7 +80,7 @@ export function InsurancePage() {
               type="button"
               onClick={() => setWho(o.value)}
               aria-pressed={who === o.value}
-              className={cx('min-h-9 shrink-0 rounded-full border px-3.5 text-[13px]', who === o.value ? 'border-olive bg-olive text-cream' : 'border-ink/15 bg-paper text-ink/75')}
+              className={cx('min-h-9 shrink-0 rounded-full border px-3.5 text-[0.8125rem]', who === o.value ? 'border-olive bg-olive text-cream' : 'border-ink/15 bg-paper text-ink/75')}
             >
               {o.label}
             </button>
@@ -111,7 +111,7 @@ export function InsurancePage() {
                       {policyTypeLabel(p.policy_type)} · {p.insured_id ? nameOf(p.insured_id) : '全家'}
                       {p.visibility === 'personal' && <Lock className="size-3" aria-label="只有我" />}
                     </p>
-                    <p className="mt-0.5 text-[17px] font-medium">{p.name}</p>
+                    <p className="mt-0.5 text-[1.0625rem] font-medium">{p.name}</p>
                     <p className="text-sm text-ink/72">{p.insurer}</p>
                     <p className="mt-2.5 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-ink/70">
                       {p.premium != null && (

@@ -3,6 +3,7 @@ import { supabase } from '../lib/supabase'
 import { toMessage } from '../lib/errors'
 import type { Household, Member, MemberRole, Profile } from '../lib/types'
 import { useAuth } from './AuthContext'
+import { applyCategorySettings, CATEGORY_COLUMNS, type CategorySetting } from '../lib/categories'
 
 type Status = 'loading' | 'none' | 'ready' | 'error'
 
@@ -14,6 +15,9 @@ interface HouseholdState {
   role: MemberRole | null
   members: Member[]
   reload: () => Promise<void>
+  /** 分類設定改變時 +1，讓畫面重新整理 */
+  categoryVersion: number
+  reloadCategories: () => Promise<void>
   /** 依 user id 顯示名稱 */
   nameOf: (userId: string | null | undefined) => string
 }
@@ -28,6 +32,14 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
   const [household, setHousehold] = useState<Household | null>(null)
   const [role, setRole] = useState<MemberRole | null>(null)
   const [members, setMembers] = useState<Member[]>([])
+  const [categoryVersion, setCategoryVersion] = useState(0)
+
+  const loadCategories = useCallback(async (hid: string) => {
+    const { data, error } = await supabase.from('category_settings').select(CATEGORY_COLUMNS).eq('household_id', hid)
+    if (error) return // 還沒執行 phase6 SQL → 用內建分類
+    applyCategorySettings((data ?? []) as CategorySetting[])
+    setCategoryVersion((v) => v + 1)
+  }, [])
 
   const load = useCallback(async (background = false) => {
     if (!user) return
@@ -62,6 +74,7 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
       const profsRes = await supabase.from('profiles').select('id, display_name, avatar_url').in('id', ids)
       if (profsRes.error) throw profsRes.error
       const byId = new Map(((profsRes.data ?? []) as Profile[]).map((p) => [p.id, p]))
+      await loadCategories(hid)
 
       setHousehold(hhRes.data as Household)
       setRole(memRes.data.role as MemberRole)
@@ -82,7 +95,7 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
       setError(offline ? '目前沒有網路，這台手機也還沒存過資料。請連上網路打開一次 App，之後就能離線看了。' : toMessage(e))
       setStatus('error')
     }
-  }, [user])
+  }, [user, loadCategories])
 
   useEffect(() => {
     setStatus('loading')
@@ -110,7 +123,7 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
   )
 
   return (
-    <HouseholdCtx.Provider value={{ status, error, profile, household, role, members, reload: () => load(), nameOf }}>
+    <HouseholdCtx.Provider value={{ status, error, profile, household, role, members, reload: () => load(), categoryVersion, reloadCategories: async () => { if (household) await loadCategories(household.id) }, nameOf }}>
       {children}
     </HouseholdCtx.Provider>
   )

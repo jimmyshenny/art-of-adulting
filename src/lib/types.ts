@@ -4,7 +4,9 @@ export type Visibility = 'personal' | 'shared'
 export type MemberRole = 'owner' | 'member'
 export type TaskPriority = 'low' | 'normal' | 'high'
 export type TaskRepeat = 'none' | 'weekly' | 'biweekly' | 'monthly' | 'custom'
-export type TaskCategory = 'cleaning' | 'laundry' | 'shopping' | 'bills' | 'repairs' | 'administration' | 'other'
+/** 自訂分類存成 c:<id> */
+export type CustomCategory = `c:${string}`
+export type TaskCategory = 'cleaning' | 'laundry' | 'shopping' | 'bills' | 'repairs' | 'administration' | 'other' | CustomCategory
 
 export const TASK_CATEGORIES: { value: TaskCategory; label: string }[] = [
   { value: 'cleaning', label: '打掃' },
