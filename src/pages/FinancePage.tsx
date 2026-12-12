@@ -122,7 +122,7 @@ export function FinancePage({ onNavigate }: { onNavigate?: (v: View) => void }) 
               <ChevronRight className="size-5" />
             </button>
           </div>
-          <Button className="min-h-10 px-4" onClick={() => setExpenseOpen(true)}>
+          <Button className="min-h-10 px-4" data-tour="add-expense" onClick={() => setExpenseOpen(true)}>
             <Plus className="size-4" /> 記一筆
           </Button>
         </div>
@@ -170,7 +170,7 @@ export function FinancePage({ onNavigate }: { onNavigate?: (v: View) => void }) 
               )}
             </div>
           </div>
-          <button type="button" onClick={() => setBudgetOpen(true)} className="mt-4 inline-flex min-h-9 items-center gap-1.5 text-sm text-olive hover:underline">
+          <button type="button" data-tour="budget" onClick={() => setBudgetOpen(true)} className="mt-4 inline-flex min-h-9 items-center gap-1.5 text-sm text-olive hover:underline">
             <SlidersHorizontal className="size-4" /> {sharedBudget ? '調整每月預算' : '設定每月預算'}
           </button>
         </div>

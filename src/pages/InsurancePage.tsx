@@ -52,7 +52,7 @@ export function InsurancePage() {
               <p className="mt-1.5 text-sm text-ink/65">沒有填繳費日的保單。</p>
             )}
           </div>
-          <Button className="min-h-10 shrink-0 px-4" onClick={() => setCreating(true)}>
+          <Button className="min-h-10 shrink-0 px-4" data-tour="add-policy" onClick={() => setCreating(true)}>
             <Plus className="size-4" /> 新增
           </Button>
         </div>

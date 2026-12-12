@@ -92,3 +92,24 @@
 @media (prefers-reduced-motion: reduce) {
   .animate-sheet, .animate-fade { animation: none; }
 }
+
+/* 操作導覽：亮的地方是洞，四周暗下來，外圈慢慢閃 */
+.tour-hole {
+  box-shadow: 0 0 0 9999px rgb(18 15 12 / 0.62);
+  outline: 2px solid rgb(255 255 255 / 0.9);
+  outline-offset: 0;
+}
+.tour-hole::after {
+  content: '';
+  position: absolute;
+  inset: -2px;
+  border-radius: inherit;
+  animation: tour-pulse 1.6s ease-out infinite;
+}
+@keyframes tour-pulse {
+  0% { box-shadow: 0 0 0 0 rgb(157 187 200 / 0.85); }
+  100% { box-shadow: 0 0 0 14px rgb(157 187 200 / 0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tour-hole::after { animation: none; }
+}

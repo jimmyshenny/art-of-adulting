@@ -200,7 +200,7 @@ function InvitationsCard() {
     : ''
 
   return (
-    <section>
+    <section data-tour="invite">
       <SectionHeader
         eyebrow="Invite"
         title="邀請另一半"
@@ -317,7 +317,7 @@ function ExportCard() {
   }
 
   return (
-    <section>
+    <section data-tour="backup">
       <SectionHeader eyebrow="Backup" title="匯出與備份" />
       <p className={cx('mb-4 text-sm', days === null || days > 30 ? 'text-clay' : 'text-ink/75')}>
         {last ? `上次在這台裝置備份：${formatDateTime(last)}（${days} 天前）` : '這台裝置還沒有備份過。'}
@@ -397,7 +397,7 @@ function RestoreCard() {
   const addTotal = rows.reduce((n, r) => n + r.add, 0) + (plan ? Object.values(plan.childCounts).reduce((a, b) => a + b, 0) : 0)
 
   return (
-    <section>
+    <section data-tour="restore">
       <SectionHeader eyebrow="Restore" title="從備份還原" />
       <p className="mb-4 text-sm text-ink/75">選一個之前下載的備份檔，把目前沒有的資料加回來。不會刪除或覆蓋現有的資料。</p>
       <input ref={fileRef} type="file" accept=".json,application/json" className="hidden" onChange={(e) => void pick(e.target.files?.[0])} />
@@ -488,7 +488,7 @@ function AppearanceCard() {
     saveAppearance(next)
   }
   return (
-    <section>
+    <section data-tour="appearance">
       <SectionHeader eyebrow="Display" title="外觀" />
       <div className="space-y-4">
         <div>
@@ -600,7 +600,7 @@ function CategoriesCard() {
   const iconBtn = 'grid size-9 shrink-0 place-items-center rounded-full text-ink/65 hover:bg-ink/5 disabled:opacity-30'
 
   return (
-    <section>
+    <section data-tour="categories">
       <SectionHeader eyebrow="Categories" title="分類" />
       <p className="mb-4 text-sm text-ink/75">新增、改名、隱藏或調整順序。改了之後兩個人看到的都一樣。</p>
       <Button variant="secondary" onClick={() => setOpen(true)}>
@@ -819,7 +819,7 @@ export function SettingsPage() {
         <ProfileCard />
         <HouseholdCard />
         <InvitationsCard />
-        <section>
+        <section data-tour="guide">
           <SectionHeader eyebrow="Guide" title="使用導覽" />
           <p className="mb-4 text-sm text-ink/75">再看一次各頁面的功能介紹。</p>
           <Button variant="secondary" onClick={() => window.dispatchEvent(new Event('aoa:tour'))}>

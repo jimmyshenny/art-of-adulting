@@ -76,6 +76,7 @@ export function Layout({ view, setView, onNavigate, children }: { view: View; se
         <button
           type="button"
           onClick={() => setSearching(true)}
+          data-tour="search"
           className="mt-8 flex items-center gap-2 rounded-lg border border-ink/15 bg-cream px-3 py-2 text-left text-sm text-ink/60 hover:border-olive"
         >
           <Search className="size-4" /> 搜尋
@@ -87,6 +88,7 @@ export function Layout({ view, setView, onNavigate, children }: { view: View; se
               <button
                 key={v}
                 type="button"
+                data-tour={`nav-${v}`}
                 onClick={() => setView(v)}
                 aria-current={active ? 'page' : undefined}
                 className={cx(
@@ -127,10 +129,10 @@ export function Layout({ view, setView, onNavigate, children }: { view: View; se
               鳴日之心 家庭小窩
             </button>
             <div className="-mr-1.5 flex items-center">
-              <button type="button" onClick={() => setSearching(true)} aria-label="搜尋" className="grid size-10 place-items-center text-ink/75">
+              <button type="button" data-tour="search" onClick={() => setSearching(true)} aria-label="搜尋" className="grid size-10 place-items-center text-ink/75">
                 <Search className="size-5" />
               </button>
-              <button type="button" onClick={() => setView('settings')} aria-label="帳號與家庭設定" className="p-1.5">
+              <button type="button" data-tour="nav-settings" onClick={() => setView('settings')} aria-label="帳號與家庭設定" className="p-1.5">
                 <Avatar name={me} size="sm" />
               </button>
             </div>
@@ -156,6 +158,7 @@ export function Layout({ view, setView, onNavigate, children }: { view: View; se
                 <button
                   key={v}
                   type="button"
+                  data-tour={`nav-${v}`}
                   onClick={() => setView(v)}
                   aria-current={active ? 'page' : undefined}
                   className={cx('flex h-16 flex-col items-center justify-center gap-1 text-[0.6875rem] transition-colors', active ? 'text-olive' : 'text-ink/60')}

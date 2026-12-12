@@ -1,11 +1,13 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { ChevronLeft, CookingPot, House, Lock, Search, Settings, ShieldCheck, Smartphone, Sofa, Sprout, Users, Wallet, X } from 'lucide-react'
-import { Button, cx } from './ui'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { Lock, Users } from 'lucide-react'
+import { cx } from './ui'
+import type { View } from './Layout'
 import { useAuth } from '../context/AuthContext'
 import { useHousehold } from '../context/HouseholdContext'
 
-// 第一次進入家庭時的使用導覽。看過就記在這台裝置（每個帳號分開）。
-const key = (uid: string) => `aoa.tour.v1.${uid}`
+// 第一次進入家庭時的操作導覽：一步一步帶到實際的按鈕，正在講的地方亮、其他暗下來。
+// 看過就記在這台裝置（每個帳號分開）。
+const key = (uid: string) => `aoa.tour.v2.${uid}`
 
 export function hasSeenTour(uid: string) {
   try {
@@ -23,18 +25,13 @@ function markSeen(uid: string) {
 }
 
 interface Step {
-  icon: ReactNode
-  eyebrow: string
+  view?: View
+  target?: string // CSS selector；沒有就顯示在畫面中間
+  optional?: boolean // 找不到目標就跳過這一步
   title: string
   body: ReactNode
+  example?: ReactNode // 範例
 }
-
-const Point = ({ children }: { children: ReactNode }) => (
-  <li className="flex gap-2.5">
-    <span className="mt-2 size-1.5 shrink-0 rounded-full bg-olive" aria-hidden />
-    <span>{children}</span>
-  </li>
-)
 
 const Chip = ({ shared, children }: { shared: boolean; children: ReactNode }) => (
   <span className={cx('inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs', shared ? 'border-sage/40 bg-sage/10 text-sage-dark' : 'border-wood/30 bg-linen/30 text-wood')}>
@@ -43,232 +40,301 @@ const Chip = ({ shared, children }: { shared: boolean; children: ReactNode }) =>
   </span>
 )
 
-export function WelcomeTour({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const { user } = useAuth()
-  const { household, members, profile } = useHousehold()
-  const [i, setI] = useState(0)
-  const touch = useRef<number | null>(null)
-
-  const me = profile?.display_name || '你'
-  const partner = members.find((m) => m.user_id !== user?.id)?.display_name
-  const isIOS = typeof navigator !== 'undefined' && /iPhone|iPad|iPod/.test(navigator.userAgent)
-  const standalone = typeof window !== 'undefined' && (window.matchMedia?.('(display-mode: standalone)').matches || (navigator as unknown as { standalone?: boolean }).standalone)
-
-  const steps: Step[] = [
+function buildSteps(me: string, partner: string | undefined, householdName: string, standalone: boolean, isIOS: boolean): Step[] {
+  return [
     {
-      icon: <House className="size-7" />,
-      eyebrow: 'Welcome',
       title: `歡迎，${me}`,
       body: (
         <>
-          <p>
-            你已經加入「{household?.name ?? '我們的家'}」
-            {partner ? `，和 ${partner} 一起使用` : ''}。
-          </p>
-          <p className="mt-3">任何一個人新增或修改，另一個人的手機會馬上同步。花一分鐘看看怎麼用吧。</p>
+          你已經加入「{householdName}」{partner ? `，和 ${partner} 一起使用` : ''}。任何一個人新增或修改，另一個人的手機會馬上同步。
+          <br />
+          接下來會一步一步帶你看實際的按鈕在哪裡，大約 2 分鐘。
         </>
       ),
     },
     {
-      icon: <Users className="size-7" />,
-      eyebrow: 'Shared & Personal',
-      title: '共同 和 只有我',
+      title: '先認識：共同 和 只有我',
+      body: (
+        <div className="space-y-2">
+          <p>
+            <Chip shared>共同</Chip> 兩個人都看得到、都能改。
+          </p>
+          <p>
+            <Chip shared={false}>只有我</Chip> 只有自己看得到，適合個人記帳或準備驚喜。
+          </p>
+          <p className="text-ink/65">之後在每個新增畫面都可以選。</p>
+        </div>
+      ),
+    },
+    { view: 'home', target: '[data-tour="nav-home"]', title: '首頁', body: '每天打開先看這裡：待辦、接下來兩週要繳的費用、紀念日倒數、本月預算和目標。' },
+    {
+      view: 'home',
+      target: '[aria-label="快速新增待辦"]',
+      title: '快速新增待辦',
+      body: '在這裡打字，按右邊的 ＋ 就新增了。想設日期、負責人、每週重複，按上方的「詳細新增」。',
+      example: '週六早上倒垃圾',
+    },
+    { view: 'home', target: 'button[aria-label^="目前："]', title: '新增前先選誰看得到', body: '點這個標籤，可以在「共同」和「只有我」之間切換。' },
+    { view: 'home', target: '[role="radiogroup"][aria-label="篩選"]', title: '篩選待辦', body: '只想看兩個人共同的事，或只看自己的，切換這裡。' },
+    {
+      view: 'finances',
+      target: '[data-tour="add-expense"]',
+      title: '記一筆支出',
+      body: '花了錢就按這裡：填金額、選分類、誰付的。',
+      example: '午餐 180 元 · 外食 · Jimmy 付 · 共同',
+    },
+    { view: 'finances', target: '[data-tour="budget"]', title: '每月預算', body: '設定每個月共同的預算，也可以替各分類設預算，快超過時看得到。', example: '每月共同預算 20,000' },
+    {
+      view: 'finances',
+      target: 'section[aria-label="固定支出"]',
+      title: '固定支出',
+      body: '每個月都要繳的放這裡。快到期會出現在首頁；勾「自動扣款」的，到期會自動記帳。',
+      example: '手機費 499 · 每月 15 號 · 自動扣款',
+    },
+    { view: 'life', target: '[role="radiogroup"][aria-label="生活"]', title: '生活', body: '三個分頁：採買清單、家庭任務（家務待辦，可以設重複、指定負責人）、筆記（要討論的事、計畫、決定）。' },
+    { view: 'life', target: '[aria-label="新增採買項目"]', title: '採買清單', body: '輸入要買的東西，誰去買都可以，買好就打勾。', example: '牛奶 x2' },
+    {
+      view: 'cooking',
+      target: '[data-tour="meal-plan"]',
+      title: '依預算排菜單',
+      body: '先在「食譜庫」存幾道會煮的菜，再輸入這週的預算，就會自動排菜單，食材可以一鍵加進採買清單。',
+      example: '這週食物預算 3,000',
+    },
+    {
+      view: 'insurance',
+      target: '[data-tour="add-policy"]',
+      title: '保險',
+      body: '把保單、保障內容、繳費日整理在一起。保單號碼平常會隱藏，文件放在只有你們看得到的私人空間。',
+    },
+    {
+      view: 'grow',
+      target: '[role="radiogroup"][aria-label="成長"]',
+      title: '成長',
+      body: '這個月：想改進的地方和要培養的特質。目標：一起立的目標。感謝：感謝耶和華、感謝對方。回憶：紀念日和照片。研讀：特質庫和資料。',
+      example: '目標：多 1 個聖經學生 · 今年在家辦 3 次交往',
+    },
+    { view: 'home', target: '[data-tour="search"]', title: '搜尋', body: '忘記記在哪裡？用放大鏡搜尋全部資料，點結果會直接跳過去。', example: '保險、全聯、耐心' },
+    { view: 'home', target: '[data-tour="nav-settings"]', title: '設定', body: '點這裡進設定。接下來看幾個重要的設定。' },
+    { view: 'settings', target: '[data-tour="invite"]', optional: true, title: '邀請另一半', body: '按「產生邀請碼」，把連結傳給對方。每組 7 天內有效、只能用一次。' },
+    {
+      view: 'settings',
+      target: '[data-tour="categories"]',
+      title: '增加類別',
+      body: '按「管理分類」，可以新增自己的類別，也能改名、隱藏不用的、調整順序。支出、待辦、採買、筆記、食譜都可以設定，兩個人看到的一樣。',
+      example: '新增支出類別：寵物、孝親',
+    },
+    { view: 'settings', target: '[data-tour="appearance"]', title: '外觀', body: '字太小就調「大」或「特大」；晚上用可以切成深色。只會改這支手機。' },
+    {
+      view: 'settings',
+      target: '[data-tour="backup"]',
+      title: '備份（很重要）',
+      body: '免費方案沒有自動備份，建議每個月按一次「下載完整備份」，把檔案存到雲端硬碟。超過 30 天沒備份，首頁會提醒。照片和保單文件不在備份檔裡，要另外保存。',
+    },
+    {
+      view: 'settings',
+      target: '[data-tour="restore"]',
+      title: '從備份還原',
+      body: '選之前下載的備份檔，會先列出會補回哪些資料，確認後才寫入。只會補回缺少的，不會刪除或覆蓋現有資料。',
+    },
+    {
+      view: 'settings',
+      target: '[data-tour="guide"]',
+      title: '想再看一次',
       body: (
         <>
-          <p>每一筆資料都可以選誰看得到：</p>
-          <ul className="mt-3 space-y-3">
-            <Point>
-              <Chip shared>共同</Chip> 兩個人都看得到、都能修改。
-            </Point>
-            <Point>
-              <Chip shared={false}>只有我</Chip> 只有自己看得到，適合個人記帳，或偷偷準備驚喜。
-            </Point>
-          </ul>
-          <p className="mt-3 text-ink/70">只有建立的人可以改「共同／只有我」。</p>
+          隨時可以在這裡重新打開導覽。
+          {!standalone && (
+            <>
+              <br />
+              小提醒：{isIOS ? '用 Safari 按「分享」→「加入主畫面」' : '在瀏覽器選單按「加到主畫面」'}，就能像 App 一樣打開，沒網路也看得到上次的資料。
+            </>
+          )}
         </>
       ),
     },
-    {
-      icon: <House className="size-7" />,
-      eyebrow: 'Home',
-      title: '首頁：今天要知道的事',
-      body: (
-        <ul className="space-y-2.5">
-          <Point>最上面是紀念日倒數，前 30 天開始出現。</Point>
-          <Point>待辦清單：在輸入框打字，按 ＋ 就能快速新增。</Point>
-          <Point>接下來兩週：要做的事和要繳的費用。</Point>
-          <Point>本月預算、今日料理、我們的目標。</Point>
-        </ul>
-      ),
-    },
-    {
-      icon: <Wallet className="size-7" />,
-      eyebrow: 'Finances',
-      title: '財務',
-      body: (
-        <ul className="space-y-2.5">
-          <Point>按「記一筆」記下支出，可以選分類、誰付的。</Point>
-          <Point>固定支出：電話費、保費、國民年金等，快到期時會出現在首頁；設成自動扣款的，到期會自動記帳。</Point>
-          <Point>每個月的預算和各分類花費，一眼看完。</Point>
-        </ul>
-      ),
-    },
-    {
-      icon: <Sofa className="size-7" />,
-      eyebrow: 'Life',
-      title: '生活',
-      body: (
-        <ul className="space-y-2.5">
-          <Point>採買清單：誰去買都可以，買好就打勾。</Point>
-          <Point>家務待辦：可以設每週、每月重複，指定誰負責。</Point>
-          <Point>筆記：要討論的事、計畫、決定，都記在這裡。</Point>
-        </ul>
-      ),
-    },
-    {
-      icon: <CookingPot className="size-7" />,
-      eyebrow: 'Cooking',
-      title: '料理',
-      body: (
-        <ul className="space-y-2.5">
-          <Point>食譜庫：存下我們會煮的菜、食材和步驟。</Point>
-          <Point>本週菜單：可以輸入一週預算，自動排菜單。</Point>
-          <Point>菜單需要的食材，一鍵加進採買清單。</Point>
-        </ul>
-      ),
-    },
-    {
-      icon: <ShieldCheck className="size-7" />,
-      eyebrow: 'Insurance',
-      title: '保險',
-      body: (
-        <ul className="space-y-2.5">
-          <Point>保單、保障內容、繳費日都整理在一起。</Point>
-          <Point>保單號碼平常會隱藏，按「顯示」才看得到。</Point>
-          <Point>保單文件放在私人空間，只有你們看得到。</Point>
-        </ul>
-      ),
-    },
-    {
-      icon: <Sprout className="size-7" />,
-      eyebrow: 'Grow Together',
-      title: '成長',
-      body: (
-        <ul className="space-y-2.5">
-          <Point>
-            <b className="font-medium">這個月</b>：寫下想改進的地方、要培養的特質，月底回顧。
-          </Point>
-          <Point>
-            <b className="font-medium">目標</b>：一起立目標，例如多 1 個聖經學生、在家辦交往。
-          </Point>
-          <Point>
-            <b className="font-medium">感謝</b>：記下感謝耶和華、感謝對方的事。
-          </Point>
-          <Point>
-            <b className="font-medium">回憶</b>：紀念日和照片回憶。
-          </Point>
-          <Point>
-            <b className="font-medium">研讀</b>：特質庫和研讀資料。
-          </Point>
-        </ul>
-      ),
-    },
-    {
-      icon: <Smartphone className="size-7" />,
-      eyebrow: 'Tips',
-      title: '幾個小技巧',
-      body: (
-        <ul className="space-y-3">
-          <Point>
-            <Search className="mr-1 inline size-4 align-[-2px]" />
-            右上角放大鏡可以搜尋全部資料。
-          </Point>
-          <Point>
-            <Settings className="mr-1 inline size-4 align-[-2px]" />
-            點右上角頭像進設定：改名字、改密碼、字體大小、深色模式、備份。
-          </Point>
-          {!standalone && (
-            <Point>
-              {isIOS ? '用 Safari 按「分享」→「加入主畫面」' : '在瀏覽器選單按「加到主畫面」'}，就能像 App 一樣打開，沒網路也看得到上次的資料。
-            </Point>
-          )}
-          <Point>想再看一次這個導覽：設定 → 使用導覽。</Point>
-        </ul>
-      ),
-    },
+    { view: 'home', title: '準備好了', body: '開始使用吧！先試著新增一件待辦，或記一筆今天的支出。' },
   ]
+}
+
+function findVisible(selector: string): HTMLElement | null {
+  for (const el of Array.from(document.querySelectorAll<HTMLElement>(selector))) {
+    const r = el.getBoundingClientRect()
+    if (r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== 'hidden') return el
+  }
+  return null
+}
+
+const PAD = 8
+
+/** 太高的目標只取上面一段，避免說明卡片蓋住重點 */
+function measure(el: HTMLElement): DOMRect {
+  const r = el.getBoundingClientRect()
+  const max = window.innerHeight * 0.3
+  return r.height > window.innerHeight * 0.4 ? new DOMRect(r.left, r.top, r.width, max) : r
+}
+
+export function WelcomeTour({ open, onClose, view, navigate }: { open: boolean; onClose: () => void; view: View; navigate: (v: View) => void }) {
+  const { user } = useAuth()
+  const { household, members, profile } = useHousehold()
+  const [i, setI] = useState(0)
+  const [rect, setRect] = useState<DOMRect | null>(null)
+  const [moving, setMoving] = useState(false)
+  const dir = useRef(1)
+  const target = useRef<HTMLElement | null>(null)
+  const card = useRef<HTMLDivElement>(null)
+  const [cardH, setCardH] = useState(220)
+  const [vp, setVp] = useState({ w: window.innerWidth, h: window.innerHeight })
+
+  const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent)
+  const standalone = !!(window.matchMedia?.('(display-mode: standalone)').matches || (navigator as unknown as { standalone?: boolean }).standalone)
+  const steps = buildSteps(
+    profile?.display_name || '你',
+    members.find((m) => m.user_id !== user?.id)?.display_name,
+    household?.name ?? '我們的家',
+    standalone,
+    isIOS,
+  )
+  const step = steps[i]
+  const last = i === steps.length - 1
 
   useEffect(() => {
-    if (!open) return
-    setI(0)
-    const prev = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
-    return () => {
-      document.body.style.overflow = prev
+    if (open) {
+      setI(0)
+      dir.current = 1
     }
   }, [open])
 
-  if (!open) return null
-  const last = i === steps.length - 1
-  const step = steps[i]
+  // 換步驟：切到該頁 → 等目標出現 → 捲到畫面中間 → 量位置
+  useEffect(() => {
+    if (!open) return
+    let cancelled = false
+    target.current = null
+    setRect(null)
+    if (step.view && step.view !== view) {
+      navigate(step.view)
+      return // 換頁後 view 改變會再跑一次
+    }
+    if (!step.target) return
+    setMoving(true)
+    const started = Date.now()
+    const tick = () => {
+      if (cancelled) return
+      const el = findVisible(step.target!)
+      if (el) {
+        target.current = el
+        // 很高的區塊只亮上半部，說明卡片放在下面
+        const tall = el.getBoundingClientRect().height > window.innerHeight * 0.4
+        if (tall) window.scrollBy({ top: el.getBoundingClientRect().top - 90, behavior: 'smooth' })
+        else el.scrollIntoView({ block: 'center', behavior: 'smooth' })
+        window.setTimeout(() => {
+          if (cancelled) return
+          setRect(measure(el))
+          setMoving(false)
+        }, 380)
+        return
+      }
+      if (Date.now() - started > 2000) {
+        setMoving(false)
+        // 找不到：可略過的就跳過，其他就放在畫面中間說明
+        if (step.optional) setI((v) => Math.max(0, Math.min(steps.length - 1, v + dir.current)))
+        return
+      }
+      window.setTimeout(tick, 100)
+    }
+    window.setTimeout(tick, 120)
+    return () => {
+      cancelled = true
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, i, view])
 
-  const finish = () => {
+  // 捲動或轉向時跟著更新位置
+  useEffect(() => {
+    if (!open) return
+    const update = () => {
+      setVp({ w: window.innerWidth, h: window.innerHeight })
+      if (target.current) setRect(measure(target.current))
+    }
+    window.addEventListener('resize', update)
+    window.addEventListener('scroll', update, true)
+    return () => {
+      window.removeEventListener('resize', update)
+      window.removeEventListener('scroll', update, true)
+    }
+  }, [open])
+
+  useLayoutEffect(() => {
+    if (card.current) setCardH(card.current.offsetHeight)
+  }, [i, rect, open, vp])
+
+  const finish = useCallback(() => {
     if (user) markSeen(user.id)
     onClose()
+    navigate('home')
+  }, [user, onClose, navigate])
+
+  const go = (d: number) => {
+    dir.current = d
+    setI((v) => Math.max(0, Math.min(steps.length - 1, v + d)))
   }
-  const go = (d: number) => setI((v) => Math.max(0, Math.min(steps.length - 1, v + d)))
+
+  if (!open) return null
+
+  // 說明卡片位置：目標在下半部就放上面，反之放下面
+  const cardW = Math.min(360, vp.w - 24)
+  let cardStyle: CSSProperties
+  if (rect) {
+    const above = rect.top + rect.height / 2 > vp.h / 2
+    const left = Math.max(12, Math.min(rect.left + rect.width / 2 - cardW / 2, vp.w - cardW - 12))
+    cardStyle = above
+      ? { left, width: cardW, top: Math.max(12, rect.top - PAD - 14 - cardH) }
+      : { left, width: cardW, top: Math.min(vp.h - cardH - 12, rect.bottom + PAD + 14) }
+  } else {
+    cardStyle = { left: (vp.w - cardW) / 2, width: cardW, top: Math.max(12, (vp.h - cardH) / 2) }
+  }
 
   return (
-    <div
-      className="fixed inset-0 z-[70] flex flex-col bg-cream sm:items-center sm:justify-center sm:bg-black/45 sm:p-6"
-      role="dialog"
-      aria-modal="true"
-      aria-label="使用導覽"
-      onKeyDown={(e) => {
-        if (e.key === 'ArrowRight') go(1)
-        if (e.key === 'ArrowLeft') go(-1)
-        if (e.key === 'Escape') finish()
-      }}
-      tabIndex={-1}
-    >
-      <div
-        className="pt-safe pb-safe flex h-full w-full flex-col bg-cream sm:h-auto sm:max-w-md sm:rounded-3xl sm:shadow-2xl"
-        onTouchStart={(e) => (touch.current = e.touches[0].clientX)}
-        onTouchEnd={(e) => {
-          if (touch.current === null) return
-          const dx = e.changedTouches[0].clientX - touch.current
-          touch.current = null
-          if (Math.abs(dx) > 50) go(dx < 0 ? 1 : -1)
-        }}
-      >
-        <div className="flex items-center justify-between px-4 pt-3">
-          <button type="button" onClick={() => go(-1)} className={cx('grid size-10 place-items-center rounded-full text-ink/60', i === 0 && 'invisible')} aria-label="上一步">
-            <ChevronLeft className="size-5" />
-          </button>
+    <div className="fixed inset-0 z-[70]" role="dialog" aria-modal="true" aria-label="操作導覽">
+      {/* 擋住底下的點擊 */}
+      <div className="absolute inset-0" />
+      {rect ? (
+        <div
+          className="tour-hole pointer-events-none fixed rounded-2xl transition-all duration-300 ease-out"
+          style={{ left: rect.left - PAD, top: rect.top - PAD, width: rect.width + PAD * 2, height: rect.height + PAD * 2 }}
+        />
+      ) : (
+        <div className="pointer-events-none fixed inset-0 bg-black/60" />
+      )}
+
+      <div ref={card} className="fixed rounded-2xl bg-cream p-5 text-ink shadow-2xl transition-[top,left] duration-300 ease-out" style={cardStyle} aria-live="polite">
+        <div className="mb-2 flex items-center justify-between">
           <p className="text-xs tabular-nums text-ink/55">
             {i + 1} / {steps.length}
+            {moving && ' · 移動中…'}
           </p>
-          <button type="button" onClick={finish} className="flex h-10 items-center gap-1 rounded-full px-3 text-sm text-ink/60" aria-label="跳過導覽">
-            {last ? <X className="size-5" /> : '跳過'}
-          </button>
+          {!last && (
+            <button type="button" onClick={finish} className="-mr-2 px-2 py-1 text-sm text-ink/55">
+              跳過
+            </button>
+          )}
         </div>
-
-        <div className="flex flex-1 flex-col justify-center px-7 py-6 sm:min-h-[26rem]" aria-live="polite">
-          <div className="mb-5 grid size-14 place-items-center rounded-2xl bg-olive text-cream">{step.icon}</div>
-          <p className="eyebrow mb-1.5">{step.eyebrow}</p>
-          <h2 className="mb-4 text-2xl font-semibold leading-snug">{step.title}</h2>
-          <div className="text-[0.9375rem] leading-relaxed text-ink/85">{step.body}</div>
-        </div>
-
-        <div className="px-7 pb-6">
-          <div className="mb-5 flex justify-center gap-1.5" aria-hidden>
-            {steps.map((_, n) => (
-              <span key={n} className={cx('h-1.5 rounded-full transition-all', n === i ? 'w-5 bg-olive' : 'w-1.5 bg-ink/20')} />
-            ))}
-          </div>
-          <Button onClick={() => (last ? finish() : go(1))} className="w-full">
+        <h2 className="mb-2 text-lg font-semibold leading-snug">{step.title}</h2>
+        <div className="text-[0.9375rem] leading-relaxed text-ink/85">{step.body}</div>
+        {step.example && (
+          <p className="mt-3 rounded-xl border border-dashed border-olive/40 bg-paper px-3 py-2 text-sm text-ink/80">
+            <span className="mr-1.5 text-xs font-medium text-olive">範例</span>
+            {step.example}
+          </p>
+        )}
+        <div className="mt-4 flex items-center gap-2">
+          {i > 0 && (
+            <button type="button" onClick={() => go(-1)} className="min-h-10 rounded-full px-4 text-sm text-ink/70">
+              上一步
+            </button>
+          )}
+          <button type="button" onClick={() => (last ? finish() : go(1))} className="ml-auto min-h-10 rounded-full bg-olive px-5 text-sm font-medium text-cream">
             {last ? '開始使用' : '下一步'}
-          </Button>
+          </button>
         </div>
       </div>
     </div>

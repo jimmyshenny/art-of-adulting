@@ -403,7 +403,7 @@ function WeekPlan({ recipesApi }: { recipesApi: RecipesApi }) {
         </p>
       </div>
       <div className="mb-5 grid grid-cols-2 gap-2">
-        <Button variant="secondary" onClick={() => setBudgetOpen(true)}>
+        <Button variant="secondary" data-tour="meal-plan" onClick={() => setBudgetOpen(true)}>
           <Sparkles className="size-4" /> 依預算排菜單
         </Button>
         <Button variant="secondary" onClick={() => setGroceryOpen(true)} disabled={!plan.items.some((i) => i.recipe_id)}>

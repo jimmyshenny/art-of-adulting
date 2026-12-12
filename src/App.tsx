@@ -86,7 +86,7 @@ function SignedInApp() {
         <GrowPage />
       )}
       </div>
-      <WelcomeTour open={tourOpen} onClose={() => setTourOpen(false)} />
+      <WelcomeTour open={tourOpen} onClose={() => setTourOpen(false)} view={view} navigate={navigate} />
     </Layout>
   )
 }
