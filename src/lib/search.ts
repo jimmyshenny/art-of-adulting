@@ -12,7 +12,7 @@ export interface SearchHit {
   view: View
   /** 生活頁要打開的分頁 */
   lifeTab?: 'shopping' | 'tasks' | 'notes'
-  growTab?: 'month' | 'thanks' | 'qualities' | 'resources'
+  growTab?: 'month' | 'thanks' | 'memories' | 'qualities' | 'resources'
 }
 
 interface Source {
@@ -93,6 +93,25 @@ const SOURCES: Source[] = [
     select: 'id, insurer, name, coverage_summary, notes',
     view: 'insurance',
     toHit: (r) => ({ title: `${s(r.insurer)} ${s(r.name)}`, text: `${s(r.insurer)} ${s(r.name)} ${s(r.coverage_summary)} ${s(r.notes)}`, meta: '' }),
+  },
+  {
+    table: 'anniversaries',
+    group: '紀念日',
+    columns: ['title', 'note'],
+    select: 'id, title, note, event_date',
+    view: 'grow',
+    growTab: 'memories',
+    toHit: (r) => ({ title: s(r.title), text: `${s(r.title)} ${s(r.note)}`, meta: s(r.event_date) }),
+  },
+  {
+    table: 'memories',
+    group: '回憶',
+    columns: ['title', 'body', 'place'],
+    select: 'id, title, body, place, memory_date',
+    view: 'grow',
+    growTab: 'memories',
+    order: 'memory_date',
+    toHit: (r) => ({ title: s(r.title), text: `${s(r.title)} ${s(r.place)} ${s(r.body)}`, meta: `${s(r.memory_date)}${r.place ? ` · ${s(r.place)}` : ''}` }),
   },
   {
     table: 'gratitude_entries',

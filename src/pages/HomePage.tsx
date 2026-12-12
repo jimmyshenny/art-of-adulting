@@ -1,4 +1,7 @@
-import { useMemo, useState } from 'react'
+import { supabase } from '../lib/supabase'
+import { setTabIntent } from '../lib/intent'
+import { ANNIVERSARY_COLUMNS, sortUpcoming, yearsText, type Anniversary, type Upcoming } from '../lib/memories'
+import { useEffect, useMemo, useState } from 'react'
 import { CalendarClock, ChevronRight, CookingPot, NotebookPen, Plus, Receipt, ShoppingBasket, Sprout, Wallet } from 'lucide-react'
 import { SectionHeader, cx } from '../components/ui'
 import type { View } from '../components/Layout'
@@ -23,12 +26,34 @@ function Stat({ value, label, tone }: { value: number; label: string; tone?: 'wa
   )
 }
 
+/** 首頁紀念日倒數：前 30 天開始顯示 */
+function useSoonAnniversaries(householdId: string | undefined) {
+  const [list, setList] = useState<{ a: Anniversary; u: Upcoming }[]>([])
+  useEffect(() => {
+    if (!householdId) return
+    let active = true
+    void supabase
+      .from('anniversaries')
+      .select(ANNIVERSARY_COLUMNS)
+      .eq('household_id', householdId)
+      .then(({ data, error }) => {
+        if (!active || error) return
+        setList(sortUpcoming((data ?? []) as Anniversary[]).filter((x) => !x.u.past && x.u.days <= 30))
+      })
+    return () => {
+      active = false
+    }
+  }, [householdId])
+  return list
+}
+
 export function HomePage({ setView }: { setView: (v: View) => void }) {
   const { household } = useHousehold()
   const api = useTasks(household?.id)
   const fin = useFinance(household?.id, thisMonth())
   const mealPlan = useMealPlan(household?.id, weekStart())
   const recipes = useRecipes(household?.id)
+  const soon = useSoonAnniversaries(household?.id)
   const [formOpen, setFormOpen] = useState(false)
   const [expenseOpen, setExpenseOpen] = useState(false)
   const now = new Date()
@@ -99,6 +124,32 @@ export function HomePage({ setView }: { setView: (v: View) => void }) {
           <span>{last ? '已經超過一個月沒有備份資料了' : '還沒有備份過資料'}，花 10 秒下載一份吧</span>
           <ChevronRight className="size-4 shrink-0" />
         </button>
+      )}
+
+      {soon.length > 0 && (
+        <section aria-label="紀念日倒數" className="space-y-2">
+          {soon.slice(0, 2).map(({ a, u }) => (
+            <button
+              key={a.id}
+              type="button"
+              onClick={() => (setTabIntent('grow', 'memories'), setView('grow'))}
+              className="flex w-full items-center gap-4 rounded-2xl bg-olive px-5 py-4 text-left text-cream"
+            >
+              <span className="text-center leading-none">
+                <span className="block text-3xl font-semibold tabular-nums">{u.days === 0 ? '今天' : u.days}</span>
+                {u.days > 0 && <span className="text-xs opacity-80">天後</span>}
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-base font-medium">{a.title}</span>
+                <span className="block text-xs opacity-80">
+                  {u.date.replace(/-/g, '/')}
+                  {yearsText(a.kind, u.years) && ` · ${yearsText(a.kind, u.years)}`}
+                </span>
+              </span>
+              <ChevronRight className="size-4 shrink-0 opacity-80" />
+            </button>
+          ))}
+        </section>
       )}
 
       <section aria-label="今日總覽">

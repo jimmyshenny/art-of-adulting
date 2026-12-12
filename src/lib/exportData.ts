@@ -36,11 +36,13 @@ const HOUSEHOLD_TABLES = [
   'study_notes',
   'growth_plans',
   'gratitude_entries',
+  'anniversaries',
+  'memories',
   'practice_challenges',
   'practice_records',
 ]
 // 沒有 household_id、靠上層資料表權限保護的表
-const CHILD_TABLES = ['recipe_ingredients', 'recipe_steps', 'recipe_ratings', 'cooking_logs', 'insurance_review_items', 'insurance_documents']
+const CHILD_TABLES = ['recipe_ingredients', 'recipe_steps', 'recipe_ratings', 'cooking_logs', 'insurance_review_items', 'insurance_documents', 'memory_photos']
 
 export async function buildBackup(householdId: string, onProgress?: (done: number, total: number) => void) {
   const total = HOUSEHOLD_TABLES.length + CHILD_TABLES.length + 2
@@ -67,7 +69,7 @@ export async function buildBackup(householdId: string, onProgress?: (done: numbe
     app: 'THE ART OF ADULTING',
     format: 1,
     exported_at: new Date().toISOString(),
-    note: '只包含共同資料和匯出者自己的個人資料。保單文件（PDF、照片）本身不在這個檔案裡，請另外下載保存。',
+    note: '只包含共同資料和匯出者自己的個人資料。保單文件（PDF、照片）和回憶照片本身不在這個檔案裡，請另外保存。',
     counts,
     tables,
   }

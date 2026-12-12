@@ -10,8 +10,11 @@ import { PROGRESS, type GratitudeKind, RESOURCE_KINDS, lines, monthName, monthSt
 import type { Visibility } from '../lib/types'
 import { useGrow, type GrowApi } from '../features/grow/useGrow'
 import { takeTabIntent } from '../lib/intent'
+import { useMemories } from '../features/grow/useMemories'
+import { MemoriesTab } from '../features/grow/MemoriesTab'
 
-type Tab = 'month' | 'thanks' | 'qualities' | 'resources'
+type Tab = 'month' | 'thanks' | 'memories' | 'study'
+type StudyTab = 'qualities' | 'resources'
 
 const visOptions = [
   { value: 'personal' as Visibility, label: '只有我', icon: <Lock className="size-3.5" /> },
@@ -796,7 +799,10 @@ function ResourcesTab({ api }: { api: GrowApi }) {
 export function GrowPage() {
   const { household } = useHousehold()
   const api = useGrow(household?.id)
-  const [tab, setTab] = useState<Tab>(() => takeTabIntent<Tab>('grow', ['month', 'thanks', 'qualities', 'resources']) ?? 'month')
+  const memApi = useMemories(household?.id)
+  const [intent] = useState(() => takeTabIntent('grow', ['month', 'thanks', 'memories', 'study', 'qualities', 'resources'] as const))
+  const [tab, setTab] = useState<Tab>(intent === 'qualities' || intent === 'resources' ? 'study' : (intent ?? 'month'))
+  const [study, setStudy] = useState<StudyTab>(intent === 'resources' ? 'resources' : 'qualities')
   const [viewingId, setViewingId] = useState<string | null>(null)
   const [editing, setEditing] = useState<Quality | null>(null)
   const viewing = api.qualities.find((q) => q.id === viewingId) ?? null
@@ -815,15 +821,30 @@ export function GrowPage() {
           options={[
             { value: 'month', label: '這個月' },
             { value: 'thanks', label: '感謝' },
-            { value: 'qualities', label: '特質庫' },
-            { value: 'resources', label: '研讀資料' },
+            { value: 'memories', label: '回憶' },
+            { value: 'study', label: '研讀' },
           ]}
         />
       </div>
       {tab === 'month' && <MonthTab api={api} />}
       {tab === 'thanks' && <ThanksTab api={api} />}
-      {tab === 'qualities' && <QualitiesTab api={api} onOpen={(q) => setViewingId(q.id)} />}
-      {tab === 'resources' && <ResourcesTab api={api} />}
+      {tab === 'memories' && <MemoriesTab api={memApi} />}
+      {tab === 'study' && (
+        <>
+          <div className="mb-5">
+            <Segmented<StudyTab>
+              label="研讀"
+              value={study}
+              onChange={setStudy}
+              options={[
+                { value: 'qualities', label: '特質庫' },
+                { value: 'resources', label: '研讀資料' },
+              ]}
+            />
+          </div>
+          {study === 'qualities' ? <QualitiesTab api={api} onOpen={(q) => setViewingId(q.id)} /> : <ResourcesTab api={api} />}
+        </>
+      )}
 
       <QualityDetail
         quality={viewing}

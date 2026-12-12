@@ -46,6 +46,8 @@ const SPECS: Spec[] = [
   { table: 'study_notes', label: '研讀心得', cols: ['visibility', 'quality_id', 'body'], key: ['body'], fk: { quality_id: 'qualities' }, ownOnly: 'owner_id' },
   { table: 'growth_plans', label: '成長計畫', cols: ['visibility', 'month', 'weaknesses', 'quality_id', 'quality_title', 'goal'], key: ['month'], fk: { quality_id: 'qualities' }, ownOnly: 'owner_id', after: ['review_progress', 'review_note', 'reviewed_at'] },
   { table: 'gratitude_entries', label: '感謝', cols: ['visibility', 'kind', 'body', 'entry_date'], key: ['kind', 'body', 'entry_date'], ownOnly: 'owner_id' },
+  { table: 'anniversaries', label: '紀念日', cols: ['visibility', 'title', 'kind', 'event_date', 'yearly', 'note'], key: ['visibility', 'title', 'event_date'] },
+  { table: 'memories', label: '回憶', cols: ['visibility', 'title', 'body', 'memory_date', 'place'], key: ['visibility', 'title', 'memory_date'] },
   { table: 'insurance_policies', label: '保單', cols: ['visibility', 'insured_id', 'insurer', 'name', 'policy_type', 'policyholder', 'policy_number', 'coverage_amount', 'premium', 'cycle', 'next_payment', 'start_date', 'end_date', 'coverage_summary', 'notes', 'agent_contact', 'fixed_expense_id'], key: ['insurer', 'name', 'start_date'], userCols: ['insured_id'], fk: { fixed_expense_id: 'fixed_expenses' }, mapIds: true },
 ]
 
@@ -200,7 +202,7 @@ export async function planRestore(backup: BackupFile, householdId: string, myId:
     items,
     existingMap,
     childCounts,
-    documents: (backup.tables.insurance_documents ?? []).length,
+    documents: (backup.tables.insurance_documents ?? []).length + (backup.tables.memory_photos ?? []).length,
     partnerOnly,
     exportedAt: backup.exported_at,
   }

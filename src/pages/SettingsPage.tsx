@@ -332,9 +332,9 @@ function ExportCard() {
         </Button>
       </div>
       <ul className="mt-4 space-y-1.5 text-xs leading-relaxed text-ink/70">
-        <li>· 完整備份是一個 .json 檔，包含待辦、財務、採買、筆記、食譜、菜單、保險、成長計畫、感謝和研讀紀錄。</li>
+        <li>· 完整備份是一個 .json 檔，包含待辦、財務、採買、筆記、食譜、菜單、保險、成長計畫、感謝、紀念日、回憶文字和研讀紀錄。</li>
         <li>· 只會包含共同資料和你自己的個人資料，另一半的個人資料請他自己備份。</li>
-        <li>· 保單 PDF、照片不在備份檔裡，請到保險頁個別下載保存。</li>
+        <li>· 保單 PDF 和回憶照片不在備份檔裡，請另外保存（保單文件可以在保險頁下載）。</li>
         <li>· 備份檔有保單號碼等個人資料，請存在自己的電腦或私人雲端，不要傳到公開的地方。</li>
       </ul>
     </section>
@@ -471,7 +471,7 @@ function RestoreCard() {
               <li>· 新增的資料擁有者會是你，共同／個人的設定照備份檔。</li>
               {Object.values(plan.childCounts).some(Boolean) && <li>· 新增的食譜會一起帶回食材、步驟；新增的保單會一起帶回檢視項目。</li>}
               {plan.partnerOnly > 0 && <li>· 有 {plan.partnerOnly} 筆是另一半寫的感謝、心得或成長計畫，請對方用自己的備份還原。</li>}
-              {plan.documents > 0 && <li>· 保單文件（PDF、照片）不在備份檔裡，需要的話請重新上傳。</li>}
+              {plan.documents > 0 && <li>· 保單文件和回憶照片不在備份檔裡，需要的話請重新上傳。</li>}
             </ul>
           </div>
         ) : null}
