@@ -34,6 +34,8 @@ const HOUSEHOLD_TABLES = [
   'qualities',
   'study_resources',
   'study_notes',
+  'growth_plans',
+  'gratitude_entries',
   'practice_challenges',
   'practice_records',
 ]

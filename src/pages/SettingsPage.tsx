@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react'
-import { Copy, Download, KeyRound, LogOut, MessageCircle, ShieldCheck } from 'lucide-react'
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
+import { Copy, Download, KeyRound, LogOut, MessageCircle, ShieldCheck, Upload } from 'lucide-react'
 import { Avatar, Badge, Button, ConfirmDialog, ErrorState, Field, LoadingBlock, Modal, SectionHeader, cx } from '../components/ui'
 import { useToast } from '../components/Toast'
 import { useAuth } from '../context/AuthContext'
@@ -10,6 +10,7 @@ import { formatDateTime } from '../lib/dates'
 import { formatCode, inviteLink } from '../lib/invite'
 import { buildBackup, download, expensesCsv, lastExport, markExported } from '../lib/exportData'
 import { categoryLabel } from '../lib/finance'
+import { planRestore, readBackupFile, runRestore, summarize, type BackupFile, type RestorePlan, type RestoreResult } from '../lib/restore'
 import { todayISO } from '../lib/dates'
 import { INVITATION_COLUMNS, type Invitation } from '../lib/types'
 
@@ -329,11 +330,150 @@ function ExportCard() {
         </Button>
       </div>
       <ul className="mt-4 space-y-1.5 text-xs leading-relaxed text-ink/70">
-        <li>· 完整備份是一個 .json 檔，包含待辦、財務、採買、筆記、食譜、菜單、保險、研讀紀錄。</li>
+        <li>· 完整備份是一個 .json 檔，包含待辦、財務、採買、筆記、食譜、菜單、保險、成長計畫、感謝和研讀紀錄。</li>
         <li>· 只會包含共同資料和你自己的個人資料，另一半的個人資料請他自己備份。</li>
         <li>· 保單 PDF、照片不在備份檔裡，請到保險頁個別下載保存。</li>
         <li>· 備份檔有保單號碼等個人資料，請存在自己的電腦或私人雲端，不要傳到公開的地方。</li>
       </ul>
+    </section>
+  )
+}
+
+function RestoreCard() {
+  const { user } = useAuth()
+  const { household, members } = useHousehold()
+  const toast = useToast()
+  const fileRef = useRef<HTMLInputElement>(null)
+  const [reading, setReading] = useState(false)
+  const [backup, setBackup] = useState<BackupFile | null>(null)
+  const [plan, setPlan] = useState<RestorePlan | null>(null)
+  const [running, setRunning] = useState(false)
+  const [progress, setProgress] = useState('')
+  const [result, setResult] = useState<RestoreResult | null>(null)
+  const memberIds = members.map((m) => m.user_id)
+
+  async function pick(file: File | undefined) {
+    if (!file || !household || !user) return
+    setReading(true)
+    try {
+      const b = await readBackupFile(file)
+      const p = await planRestore(b, household.id, user.id, memberIds)
+      setBackup(b)
+      setPlan(p)
+      setResult(null)
+    } catch (e) {
+      toast(toMessage(e), 'error')
+    } finally {
+      setReading(false)
+      if (fileRef.current) fileRef.current.value = ''
+    }
+  }
+
+  async function start() {
+    if (!backup || !plan || !household || !user) return
+    setRunning(true)
+    setProgress('')
+    try {
+      const r = await runRestore(backup, plan, household.id, user.id, memberIds, (d, t) => setProgress(`${d}/${t}`))
+      setResult(r)
+      if (!r.failed) toast(`已還原 ${r.added} 筆資料`)
+    } catch (e) {
+      toast(toMessage(e), 'error')
+    } finally {
+      setRunning(false)
+    }
+  }
+
+  function close() {
+    if (running) return
+    setPlan(null)
+    setBackup(null)
+    if (result?.added) window.location.reload()
+  }
+
+  const rows = plan ? summarize(plan) : []
+  const addTotal = rows.reduce((n, r) => n + r.add, 0) + (plan ? Object.values(plan.childCounts).reduce((a, b) => a + b, 0) : 0)
+
+  return (
+    <section>
+      <SectionHeader eyebrow="Restore" title="從備份還原" />
+      <p className="mb-4 text-sm text-ink/75">選一個之前下載的備份檔，把目前沒有的資料加回來。不會刪除或覆蓋現有的資料。</p>
+      <input ref={fileRef} type="file" accept=".json,application/json" className="hidden" onChange={(e) => void pick(e.target.files?.[0])} />
+      <Button variant="secondary" onClick={() => fileRef.current?.click()} loading={reading}>
+        <Upload className="size-4" /> {reading ? '比對中…' : '選擇備份檔'}
+      </Button>
+
+      <Modal
+        open={!!plan}
+        onClose={close}
+        eyebrow="Restore"
+        title={result ? '還原完成' : '確認要還原的內容'}
+        footer={
+          result ? (
+            <Button onClick={close}>完成</Button>
+          ) : (
+            <>
+              <Button variant="secondary" onClick={close} disabled={running}>
+                取消
+              </Button>
+              <Button onClick={() => void start()} loading={running} disabled={!addTotal}>
+                {running && progress ? `還原中 ${progress}` : addTotal ? `還原 ${addTotal} 筆` : '沒有要還原的資料'}
+              </Button>
+            </>
+          )
+        }
+      >
+        {result ? (
+          <div className="space-y-2 text-sm">
+            <p>
+              新增了 <span className="font-semibold">{result.added}</span> 筆資料。
+            </p>
+            {result.failed > 0 && (
+              <p className="text-clay">
+                有 {result.failed} 筆沒有寫入：{toMessage(new Error(result.firstError ?? ''))}
+              </p>
+            )}
+            <p className="text-ink/65">按「完成」會重新整理，讓各頁顯示最新資料。</p>
+          </div>
+        ) : plan ? (
+          <div className="space-y-4 text-sm">
+            <p className="text-ink/70">備份時間：{formatDateTime(plan.exportedAt)}</p>
+            <table className="w-full text-left">
+              <thead className="text-xs text-ink/60">
+                <tr>
+                  <th className="py-1 font-normal">項目</th>
+                  <th className="py-1 text-right font-normal">會新增</th>
+                  <th className="py-1 text-right font-normal">已經有了</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-ink/10">
+                {rows.map((r) => (
+                  <tr key={r.label}>
+                    <td className="py-1.5">{r.label}</td>
+                    {r.unavailable ? (
+                      <td colSpan={2} className="py-1.5 text-right text-xs text-clay">
+                        資料庫還沒更新，先略過
+                      </td>
+                    ) : (
+                      <>
+                        <td className={cx('py-1.5 text-right tabular-nums', r.add ? 'font-semibold text-olive' : 'text-ink/45')}>{r.add}</td>
+                        <td className="py-1.5 text-right tabular-nums text-ink/55">{r.skip}</td>
+                      </>
+                    )}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <ul className="space-y-1.5 text-xs leading-relaxed text-ink/70">
+              <li>· 已經有的資料會略過，不會重複，也不會被改掉。</li>
+              <li>· 新增的資料擁有者會是你，共同／個人的設定照備份檔。</li>
+              {Object.values(plan.childCounts).some(Boolean) && <li>· 新增的食譜會一起帶回食材、步驟；新增的保單會一起帶回檢視項目。</li>}
+              {plan.partnerOnly > 0 && <li>· 有 {plan.partnerOnly} 筆是另一半寫的感謝、心得或成長計畫，請對方用自己的備份還原。</li>}
+              {plan.documents > 0 && <li>· 保單文件（PDF、照片）不在備份檔裡，需要的話請重新上傳。</li>}
+            </ul>
+          </div>
+        ) : null}
+      </Modal>
     </section>
   )
 }
@@ -436,6 +576,7 @@ export function SettingsPage() {
         <HouseholdCard />
         <InvitationsCard />
         <ExportCard />
+        <RestoreCard />
         <AccountCard />
       </div>
     </div>
