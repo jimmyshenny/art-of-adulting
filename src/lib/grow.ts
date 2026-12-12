@@ -138,3 +138,18 @@ export function monthName(m: string): string {
   const [y, mo] = m.split('-').map(Number)
   return `${y} 年 ${mo} 月`
 }
+
+/* ---------------- 感謝紀錄 ---------------- */
+
+export type GratitudeKind = 'jehovah' | 'partner'
+export interface GratitudeEntry {
+  id: string
+  household_id: string
+  owner_id: string
+  visibility: Visibility
+  kind: GratitudeKind
+  body: string
+  entry_date: string
+  created_at: string
+}
+export const GRATITUDE_COLUMNS = 'id, household_id, owner_id, visibility, kind, body, entry_date, created_at'

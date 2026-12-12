@@ -5,12 +5,12 @@ import { useToast } from '../components/Toast'
 import { useAuth } from '../context/AuthContext'
 import { useHousehold } from '../context/HouseholdContext'
 import { toMessage } from '../lib/errors'
-import { formatDateTime } from '../lib/dates'
-import { PROGRESS, RESOURCE_KINDS, lines, monthName, monthStart, prevMonthStart, type GrowthPlan, type Progress, type Quality, type ResourceKind } from '../lib/grow'
+import { formatDateTime, formatShort, todayISO } from '../lib/dates'
+import { PROGRESS, type GratitudeKind, RESOURCE_KINDS, lines, monthName, monthStart, prevMonthStart, type GrowthPlan, type Progress, type Quality, type ResourceKind } from '../lib/grow'
 import type { Visibility } from '../lib/types'
 import { useGrow, type GrowApi } from '../features/grow/useGrow'
 
-type Tab = 'month' | 'qualities' | 'resources'
+type Tab = 'month' | 'thanks' | 'qualities' | 'resources'
 
 const visOptions = [
   { value: 'personal' as Visibility, label: '只有我', icon: <Lock className="size-3.5" /> },
@@ -293,6 +293,140 @@ function MonthTab({ api }: { api: GrowApi }) {
           </ol>
         </section>
       )}
+    </div>
+  )
+}
+
+/* ---------------- 感謝 ---------------- */
+
+function ThanksTab({ api }: { api: GrowApi }) {
+  const { user } = useAuth()
+  const { members, nameOf } = useHousehold()
+  const toast = useToast()
+  const partner = members.find((m) => m.user_id !== user?.id)
+  const partnerName = partner?.display_name ?? '對方'
+  const [kind, setKind] = useState<GratitudeKind>('jehovah')
+  const [text, setText] = useState('')
+  const [date, setDate] = useState(todayISO())
+  const [vis, setVis] = useState<Visibility>('personal')
+  const [saving, setSaving] = useState(false)
+  const [filter, setFilter] = useState<'all' | GratitudeKind>('all')
+
+  // 感謝對方預設分享給對方；感謝耶和華預設只有自己
+  const pickKind = (k: GratitudeKind) => {
+    setKind(k)
+    setVis(k === 'partner' ? 'shared' : 'personal')
+  }
+
+  async function add(e: FormEvent) {
+    e.preventDefault()
+    const body = text.trim()
+    if (!body) return
+    setSaving(true)
+    try {
+      await api.addGratitude(kind, body.slice(0, 500), date || todayISO(), vis)
+      setText('')
+      toast(kind === 'partner' && vis === 'shared' ? `已分享給 ${partnerName}` : '記下來了')
+    } catch (err) {
+      toast(toMessage(err), 'error')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const month = todayISO().slice(0, 7)
+  const mineThisMonth = api.gratitude.filter((g) => g.owner_id === user?.id && g.entry_date.startsWith(month)).length
+  const list = api.gratitude.filter((g) => filter === 'all' || g.kind === filter)
+  const groups: [string, typeof list][] = []
+  for (const g of list) {
+    const last = groups[groups.length - 1]
+    if (last && last[0] === g.entry_date) last[1].push(g)
+    else groups.push([g.entry_date, [g]])
+  }
+  const label = (g: (typeof list)[number]) => {
+    const mine = g.owner_id === user?.id
+    if (g.kind === 'jehovah') return mine ? '感謝耶和華' : `${nameOf(g.owner_id)} 感謝耶和華`
+    return mine ? `感謝 ${partnerName}` : `${nameOf(g.owner_id)} 感謝你`
+  }
+
+  return (
+    <div className="space-y-8">
+      <form onSubmit={add} className="space-y-4 rounded-2xl border border-ink/10 bg-paper p-4">
+        <Segmented<GratitudeKind>
+          label="感謝誰"
+          value={kind}
+          onChange={pickKind}
+          options={[
+            { value: 'jehovah', label: '感謝耶和華' },
+            { value: 'partner', label: `感謝 ${partnerName}` },
+          ]}
+        />
+        <TextArea
+          label={kind === 'jehovah' ? '今天想感謝耶和華的事' : `今天想謝謝 ${partnerName} 的事`}
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          maxLength={500}
+          rows={3}
+          placeholder={kind === 'jehovah' ? '例如：謝謝今天出門平安' : '例如：謝謝你下班還幫忙洗碗'}
+        />
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div className="w-40">
+            <Field label="日期" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+          </div>
+          <Segmented<Visibility> label="誰看得到" value={vis} onChange={setVis} options={visOptions} />
+        </div>
+        <Button type="submit" loading={saving} disabled={!text.trim()}>
+          記下來
+        </Button>
+      </form>
+
+      <div>
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <p className="text-sm text-ink/70">這個月你記了 {mineThisMonth} 件感謝的事</p>
+          <Segmented<'all' | GratitudeKind>
+            label="篩選"
+            value={filter}
+            onChange={setFilter}
+            options={[
+              { value: 'all', label: '全部' },
+              { value: 'jehovah', label: '耶和華' },
+              { value: 'partner', label: '彼此' },
+            ]}
+          />
+        </div>
+        {list.length === 0 ? (
+          <EmptyState title="還沒有感謝紀錄" en="Count your blessings" body="每天記一件小事就好，久了回頭看會很溫暖。" />
+        ) : (
+          <div className="space-y-5">
+            {groups.map(([d, items]) => (
+              <div key={d}>
+                <p className="mb-1.5 border-b hairline pb-1 text-xs text-ink/65">{formatShort(d)}</p>
+                <ul className="space-y-2">
+                  {items.map((g) => (
+                    <li key={g.id} className={cx('rounded-xl border p-3', g.owner_id === user?.id ? 'border-ink/10 bg-paper' : 'border-olive/30 bg-olive/5')}>
+                      <p className="flex items-center gap-1.5 text-xs text-ink/65">
+                        {g.visibility === 'personal' ? <Lock className="size-3" /> : <Users className="size-3" />}
+                        {label(g)}
+                        {g.owner_id === user?.id && (
+                          <button
+                            type="button"
+                            onClick={() => void api.removeGratitude(g.id).catch((e) => toast(toMessage(e), 'error'))}
+                            className="ml-auto grid size-7 place-items-center text-ink/45 hover:text-clay"
+                            aria-label="刪除"
+                          >
+                            <X className="size-3.5" />
+                          </button>
+                        )}
+                      </p>
+                      <p className="mt-1 whitespace-pre-line text-[15px] leading-relaxed">{g.body}</p>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
     </div>
   )
 }
@@ -679,12 +813,14 @@ export function GrowPage() {
           onChange={setTab}
           options={[
             { value: 'month', label: '這個月' },
+            { value: 'thanks', label: '感謝' },
             { value: 'qualities', label: '特質庫' },
             { value: 'resources', label: '研讀資料' },
           ]}
         />
       </div>
       {tab === 'month' && <MonthTab api={api} />}
+      {tab === 'thanks' && <ThanksTab api={api} />}
       {tab === 'qualities' && <QualitiesTab api={api} onOpen={(q) => setViewingId(q.id)} />}
       {tab === 'resources' && <ResourcesTab api={api} />}
 

@@ -239,6 +239,19 @@ if has4b == "1":
     expect_error("60e. 一個人一個月只有一份計畫", f"insert into public.growth_plans (household_id, month, quality_title) values ('{HID}','2026-12-01','x')", S, "duplicate key")
     expect_error("60f. 月份必須是 1 號", f"insert into public.growth_plans (household_id, month, quality_title) values ('{HID}','2027-01-05','x')", S, "check constraint")
 
+
+# ---------- Phase 4c（有執行 phase4c_gratitude.sql 才測） ----------
+code, has4c, _ = run("select count(*) from information_schema.tables where table_name='gratitude_entries'", None, None)
+if has4c == "1":
+    print("\n== Phase 4c 感謝紀錄 ==")
+    _, GR1, _ = ins("gratitude_entries", {"household_id": f"'{HID}'", "kind": "'jehovah'", "body": "'謝謝今天平安'", "entry_date": "'2026-12-12'"}, S)
+    _, GR2, _ = ins("gratitude_entries", {"household_id": f"'{HID}'", "kind": "'partner'", "visibility": "'shared'", "body": "'謝謝你幫我洗碗'", "entry_date": "'2026-12-12'"}, S)
+    expect_value("70. 「只有我」的感謝另一半看不到", f"select count(*) from public.gratitude_entries where id='{GR1}'", J, 0)
+    expect_value("70b. 分享的感謝另一半看得到", f"select count(*) from public.gratitude_entries where id='{GR2}'", J, 1)
+    run(f"update public.gratitude_entries set body='改掉' where id='{GR2}'", J)
+    expect_value("70c. 另一半不能修改你的感謝", f"select body from public.gratitude_entries where id='{GR2}'", S, "謝謝你幫我洗碗")
+    expect_value("70d. 其他家的人看不到", "select count(*) from public.gratitude_entries", X, 0)
+
 passed = sum(1 for _, ok in results if ok)
 print(f"\n{passed}/{len(results)} PASS")
 sys.exit(0 if passed == len(results) else 1)

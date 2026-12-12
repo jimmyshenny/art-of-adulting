@@ -2,11 +2,14 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import { toMessage } from '../../lib/errors'
 import {
+  GRATITUDE_COLUMNS,
   NOTE_COLUMNS,
   PLAN_COLUMNS,
   QUALITY_COLUMNS,
   RESOURCE_COLUMNS,
   SUGGESTED_QUALITIES,
+  type GratitudeEntry,
+  type GratitudeKind,
   type GrowthPlan,
   type Progress,
   type Quality,
@@ -26,19 +29,27 @@ export function useGrow(householdId: string | undefined) {
   const [resources, setResources] = useState<Resource[]>([])
   const [notes, setNotes] = useState<StudyNote[]>([])
   const [plans, setPlans] = useState<GrowthPlan[]>([])
+  const [gratitude, setGratitude] = useState<GratitudeEntry[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const timer = useRef<number | undefined>(undefined)
 
   const load = useCallback(async () => {
     if (!householdId) return
-    const [q, r, n, p] = await Promise.all([
+    const [q, r, n, p, g] = await Promise.all([
       supabase.from('qualities').select(QUALITY_COLUMNS).eq('household_id', householdId).order('position').order('title'),
       supabase.from('study_resources').select(RESOURCE_COLUMNS).eq('household_id', householdId).order('created_at', { ascending: false }),
       supabase.from('study_notes').select(NOTE_COLUMNS).eq('household_id', householdId).order('created_at', { ascending: false }).limit(300),
       supabase.from('growth_plans').select(PLAN_COLUMNS).eq('household_id', householdId).order('month', { ascending: false }).limit(60),
+      supabase
+        .from('gratitude_entries')
+        .select(GRATITUDE_COLUMNS)
+        .eq('household_id', householdId)
+        .order('entry_date', { ascending: false })
+        .order('created_at', { ascending: false })
+        .limit(300),
     ])
-    const err = q.error ?? r.error ?? n.error ?? p.error
+    const err = q.error ?? r.error ?? n.error ?? p.error ?? g.error
     if (err) {
       setError(toMessage(err))
       setLoading(false)
@@ -48,6 +59,7 @@ export function useGrow(householdId: string | undefined) {
     setResources((r.data ?? []) as Resource[])
     setNotes((n.data ?? []) as StudyNote[])
     setPlans((p.data ?? []) as GrowthPlan[])
+    setGratitude((g.data ?? []) as GratitudeEntry[])
     setError(null)
     setLoading(false)
   }, [householdId])
@@ -67,6 +79,7 @@ export function useGrow(householdId: string | undefined) {
       .channel(`grow:${householdId}`)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'study_notes', filter }, refresh)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'growth_plans', filter }, refresh)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'gratitude_entries', filter }, refresh)
       .subscribe()
     return () => {
       window.clearTimeout(timer.current)
@@ -85,6 +98,7 @@ export function useGrow(householdId: string | undefined) {
     resources,
     notes,
     plans,
+    gratitude,
     loading,
     error,
     reload: load,
@@ -111,6 +125,9 @@ export function useGrow(householdId: string | undefined) {
     reviewPlan: (id: string, progress: Progress, note: string | null) =>
       run(supabase.from('growth_plans').update({ review_progress: progress, review_note: note, reviewed_at: new Date().toISOString() }).eq('id', id)),
     removePlan: (id: string) => run(supabase.from('growth_plans').delete().eq('id', id)),
+    addGratitude: (kind: GratitudeKind, body: string, entryDate: string, visibility: Visibility) =>
+      run(supabase.from('gratitude_entries').insert({ household_id: householdId, kind, body, entry_date: entryDate, visibility })),
+    removeGratitude: (id: string) => run(supabase.from('gratitude_entries').delete().eq('id', id)),
   }
 }
 
