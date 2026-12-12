@@ -36,20 +36,27 @@ function cacheKey(url: URL, sub: string, headers: Headers): string {
   return `${KEY_HOST}/${sub}${url.pathname}${url.search}${url.search ? '&' : '?'}__accept=${encodeURIComponent(accept)}`
 }
 
+// token 過期又離線時，Authorization 裡拿不到使用者；改用裝置上存的登入者 id 讀快取（只讀不寫）
+let offlineUserId: string | null = null
+export function setOfflineUser(id: string | null) {
+  offlineUserId = id
+}
+
 export const cachingFetch: typeof fetch = async (input, init) => {
   const method = (init?.method ?? (input instanceof Request ? input.method : 'GET')).toUpperCase()
   const rawUrl = input instanceof Request ? input.url : String(input)
   const url = new URL(rawUrl)
   const headers = new Headers(init?.headers ?? (input instanceof Request ? input.headers : undefined))
   const sub = userIdFromAuth(headers)
-  const cacheable = method === 'GET' && url.pathname.startsWith('/rest/v1/') && !/policy_number/i.test(decodeURIComponent(url.search)) && !!sub && typeof caches !== 'undefined'
+  const readable = method === 'GET' && url.pathname.startsWith('/rest/v1/') && !/policy_number/i.test(decodeURIComponent(url.search)) && typeof caches !== 'undefined'
+  const owner = sub ?? offlineUserId
+  if (!readable || !owner) return fetch(input, init)
 
-  if (!cacheable) return fetch(input, init)
-
-  const key = cacheKey(url, sub!, headers)
+  const key = cacheKey(url, owner, headers)
   try {
     const res = await fetch(input, init)
-    if (res.ok) {
+    // 只有確定是這位使用者的回應才存（206 不能存進 Cache Storage）
+    if (res.status === 200 && sub) {
       setServed(false)
       const copy = res.clone()
       caches
@@ -73,6 +80,7 @@ export const cachingFetch: typeof fetch = async (input, init) => {
 
 export async function clearOfflineCache() {
   setServed(false)
+  offlineUserId = null
   try {
     await caches.delete(CACHE)
   } catch {

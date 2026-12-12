@@ -478,6 +478,20 @@ function RestoreCard() {
   )
 }
 
+function OfflineStatus() {
+  const [ready, setReady] = useState<boolean | null>(null)
+  useEffect(() => {
+    if (!('serviceWorker' in navigator)) return setReady(false)
+    navigator.serviceWorker.getRegistration().then((r) => setReady(!!r?.active && !!navigator.serviceWorker.controller)).catch(() => setReady(false))
+  }, [])
+  if (ready === null) return null
+  return (
+    <p className="text-center text-xs text-ink/55">
+      {ready ? '離線可看：已啟用，這台手機會保存最近看過的資料' : '離線可看：還沒啟用，請連上網路後完全關掉 App 再打開一次'}
+    </p>
+  )
+}
+
 function AccountCard() {
   const { user, signOut } = useAuth()
   const toast = useToast()
@@ -578,6 +592,7 @@ export function SettingsPage() {
         <ExportCard />
         <RestoreCard />
         <AccountCard />
+        <OfflineStatus />
       </div>
     </div>
   )

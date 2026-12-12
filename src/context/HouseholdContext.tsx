@@ -29,9 +29,9 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
   const [role, setRole] = useState<MemberRole | null>(null)
   const [members, setMembers] = useState<Member[]>([])
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (background = false) => {
     if (!user) return
-    setError(null)
+    if (!background) setError(null)
     try {
       const [profRes, memRes] = await Promise.all([
         supabase.from('profiles').select('id, display_name, avatar_url').eq('id', user.id).maybeSingle(),
@@ -76,7 +76,10 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
       )
       setStatus('ready')
     } catch (e) {
-      setError(toMessage(e))
+      // 背景重新整理失敗（例如離線）就保留目前畫面，不要整個變成錯誤頁
+      if (background) return
+      const offline = !navigator.onLine || /Failed to fetch|NetworkError|Load failed|network/i.test(String((e as Error)?.message ?? e))
+      setError(offline ? '目前沒有網路，這台手機也還沒存過資料。請連上網路打開一次 App，之後就能離線看了。' : toMessage(e))
       setStatus('error')
     }
   }, [user])
@@ -89,7 +92,7 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
   // 回到 App 時重新整理成員（例如另一半剛加入）
   useEffect(() => {
     const onVisible = () => {
-      if (document.visibilityState === 'visible') void load()
+      if (document.visibilityState === 'visible') void load(true)
     }
     document.addEventListener('visibilitychange', onVisible)
     return () => document.removeEventListener('visibilitychange', onVisible)
@@ -107,7 +110,7 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
   )
 
   return (
-    <HouseholdCtx.Provider value={{ status, error, profile, household, role, members, reload: load, nameOf }}>
+    <HouseholdCtx.Provider value={{ status, error, profile, household, role, members, reload: () => load(), nameOf }}>
       {children}
     </HouseholdCtx.Provider>
   )
