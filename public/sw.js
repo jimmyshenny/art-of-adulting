@@ -1,0 +1,71 @@
+// 離線可看：快取 App 本身（網頁、程式、圖示）。
+// 不處理任何 Supabase 請求——資料的離線快取由 App 內 offlineCache.ts 負責（依使用者分開、登出清除）。
+const SHELL = 'aoa-shell-v1'
+const SCOPE = new URL('./', self.location).pathname
+
+async function precache() {
+  const cache = await caches.open(SHELL)
+  const res = await fetch('./', { cache: 'no-store' })
+  if (!res.ok) return
+  const html = await res.clone().text()
+  await cache.put('./', res)
+  const urls = [...html.matchAll(/(?:src|href)="(\.\/[^"#?]+)"/g)].map((m) => m[1])
+  await Promise.all(urls.map((u) => cache.add(u).catch(() => undefined)))
+  // 刪掉舊版本的程式檔
+  const keep = new Set(urls.map((u) => new URL(u, self.location).href))
+  for (const req of await cache.keys()) {
+    if (req.url.includes('/assets/') && !keep.has(req.url)) await cache.delete(req)
+  }
+}
+
+self.addEventListener('install', (event) => {
+  event.waitUntil(precache().catch(() => undefined))
+  self.skipWaiting()
+})
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    (async () => {
+      for (const name of await caches.keys()) if (name.startsWith('aoa-shell-') && name !== SHELL) await caches.delete(name)
+      await self.clients.claim()
+    })(),
+  )
+})
+
+self.addEventListener('fetch', (event) => {
+  const req = event.request
+  if (req.method !== 'GET') return
+  const url = new URL(req.url)
+  if (url.origin !== self.location.origin || !url.pathname.startsWith(SCOPE)) return
+
+  if (req.mode === 'navigate') {
+    // 網頁：有網路就拿最新版，沒網路才用快取
+    event.respondWith(
+      fetch(req)
+        .then((res) => {
+          if (res.ok) {
+            const copy = res.clone()
+            caches.open(SHELL).then((c) => c.put('./', copy))
+          }
+          return res
+        })
+        .catch(async () => (await caches.match('./')) ?? Response.error()),
+    )
+    return
+  }
+
+  // 程式檔（檔名有版本號）與圖示：先用快取
+  event.respondWith(
+    caches.match(req).then(
+      (hit) =>
+        hit ??
+        fetch(req).then((res) => {
+          if (res.ok && url.pathname.includes('/assets/')) {
+            const copy = res.clone()
+            caches.open(SHELL).then((c) => c.put(req, copy))
+          }
+          return res
+        }),
+    ),
+  )
+})

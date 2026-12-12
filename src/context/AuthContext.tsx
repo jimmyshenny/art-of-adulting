@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
 import type { Session, User } from '@supabase/supabase-js'
-import { supabase } from '../lib/supabase'
+import { storedSession, supabase } from '../lib/supabase'
+import { clearOfflineCache } from '../lib/offlineCache'
 
 interface AuthState {
   loading: boolean
@@ -36,14 +37,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     let active = true
     supabase.auth.getSession().then(({ data }) => {
       if (!active) return
-      setSession(data.session)
+      // 離線時 token 過期無法更新：沿用這台裝置上存的登入狀態，只用來顯示離線資料
+      setSession(data.session ?? (navigator.onLine ? null : storedSession()))
       setLoading(false)
     })
     // 注意：這個 callback 裡不要呼叫其他 supabase 函式，避免死結
     const { data } = supabase.auth.onAuthStateChange((event, s) => {
-      setSession(s)
+      if (event === 'SIGNED_OUT') {
+        setSession(null)
+        setRecovery(false)
+        void clearOfflineCache()
+        return
+      }
+      setSession(s ?? (navigator.onLine ? null : storedSession()))
       if (event === 'PASSWORD_RECOVERY') setRecovery(true)
-      if (event === 'SIGNED_OUT') setRecovery(false)
     })
     // 清掉網址上的 token / 錯誤參數
     if (window.location.hash.includes('access_token') || window.location.hash.includes('error')) {
@@ -64,7 +71,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     linkError,
     clearLinkError: () => setLinkError(null),
     signOut: async () => {
-      await supabase.auth.signOut()
+      await supabase.auth.signOut().catch(() => undefined)
+      await clearOfflineCache()
     },
   }
   return <AuthCtx.Provider value={value}>{children}</AuthCtx.Provider>

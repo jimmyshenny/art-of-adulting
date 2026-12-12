@@ -5,6 +5,7 @@ import { Avatar, cx } from './ui'
 import { useHousehold } from '../context/HouseholdContext'
 import { SearchDialog } from './SearchDialog'
 import { setTabIntent } from '../lib/intent'
+import { onOfflineServed } from '../lib/offlineCache'
 
 export type View = 'home' | 'finances' | 'life' | 'cooking' | 'insurance' | 'grow' | 'settings'
 
@@ -46,6 +47,8 @@ export function useView(): [View, (v: View) => void] {
 
 function useOnline(): boolean {
   const [online, setOnline] = useState(() => navigator.onLine)
+  const [cached, setCached] = useState(false)
+  useEffect(() => onOfflineServed(setCached), [])
   useEffect(() => {
     const on = () => setOnline(true)
     const off = () => setOnline(false)
@@ -56,7 +59,7 @@ function useOnline(): boolean {
       window.removeEventListener('offline', off)
     }
   }, [])
-  return online
+  return online && !cached
 }
 
 export function Layout({ view, setView, onNavigate, children }: { view: View; setView: (v: View) => void; onNavigate: (v: View) => void; children: ReactNode }) {
@@ -135,8 +138,8 @@ export function Layout({ view, setView, onNavigate, children }: { view: View; se
         </header>
 
         {!online && (
-          <div className="flex items-center justify-center gap-2 bg-clay px-4 py-2 text-sm text-cream" role="status">
-            <WifiOff className="size-4" /> 目前沒有網路，變更可能無法儲存。
+          <div className="flex items-center justify-center gap-2 bg-wood px-4 py-2 text-center text-sm text-cream" role="status">
+            <WifiOff className="size-4 shrink-0" /> 離線中：顯示上次載入的資料，暫時不能新增或修改
           </div>
         )}
 
