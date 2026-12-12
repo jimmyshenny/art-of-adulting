@@ -518,7 +518,7 @@ function CategoriesCard() {
   const items = allItems(kind)
   void categoryVersion
 
-  async function act(fn: () => Promise<{ error: unknown } | void>, ok?: string) {
+  async function act(fn: () => PromiseLike<{ error: unknown } | void>, ok?: string) {
     if (!household) return
     setBusy(true)
     try {
@@ -534,8 +534,8 @@ function CategoriesCard() {
   }
 
   /** 內建分類第一次修改時建立設定，之後更新 */
-  const upsert = (it: CatItem, patch: { label?: string; hidden?: boolean; position?: number }) => {
-    if (it.setting) return supabase.from('category_settings').update(patch).eq('id', it.setting.id)
+  const upsert = async (it: CatItem, patch: { label?: string; hidden?: boolean; position?: number }): Promise<{ error: unknown }> => {
+    if (it.setting) return await supabase.from('category_settings').update(patch).eq('id', it.setting.id)
     return supabase.from('category_settings').insert({
       household_id: household!.id,
       kind,
