@@ -4,6 +4,7 @@ import { Brand } from './Brand'
 import { Avatar, cx } from './ui'
 import { useHousehold } from '../context/HouseholdContext'
 import { SearchDialog } from './SearchDialog'
+import { ActivityBell } from '../features/activity/ActivityBell'
 import { setTabIntent } from '../lib/intent'
 import { onOfflineServed } from '../lib/offlineCache'
 
@@ -66,6 +67,15 @@ export function Layout({ view, setView, onNavigate, children }: { view: View; se
   const { profile, household } = useHousehold()
   const online = useOnline()
   const [searching, setSearching] = useState(false)
+  // 鈴鐺只放一個：桌面在側邊欄、手機在上方列
+  const [wide, setWide] = useState(() => window.matchMedia?.('(min-width: 1024px)').matches ?? false)
+  useEffect(() => {
+    const m = window.matchMedia?.('(min-width: 1024px)')
+    if (!m) return
+    const on = () => setWide(m.matches)
+    m.addEventListener?.('change', on)
+    return () => m.removeEventListener?.('change', on)
+  }, [])
   const me = profile?.display_name || '我'
 
   return (
@@ -73,14 +83,17 @@ export function Layout({ view, setView, onNavigate, children }: { view: View; se
       {/* 桌面：側邊欄 */}
       <aside className="sticky top-0 hidden h-dvh w-72 shrink-0 flex-col border-r hairline bg-paper/60 px-7 py-9 lg:flex">
         <Brand size="sm" />
-        <button
-          type="button"
-          onClick={() => setSearching(true)}
-          data-tour="search"
-          className="mt-8 flex items-center gap-2 rounded-lg border border-ink/15 bg-cream px-3 py-2 text-left text-sm text-ink/60 hover:border-olive"
-        >
-          <Search className="size-4" /> 搜尋
-        </button>
+        <div className="mt-8 flex items-center gap-1">
+          <button
+            type="button"
+            onClick={() => setSearching(true)}
+            data-tour="search"
+            className="flex flex-1 items-center gap-2 rounded-lg border border-ink/15 bg-cream px-3 py-2 text-left text-sm text-ink/60 hover:border-olive"
+          >
+            <Search className="size-4" /> 搜尋
+          </button>
+          {wide && <ActivityBell onNavigate={onNavigate} />}
+        </div>
         <nav className="mt-8 flex flex-col gap-0.5" aria-label="主要功能">
           {NAV.map(({ view: v, label, zh, icon: Icon }, i) => {
             const active = view === v
@@ -125,9 +138,12 @@ export function Layout({ view, setView, onNavigate, children }: { view: View; se
         {/* 手機：上方列 */}
         <header className="pt-safe sticky top-0 z-30 border-b hairline bg-cream/90 backdrop-blur lg:hidden">
           <div className="flex h-14 items-center justify-between px-5">
-            <button type="button" onClick={() => setView('home')} className="font-serif text-[1.0625rem] font-semibold tracking-[0.12em]">
-              鳴日之心 家庭小窩
-            </button>
+            <div className="-ml-2.5 flex min-w-0 items-center gap-0.5">
+              {!wide && <ActivityBell onNavigate={onNavigate} />}
+              <button type="button" onClick={() => setView('home')} className="truncate font-serif text-[1.0625rem] font-semibold tracking-[0.12em]">
+                鳴日之心 家庭小窩
+              </button>
+            </div>
             <div className="-mr-1.5 flex items-center">
               <button type="button" data-tour="search" onClick={() => setSearching(true)} aria-label="搜尋" className="grid size-10 place-items-center text-ink/75">
                 <Search className="size-5" />

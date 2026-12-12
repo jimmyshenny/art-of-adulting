@@ -114,6 +114,14 @@ function buildSteps(me: string, partner: string | undefined, householdName: stri
       example: '目標：多 1 個聖經學生 · 今年在家辦 3 次交往',
     },
     { view: 'home', target: '[data-tour="search"]', title: '搜尋', body: '忘記記在哪裡？用放大鏡搜尋全部資料，點結果會直接跳過去。', example: '保險、全聯、耐心' },
+    {
+      view: 'home',
+      target: '[data-tour="bell"]',
+      optional: true,
+      title: '動態小鈴鐺',
+      body: '對方新增、修改或刪除「共同」的東西時，鈴鐺會出現紅點。點開就能看到是什麼，點一則會直接跳到那一頁。「只有我」的資料不會出現在這裡。',
+      example: 'Jimmy 買好了「牛奶 x2」· 5 分鐘前',
+    },
     { view: 'home', target: '[data-tour="nav-settings"]', title: '設定', body: '點這裡進設定。接下來看幾個重要的設定。' },
     { view: 'settings', target: '[data-tour="invite"]', optional: true, title: '邀請另一半', body: '按「產生邀請碼」，把連結傳給對方。每組 7 天內有效、只能用一次。' },
     {
