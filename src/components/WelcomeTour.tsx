@@ -187,6 +187,7 @@ export function WelcomeTour({ open, onClose, view, navigate }: { open: boolean; 
   const [i, setI] = useState(0)
   const [rect, setRect] = useState<DOMRect | null>(null)
   const [moving, setMoving] = useState(false)
+  const [lost, setLost] = useState(false) // 找不到目標：卡片放中間
   const dir = useRef(1)
   const target = useRef<HTMLElement | null>(null)
   const card = useRef<HTMLDivElement>(null)
@@ -218,6 +219,7 @@ export function WelcomeTour({ open, onClose, view, navigate }: { open: boolean; 
     let cancelled = false
     target.current = null
     setRect(null)
+    setLost(false)
     if (step.view && step.view !== view) {
       navigate(step.view)
       return // 換頁後 view 改變會再跑一次
@@ -232,24 +234,25 @@ export function WelcomeTour({ open, onClose, view, navigate }: { open: boolean; 
         target.current = el
         // 很高的區塊只亮上半部，說明卡片放在下面
         const tall = el.getBoundingClientRect().height > window.innerHeight * 0.4
-        if (tall) window.scrollBy({ top: el.getBoundingClientRect().top - 90, behavior: 'smooth' })
-        else el.scrollIntoView({ block: 'center', behavior: 'smooth' })
-        window.setTimeout(() => {
+        if (tall) window.scrollBy({ top: el.getBoundingClientRect().top - 90, behavior: 'auto' })
+        else el.scrollIntoView({ block: 'center', behavior: 'auto' })
+        requestAnimationFrame(() => {
           if (cancelled) return
           setRect(measure(el))
           setMoving(false)
-        }, 380)
+        })
         return
       }
       if (Date.now() - started > 2000) {
         setMoving(false)
+        setLost(true)
         // 找不到：可略過的就跳過，其他就放在畫面中間說明
         if (step.optional) setI((v) => Math.max(0, Math.min(steps.length - 1, v + dir.current)))
         return
       }
       window.setTimeout(tick, 100)
     }
-    window.setTimeout(tick, 120)
+    tick()
     return () => {
       cancelled = true
     }
@@ -287,6 +290,8 @@ export function WelcomeTour({ open, onClose, view, navigate }: { open: boolean; 
   }
 
   if (!open) return null
+  // 目標還在找、還沒量好位置時先不顯示卡片，避免跳來跳去
+  const ready = !moving && (!step.target || !!rect || lost)
 
   // 說明卡片位置：目標在下半部就放上面，反之放下面
   const cardW = Math.min(360, vp.w - 24)
@@ -307,18 +312,23 @@ export function WelcomeTour({ open, onClose, view, navigate }: { open: boolean; 
       <div className="absolute inset-0" />
       {rect ? (
         <div
-          className="tour-hole pointer-events-none fixed rounded-2xl transition-all duration-300 ease-out"
+          className="tour-hole pointer-events-none fixed rounded-2xl"
           style={{ left: rect.left - PAD, top: rect.top - PAD, width: rect.width + PAD * 2, height: rect.height + PAD * 2 }}
         />
       ) : (
         <div className="pointer-events-none fixed inset-0 bg-black/60" />
       )}
 
-      <div ref={card} className="fixed rounded-2xl bg-cream p-5 text-ink shadow-2xl transition-[top,left] duration-300 ease-out" style={cardStyle} aria-live="polite">
+      <div
+        ref={card}
+        key={i}
+        className={cx('fixed rounded-2xl bg-cream p-5 text-ink shadow-2xl', ready ? 'tour-card-in' : 'invisible')}
+        style={cardStyle}
+        aria-live="polite"
+      >
         <div className="mb-2 flex items-center justify-between">
           <p className="text-xs tabular-nums text-ink/55">
             {i + 1} / {steps.length}
-            {moving && ' · 移動中…'}
           </p>
           {!last && (
             <button type="button" onClick={finish} className="-mr-2 px-2 py-1 text-sm text-ink/55">
