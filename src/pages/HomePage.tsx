@@ -1,3 +1,4 @@
+import { HomeShopping } from '../features/life/HomeShopping'
 import { useGoals } from '../features/grow/useGoals'
 import { ProgressBar } from '../features/grow/GoalsTab'
 import { progressOf } from '../lib/goals'
@@ -150,8 +151,12 @@ export function HomePage({ setView }: { setView: (v: View) => void }) {
 
 
       <div className="grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] lg:gap-12">
-        {/* 待辦清單 */}
-        <TaskSection api={api} formOpen={formOpen} setFormOpen={setFormOpen} />
+        <div className="min-w-0 space-y-10">
+          {/* 待辦清單 */}
+          <TaskSection api={api} formOpen={formOpen} setFormOpen={setFormOpen} />
+          {/* 購買清單 */}
+          <HomeShopping onOpenAll={() => (setTabIntent('life', 'shopping'), setView('life'))} />
+        </div>
 
         <div className="min-w-0 space-y-10">
           {/* 接下來兩週 */}
