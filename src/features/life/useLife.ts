@@ -10,7 +10,7 @@ function useRealtime(table: string, householdId: string | undefined, onChange: (
   useEffect(() => {
     if (!householdId) return
     const channel = supabase
-      .channel(`${table}:${householdId}`)
+      .channel(`${table}:${householdId}:${Math.random().toString(36).slice(2, 8)}`)
       .on('postgres_changes', { event: '*', schema: 'public', table, filter: `household_id=eq.${householdId}` }, () => {
         window.clearTimeout(timer.current)
         timer.current = window.setTimeout(onChange, 250)

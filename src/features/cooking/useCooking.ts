@@ -181,7 +181,7 @@ export function useMealPlan(householdId: string | undefined, start: string) {
   useEffect(() => {
     if (!householdId) return
     const channel = supabase
-      .channel(`meal_plan:${householdId}:${start}`)
+      .channel(`meal_plan:${householdId}:${start}:${Math.random().toString(36).slice(2, 8)}`)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'meal_plan_items', filter: `household_id=eq.${householdId}` }, () => {
         window.clearTimeout(timer.current)
         timer.current = window.setTimeout(() => void load(), 250)

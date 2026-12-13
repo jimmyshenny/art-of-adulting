@@ -53,7 +53,7 @@ export function useTasks(householdId: string | undefined) {
   useEffect(() => {
     if (!householdId) return
     const channel = supabase
-      .channel(`household_tasks:${householdId}`)
+      .channel(`household_tasks:${householdId}:${Math.random().toString(36).slice(2, 8)}`)
       .on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'household_tasks', filter: `household_id=eq.${householdId}` },

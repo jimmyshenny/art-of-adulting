@@ -9,7 +9,7 @@ import { formatDateTime, formatShort, todayISO } from '../lib/dates'
 import { PROGRESS, type GratitudeKind, RESOURCE_KINDS, lines, monthName, monthStart, prevMonthStart, type GrowthPlan, type Progress, type Quality, type ResourceKind } from '../lib/grow'
 import type { Visibility } from '../lib/types'
 import { useGrow, type GrowApi } from '../features/grow/useGrow'
-import { takeTabIntent } from '../lib/intent'
+import { onIntent, takeTabIntent } from '../lib/intent'
 import { useMemories } from '../features/grow/useMemories'
 import { MemoriesTab } from '../features/grow/MemoriesTab'
 import { useGoals } from '../features/grow/useGoals'
@@ -918,6 +918,18 @@ export function GrowPage() {
   const [intent] = useState(() => takeTabIntent('grow', ['month', 'goals', 'thanks', 'memories', 'study', 'qualities', 'resources'] as const))
   const [tab, setTab] = useState<Tab>(intent === 'qualities' || intent === 'resources' ? 'study' : (intent ?? 'month'))
   const [study, setStudy] = useState<StudyTab>(intent === 'resources' ? 'resources' : 'qualities')
+  useEffect(
+    () =>
+      onIntent('grow', () => {
+        const t = takeTabIntent('grow', ['month', 'goals', 'thanks', 'memories', 'study', 'qualities', 'resources'] as const)
+        if (!t) return
+        if (t === 'qualities' || t === 'resources') {
+          setTab('study')
+          setStudy(t)
+        } else setTab(t)
+      }),
+    [],
+  )
   const [viewingId, setViewingId] = useState<string | null>(null)
   const [editing, setEditing] = useState<Quality | null>(null)
   const viewing = api.qualities.find((q) => q.id === viewingId) ?? null

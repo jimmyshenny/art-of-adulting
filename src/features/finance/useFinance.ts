@@ -87,7 +87,7 @@ export function useFinance(householdId: string | undefined, month: string) {
     }
     const filter = `household_id=eq.${householdId}`
     const channel = supabase
-      .channel(`finance:${householdId}:${month}`)
+      .channel(`finance:${householdId}:${month}:${Math.random().toString(36).slice(2, 8)}`)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'expenses', filter }, refresh)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'fixed_expenses', filter }, refresh)
       .subscribe()

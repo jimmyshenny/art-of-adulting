@@ -57,7 +57,7 @@ export function useMemories(householdId: string | undefined) {
     void load()
     if (!householdId) return
     const ch = supabase
-      .channel(`memories-${householdId}`)
+      .channel(`memories-${householdId}:${Math.random().toString(36).slice(2, 8)}`)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'anniversaries', filter: `household_id=eq.${householdId}` }, () => {
         window.clearTimeout(timer.current)
         timer.current = window.setTimeout(() => void load(), 400)

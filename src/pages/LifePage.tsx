@@ -9,7 +9,7 @@ import { labelOf } from '../lib/categoryLabels'
 import { allItems } from '../lib/categories'
 import { SHOP_CATEGORIES, splitQuantity, takeLifeIntent, type Note, type ShopCategory, type ShoppingItem } from '../lib/life'
 import { useNotes, useShopping } from '../features/life/useLife'
-import { takeTabIntent } from '../lib/intent'
+import { onIntent, takeTabIntent } from '../lib/intent'
 import { NoteForm } from '../features/life/NoteForm'
 import { TaskSection } from '../features/tasks/TaskList'
 import { useTasks } from '../features/tasks/useTasks'
@@ -18,7 +18,7 @@ type Tab = 'shopping' | 'tasks' | 'notes'
 
 /* ---------------- 採買清單 ---------------- */
 
-function ShoppingSection({ focus }: { focus: boolean }) {
+function ShoppingSection({ focus }: { focus: number }) {
   const { household, nameOf, categoryVersion } = useHousehold()
   const api = useShopping(household?.id)
   const toast = useToast()
@@ -31,7 +31,7 @@ function ShoppingSection({ focus }: { focus: boolean }) {
   const input = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
-    if (focus) input.current?.focus()
+    if (focus > 0) input.current?.focus()
   }, [focus])
 
   const toBuy = api.items.filter((i) => !i.is_bought)
@@ -215,11 +215,14 @@ function ShoppingSection({ focus }: { focus: boolean }) {
 
 /* ---------------- 筆記 ---------------- */
 
-function NotesSection({ openNew }: { openNew: boolean }) {
+function NotesSection({ openNew }: { openNew: number }) {
   const { household, nameOf } = useHousehold()
   const api = useNotes(household?.id)
   const [filter, setFilter] = useState<'all' | 'shared' | 'personal'>('all')
-  const [creating, setCreating] = useState(openNew)
+  const [creating, setCreating] = useState(openNew > 0)
+  useEffect(() => {
+    if (openNew > 0) setCreating(true)
+  }, [openNew])
   const [editing, setEditing] = useState<Note | null>(null)
 
   const list = api.notes.filter((n) => filter === 'all' || n.visibility === filter)
@@ -300,8 +303,32 @@ function TasksTab() {
 }
 
 export function LifePage() {
-  const [intent] = useState(takeLifeIntent)
-  const [tab, setTab] = useState<Tab>(() => takeTabIntent<Tab>('life', ['shopping', 'tasks', 'notes']) ?? (intent === 'note' ? 'notes' : 'shopping'))
+  const [first] = useState(() => ({ life: takeLifeIntent(), tab: takeTabIntent<Tab>('life', ['shopping', 'tasks', 'notes']) }))
+  const [tab, setTab] = useState<Tab>(first.tab ?? (first.life === 'note' ? 'notes' : 'shopping'))
+  const [focusShop, setFocusShop] = useState(first.life === 'grocery' ? 1 : 0)
+  const [newNote, setNewNote] = useState(first.life === 'note' ? 1 : 0)
+  // 分頁開過就一直留著，切回來不用重新載入
+  const [seen, setSeen] = useState<Set<Tab>>(() => new Set([tab]))
+  useEffect(() => setSeen((s) => (s.has(tab) ? s : new Set(s).add(tab))), [tab])
+
+  // 頁面一直開著：從首頁、搜尋、鈴鐺跳過來時切到指定分頁
+  useEffect(
+    () =>
+      onIntent('life', () => {
+        const life = takeLifeIntent()
+        const t = takeTabIntent<Tab>('life', ['shopping', 'tasks', 'notes'])
+        if (t) setTab(t)
+        if (life === 'grocery') {
+          setTab('shopping')
+          setFocusShop((n) => n + 1)
+        }
+        if (life === 'note') {
+          setTab('notes')
+          setNewNote((n) => n + 1)
+        }
+      }),
+    [],
+  )
 
   return (
     <div>
@@ -318,9 +345,21 @@ export function LifePage() {
           ]}
         />
       </div>
-      {tab === 'shopping' && <ShoppingSection focus={intent === 'grocery'} />}
-      {tab === 'tasks' && <TasksTab />}
-      {tab === 'notes' && <NotesSection openNew={intent === 'note'} />}
+      {seen.has('shopping') && (
+        <div hidden={tab !== 'shopping'}>
+          <ShoppingSection focus={focusShop} />
+        </div>
+      )}
+      {seen.has('tasks') && (
+        <div hidden={tab !== 'tasks'}>
+          <TasksTab />
+        </div>
+      )}
+      {seen.has('notes') && (
+        <div hidden={tab !== 'notes'}>
+          <NotesSection openNew={newNote} />
+        </div>
+      )}
       <p className="mt-10 text-xs text-ink/55">家庭重要資訊（聯絡人、重要日期、家電保固）會在之後的階段加入。</p>
     </div>
   )

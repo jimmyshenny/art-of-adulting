@@ -55,7 +55,7 @@ export function useGoals(householdId: string | undefined) {
       timer.current = window.setTimeout(() => void load(), 400)
     }
     const ch = supabase
-      .channel(`goals-${householdId}`)
+      .channel(`goals-${householdId}:${Math.random().toString(36).slice(2, 8)}`)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'goals', filter: `household_id=eq.${householdId}` }, later)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'goal_entries' }, later)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'goal_steps' }, later)

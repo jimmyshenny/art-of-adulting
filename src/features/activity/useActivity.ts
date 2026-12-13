@@ -53,7 +53,7 @@ export function useActivity(householdId: string | undefined, myId: string | unde
     void load()
     if (!householdId) return
     const ch = supabase
-      .channel(`activity-${householdId}`)
+      .channel(`activity-${householdId}:${Math.random().toString(36).slice(2, 8)}`)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'activity_log', filter: `household_id=eq.${householdId}` }, () => {
         window.clearTimeout(timer.current)
         timer.current = window.setTimeout(() => void load(), 500)

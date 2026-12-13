@@ -76,7 +76,7 @@ export function useGrow(householdId: string | undefined) {
     }
     const filter = `household_id=eq.${householdId}`
     const channel = supabase
-      .channel(`grow:${householdId}`)
+      .channel(`grow:${householdId}:${Math.random().toString(36).slice(2, 8)}`)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'study_notes', filter }, refresh)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'growth_plans', filter }, refresh)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'gratitude_entries', filter }, refresh)

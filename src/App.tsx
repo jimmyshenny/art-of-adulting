@@ -1,3 +1,4 @@
+import type { View } from './components/Layout'
 import { useEffect, useState } from 'react'
 import { Loader2 } from 'lucide-react'
 import { settleAutoPaymentsOnce } from './features/finance/useFinance'
@@ -29,6 +30,8 @@ function FullScreenLoading() {
   )
 }
 
+const ALL_VIEWS: View[] = ['home', 'finances', 'life', 'cooking', 'insurance', 'grow', 'settings']
+
 function SignedInApp() {
   const { status, error, reload, household } = useHousehold()
   const { signOut, user } = useAuth()
@@ -43,12 +46,16 @@ function SignedInApp() {
     return () => window.removeEventListener('aoa:tour', open)
   }, [])
   const [view, setView] = useView()
-  // 從搜尋跳頁時重新載入該頁，讓指定的分頁生效
-  const [nonce, setNonce] = useState(0)
-  const navigate = (v: typeof view) => {
-    setView(v)
-    setNonce((n) => n + 1)
-  }
+  // 頁面開過就一直留著（只是藏起來），切回來不用再轉圈等待
+  const [opened, setOpened] = useState<Set<View>>(() => new Set([view]))
+  useEffect(() => setOpened((s) => (s.has(view) ? s : new Set(s).add(view))), [view])
+  // 首頁載好之後，背景先把其他頁準備好
+  useEffect(() => {
+    if (status !== 'ready') return
+    const t = window.setTimeout(() => setOpened(new Set(ALL_VIEWS)), 2500)
+    return () => window.clearTimeout(t)
+  }, [status])
+  const navigate = (v: View) => setView(v)
 
   // 每天第一次打開時，把到期的自動扣款補記成支出
   useEffect(() => {
@@ -69,23 +76,27 @@ function SignedInApp() {
 
   return (
     <Layout view={view} setView={setView} onNavigate={navigate}>
-      <div key={nonce} className="contents">
-      {view === 'home' ? (
-        <HomePage setView={setView} />
-      ) : view === 'settings' ? (
-        <SettingsPage />
-      ) : view === 'finances' ? (
-        <FinancePage onNavigate={navigate} />
-      ) : view === 'life' ? (
-        <LifePage />
-      ) : view === 'cooking' ? (
-        <CookingPage />
-      ) : view === 'insurance' ? (
-        <InsurancePage />
-      ) : (
-        <GrowPage />
+      {ALL_VIEWS.map((v) =>
+        opened.has(v) ? (
+          <div key={v} hidden={view !== v}>
+            {v === 'home' ? (
+              <HomePage setView={setView} />
+            ) : v === 'settings' ? (
+              <SettingsPage />
+            ) : v === 'finances' ? (
+              <FinancePage onNavigate={navigate} />
+            ) : v === 'life' ? (
+              <LifePage />
+            ) : v === 'cooking' ? (
+              <CookingPage />
+            ) : v === 'insurance' ? (
+              <InsurancePage />
+            ) : (
+              <GrowPage />
+            )}
+          </div>
+        ) : null,
       )}
-      </div>
       <WelcomeTour open={tourOpen} onClose={() => setTourOpen(false)} view={view} navigate={navigate} />
     </Layout>
   )

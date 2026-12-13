@@ -66,6 +66,7 @@ export function setLifeIntent(i: LifeIntent) {
   } catch {
     /* ignore */
   }
+  window.dispatchEvent(new CustomEvent('aoa:intent', { detail: 'life' }))
 }
 export function takeLifeIntent(): LifeIntent | null {
   try {

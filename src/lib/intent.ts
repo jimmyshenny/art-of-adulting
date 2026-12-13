@@ -7,6 +7,18 @@ export function setTabIntent(view: string, tab: string) {
   } catch {
     /* ignore */
   }
+  notifyIntent(view)
+}
+
+/** 頁面一直保持開著，所以用事件通知它「有新的分頁要求」 */
+export function notifyIntent(view: string) {
+  window.dispatchEvent(new CustomEvent('aoa:intent', { detail: view }))
+}
+
+export function onIntent(view: string, fn: () => void): () => void {
+  const h = (e: Event) => (e as CustomEvent<string>).detail === view && fn()
+  window.addEventListener('aoa:intent', h)
+  return () => window.removeEventListener('aoa:intent', h)
 }
 
 export function takeTabIntent<T extends string>(view: string, allowed: readonly T[]): T | null {

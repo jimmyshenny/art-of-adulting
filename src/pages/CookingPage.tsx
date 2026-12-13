@@ -598,7 +598,12 @@ export function CookingPage() {
           ]}
         />
       </div>
-      {tab === 'plan' ? <WeekPlan recipesApi={recipesApi} /> : <RecipeLibrary api={recipesApi} />}
+      <div hidden={tab !== 'plan'}>
+        <WeekPlan recipesApi={recipesApi} />
+      </div>
+      <div hidden={tab !== 'recipes'}>
+        <RecipeLibrary api={recipesApi} />
+      </div>
     </div>
   )
 }
