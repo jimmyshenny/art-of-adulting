@@ -116,6 +116,15 @@ Deno.serve(async (req) => {
     ),
   )
   const sent = results.filter((r) => r.status === 'fulfilled').length
-  // 不在記錄裡印出任何金鑰或訂閱網址
-  return new Response(JSON.stringify({ sent, failed: results.length - sent }), { headers: { 'Content-Type': 'application/json' } })
+  // 失敗原因（只留狀態碼和簡短說明，不含金鑰或訂閱網址），方便除錯
+  const errors = results
+    .filter((r): r is PromiseRejectedResult => r.status === 'rejected')
+    .map((r) => {
+      const e = r.reason as { statusCode?: number; body?: string; message?: string }
+      return { status: e?.statusCode ?? null, reason: String(e?.body || e?.message || 'unknown').slice(0, 200) }
+    })
+  if (errors.length) console.log('push failed', JSON.stringify(errors))
+  return new Response(JSON.stringify({ sent, failed: errors.length, subscriptions: subs.length, errors, subject: SUBJECT.startsWith('mailto:') || SUBJECT.startsWith('https://') ? 'ok' : 'invalid' }), {
+    headers: { 'Content-Type': 'application/json' },
+  })
 })
