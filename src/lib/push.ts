@@ -48,7 +48,11 @@ export async function pushState(): Promise<PushState> {
   const reg = await registration()
   if (!reg) return 'unsupported'
   const sub = await reg.pushManager.getSubscription()
-  if (sub && Notification.permission === 'granted') return 'on'
+  if (sub && Notification.permission === 'granted') {
+    // 手機答應了，還要確認資料庫裡真的有這支手機，才算開啟
+    const { data } = await supabase.from('push_subscriptions').select('id').eq('endpoint', sub.endpoint).limit(1)
+    if (data && data.length) return 'on'
+  }
   return (await getPublicKey()) ? 'off' : 'not-configured'
 }
 
@@ -65,11 +69,13 @@ export async function enablePush(householdId: string): Promise<void> {
   const j = sub.toJSON() as { endpoint?: string; keys?: { p256dh?: string; auth?: string } }
   if (!j.endpoint || !j.keys?.p256dh || !j.keys?.auth) throw new Error('這支手機無法開啟通知。')
   const device = `${isIOS() ? 'iPhone' : navigator.platform || '裝置'}`.slice(0, 120)
+  // 先刪掉自己這支手機舊的紀錄（只刪得到自己的），再新增
+  await supabase.from('push_subscriptions').delete().eq('endpoint', j.endpoint)
   const { error } = await supabase
     .from('push_subscriptions')
-    .upsert({ household_id: householdId, endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth, device }, { onConflict: 'endpoint' })
+    .insert({ household_id: householdId, endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth, device })
   if (error) {
-    if (/row-level security/i.test(error.message)) throw new Error('這支手機已經被另一個帳號開啟通知了。')
+    if (error.code === '23505' || /duplicate key/i.test(error.message)) throw new Error('這支手機已經被另一個帳號開啟通知了，請那個帳號先關閉通知。')
     throw error
   }
 }
