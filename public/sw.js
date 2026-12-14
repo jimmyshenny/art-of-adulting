@@ -69,3 +69,43 @@ self.addEventListener('fetch', (event) => {
     ),
   )
 })
+
+// ---------------------------------------------------------------------
+// 推播通知：收到就顯示（iPhone 規定一定要顯示），點了打開對應的頁面
+// ---------------------------------------------------------------------
+self.addEventListener('push', (event) => {
+  let data = {}
+  try {
+    data = event.data ? event.data.json() : {}
+  } catch {
+    data = { title: '鳴日之心 家庭小窩', body: event.data ? event.data.text() : '' }
+  }
+  const title = data.title || '鳴日之心 家庭小窩'
+  event.waitUntil(
+    self.registration.showNotification(title, {
+      body: data.body || '',
+      tag: data.tag || undefined,
+      icon: './icon-v3-192.png',
+      badge: './icon-v3-192.png',
+      data: { url: data.url || './' },
+    }),
+  )
+})
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close()
+  const url = new URL((event.notification.data && event.notification.data.url) || './', self.location).href
+  event.waitUntil(
+    (async () => {
+      const list = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
+      for (const c of list) {
+        if (c.url.startsWith(new URL('./', self.location).href)) {
+          await c.focus()
+          c.postMessage({ type: 'open', url })
+          return
+        }
+      }
+      await self.clients.openWindow(url)
+    })(),
+  )
+})

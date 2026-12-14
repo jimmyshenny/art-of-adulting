@@ -364,6 +364,32 @@ if has9 == "1":
     run(f"delete from public.shopping_items where id='{SH1}'", S)
     expect_value("112. 刪除共同資料會留下動態", f"select count(*) from public.activity_log where row_id='{SH1}' and action='delete'", S, 1)
 
+# ---------- Phase 10（有執行 phase10_push.sql 才測） ----------
+code, has10, _ = run("select count(*) from information_schema.tables where table_name='push_subscriptions'", None, None)
+if has10 == "1":
+    print("\n== Phase 10 推播通知 ==")
+    ep_s = "https://push.example/s1"; ep_j = "https://push.example/j1"
+    _, PS, pserr = run(f"insert into public.push_subscriptions (household_id, endpoint, p256dh, auth) values ('{HID}','{ep_s}','{'a'*40}','{'b'*16}') returning id", S)
+    check("120. 可以開啟自己手機的通知", len(PS) == 36, pserr)
+    run(f"insert into public.push_subscriptions (household_id, endpoint, p256dh, auth) values ('{HID}','{ep_j}','{'c'*40}','{'d'*16}')", J)
+    expect_value("120b. 看不到對方的訂閱資料", "select count(*) from public.push_subscriptions", S, 1)
+    expect_value("120c. 其他家的人看不到", "select count(*) from public.push_subscriptions", X, 0)
+    expect_error("120d. 不能幫別人開通知（冒名）", f"insert into public.push_subscriptions (user_id, household_id, endpoint, p256dh, auth) values ('{J}','{HID}','https://push.example/x','{'a'*40}','{'b'*16}')", S, "permission denied")
+    expect_error("120e. 不能把通知訂到別人家", f"insert into public.push_subscriptions (household_id, endpoint, p256dh, auth) values ('{HID}','https://push.example/y','{'a'*40}','{'b'*16}')", X, "row-level security")
+    run(f"delete from public.push_subscriptions where endpoint='{ep_j}'", S)
+    expect_value("120f. 不能刪掉對方的通知", f"select count(*) from public.push_subscriptions where endpoint='{ep_j}'", None, 1, role=None)
+    expect_error("120g. 不能直接呼叫送通知的內部函式", "select public.push_send(array[auth.uid()], '{}'::jsonb)", S, "permission denied")
+    run("delete from net.calls", None, None)
+    ins("household_tasks", {"household_id": f"'{HID}'", "visibility": "'shared'", "title": "'推播測試'"}, S)
+    expect_value("121. 共同動態會通知對方的手機", f"select count(*) from net.calls where body->'subscriptions' @> '[{{\"endpoint\": \"{ep_j}\"}}]'", None, 1, role=None)
+    expect_value("121b. 不會通知做這件事的人自己", f"select count(*) from net.calls where body->'subscriptions' @> '[{{\"endpoint\": \"{ep_s}\"}}]'", None, 0, role=None)
+    expect_value("121c. 呼叫時附上密語", "select count(*) from net.calls where headers ? 'x-push-secret'", None, 1, role=None)
+    run("delete from net.calls", None, None)
+    ins("household_tasks", {"household_id": f"'{HID}'", "visibility": "'personal'", "title": "'私人推播'"}, S)
+    expect_value("121d. 個人資料不會發通知", "select count(*) from net.calls", None, 0, role=None)
+    expect_value("122. 測試通知只送給自己", "select public.push_test()", S, "t")
+    expect_value("122b. 測試通知的對象是自己的手機", f"select count(*) from net.calls where body->'subscriptions' @> '[{{\"endpoint\": \"{ep_s}\"}}]' and jsonb_array_length(body->'subscriptions') = 1", None, 1, role=None)
+
 passed = sum(1 for _, ok in results if ok)
 print(f"\n{passed}/{len(results)} PASS")
 sys.exit(0 if passed == len(results) else 1)

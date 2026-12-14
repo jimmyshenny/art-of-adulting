@@ -12,6 +12,7 @@ import { buildBackup, download, expensesCsv, lastExport, markExported } from '..
 import { categoryLabel } from '../lib/finance'
 import { allItems, CAT_KINDS, type CatItem, type CatKind } from '../lib/categories'
 import { FONT_SCALES, THEMES, readAppearance, saveAppearance, type Appearance } from '../lib/appearance'
+import { disablePush, enablePush, generateVapidKeys, pushState, sendTestPush, type PushState } from '../lib/push'
 import { planRestore, readBackupFile, runRestore, summarize, type BackupFile, type RestorePlan, type RestoreResult } from '../lib/restore'
 import { todayISO } from '../lib/dates'
 import { INVITATION_COLUMNS, type Invitation } from '../lib/types'
@@ -480,6 +481,106 @@ function RestoreCard() {
   )
 }
 
+function NotificationsCard() {
+  const { household } = useHousehold()
+  const toast = useToast()
+  const [state, setState] = useState<PushState | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [keys, setKeys] = useState<{ publicKey: string; privateKey: string } | null>(null)
+  const refresh = useCallback(() => void pushState().then(setState).catch(() => setState('unsupported')), [])
+  useEffect(refresh, [refresh])
+
+  async function run(fn: () => Promise<void>) {
+    setBusy(true)
+    try {
+      await fn()
+    } catch (e) {
+      toast(toMessage(e), 'error')
+    } finally {
+      setBusy(false)
+      refresh()
+    }
+  }
+
+  const copy = (t: string) =>
+    void navigator.clipboard
+      .writeText(t)
+      .then(() => toast('已複製'))
+      .catch(() => toast('無法複製，請長按選取', 'error'))
+
+  return (
+    <section data-tour="notify">
+      <SectionHeader eyebrow="Notifications" title="通知" />
+      {state === null ? null : state === 'on' ? (
+        <>
+          <p className="mb-4 text-sm text-ink/75">這支手機已開啟通知。對方新增、修改或刪除共同的東西時，會通知你。</p>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              variant="secondary"
+              loading={busy}
+              onClick={() =>
+                void run(async () => {
+                  const ok = await sendTestPush()
+                  toast(ok ? '已送出測試通知，幾秒內會收到' : '找不到這支手機的通知設定，請關閉再開啟一次', ok ? 'success' : 'error')
+                })
+              }
+            >
+              傳一則測試通知
+            </Button>
+            <Button variant="ghost" disabled={busy} onClick={() => void run(async () => (await disablePush(), toast('已關閉這支手機的通知')))}>
+              關閉通知
+            </Button>
+          </div>
+        </>
+      ) : state === 'off' ? (
+        <>
+          <p className="mb-4 text-sm text-ink/75">開啟後，對方新增、修改或刪除共同的東西時，這支手機會收到通知。每支手機要各自開啟。</p>
+          <Button loading={busy} onClick={() => household && void run(async () => (await enablePush(household.id), toast('通知已開啟')))}>
+            開啟通知
+          </Button>
+        </>
+      ) : state === 'needs-home-screen' ? (
+        <p className="text-sm leading-relaxed text-ink/75">
+          iPhone 要先把 App 加到主畫面才能收通知：用 Safari 按「分享」→「加入主畫面」，再從主畫面的圖示打開，回到這裡按「開啟通知」。
+        </p>
+      ) : state === 'denied' ? (
+        <p className="text-sm leading-relaxed text-ink/75">之前拒絕過通知。要開啟的話，請到 iPhone「設定 → 通知」，找到「鳴日之心 家庭小窩」打開「允許通知」。</p>
+      ) : state === 'unsupported' ? (
+        <p className="text-sm text-ink/75">這個瀏覽器不支援通知。iPhone 需要 iOS 16.4 以上，並從主畫面打開 App。</p>
+      ) : (
+        <>
+          <p className="mb-3 text-sm leading-relaxed text-ink/75">通知還沒設定好，需要先在 Supabase 完成一次設定。第一步是產生一組通知金鑰（只在這支手機上產生，不會傳到任何地方）。</p>
+          {!keys ? (
+            <Button variant="secondary" onClick={() => void generateVapidKeys().then(setKeys)}>
+              產生通知金鑰
+            </Button>
+          ) : (
+            <div className="space-y-3 rounded-xl border border-ink/15 bg-paper p-3.5 text-sm">
+              {[
+                { name: 'VAPID_PUBLIC_KEY', value: keys.publicKey, note: '公開金鑰' },
+                { name: 'VAPID_PRIVATE_KEY', value: keys.privateKey, note: '私密金鑰：只貼到 Supabase，不要傳給別人' },
+              ].map((k) => (
+                <div key={k.name}>
+                  <p className="text-xs text-ink/60">
+                    {k.name} · {k.note}
+                  </p>
+                  <div className="mt-1 flex items-center gap-2">
+                    <code className="min-w-0 flex-1 truncate rounded bg-cream px-2 py-1.5 text-xs">{k.value}</code>
+                    <Button variant="secondary" className="min-h-9 shrink-0 px-3" onClick={() => copy(k.value)}>
+                      <Copy className="size-3.5" /> 複製
+                    </Button>
+                  </div>
+                </div>
+              ))}
+              <p className="text-xs text-ink/60">兩個都貼到 Supabase → Edge Functions → Secrets 後，這組金鑰就不需要了。離開這頁就會消失。</p>
+            </div>
+          )}
+        </>
+      )}
+    </section>
+  )
+}
+
 function AppearanceCard() {
   const [a, setA] = useState<Appearance>(readAppearance)
   const update = (patch: Partial<Appearance>) => {
@@ -826,6 +927,7 @@ export function SettingsPage() {
             打開使用導覽
           </Button>
         </section>
+        <NotificationsCard />
         <AppearanceCard />
         <CategoriesCard />
         <ExportCard />

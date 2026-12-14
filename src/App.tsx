@@ -18,6 +18,7 @@ import { OnboardingPage } from './pages/OnboardingPage'
 import { ResetPasswordPage } from './pages/ResetPasswordPage'
 import { SettingsPage } from './pages/SettingsPage'
 import { WelcomeTour, hasSeenTour } from './components/WelcomeTour'
+import { setTabIntent } from './lib/intent'
 
 function FullScreenLoading() {
   return (
@@ -56,6 +57,31 @@ function SignedInApp() {
     return () => window.clearTimeout(t)
   }, [status])
   const navigate = (v: View) => setView(v)
+
+  // 點通知打開 App：網址帶 ?view=…&tab=…，或 App 已開著時由 Service Worker 通知
+  useEffect(() => {
+    const openUrl = (href: string) => {
+      try {
+        const u = new URL(href, window.location.href)
+        const v = u.searchParams.get('view') as View | null
+        const tab = u.searchParams.get('tab')
+        if (v && tab) setTabIntent(v, tab)
+        if (v && ALL_VIEWS.includes(v)) setView(v)
+      } catch {
+        /* ignore */
+      }
+    }
+    const first = new URL(window.location.href)
+    if (first.searchParams.get('tab')) {
+      openUrl(first.href)
+      first.searchParams.delete('tab')
+      window.history.replaceState(null, '', first.pathname + first.search)
+    }
+    const onMsg = (e: MessageEvent) => e.data?.type === 'open' && typeof e.data.url === 'string' && openUrl(e.data.url)
+    navigator.serviceWorker?.addEventListener('message', onMsg)
+    return () => navigator.serviceWorker?.removeEventListener('message', onMsg)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   // 每天第一次打開時，把到期的自動扣款補記成支出
   useEffect(() => {
