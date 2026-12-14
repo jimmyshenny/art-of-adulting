@@ -188,7 +188,8 @@ function ReviewCard({ plan, api, title }: { plan: GrowthPlan; api: GrowApi; titl
 
 function MonthTab({ api }: { api: GrowApi }) {
   const { user } = useAuth()
-  const { nameOf } = useHousehold()
+  const { nameOf, members } = useHousehold()
+  const partners = members.filter((m) => m.user_id !== user?.id)
   const [editing, setEditing] = useState(false)
   const [seeding, setSeeding] = useState(false)
   const toast = useToast()
@@ -207,7 +208,8 @@ function MonthTab({ api }: { api: GrowApi }) {
       {last && <ReviewCard plan={last} api={api} title={`${monthName(prev)}結束了`} />}
 
       <section aria-label="這個月">
-        <p className="eyebrow mb-3">{monthName(month)} · This month</p>
+        <p className="eyebrow mb-1">{monthName(month)} · This month</p>
+        <h2 className="mb-3 text-lg font-semibold">我的計畫</h2>
         {api.qualities.length === 0 && !current && (
           <div className="mb-5 rounded-xl border border-dashed border-ink/20 p-4 text-sm text-ink/75">
             特質庫還是空的，可以先加入建議的 10 個特質，再從裡面挑。
@@ -262,9 +264,19 @@ function MonthTab({ api }: { api: GrowApi }) {
 
       {reviewNow && current && <ReviewCard plan={current} api={api} title={`${monthName(month)}快結束了`} />}
 
-      {others.length > 0 && (
+      {(others.length > 0 || partners.length > 0) && (
         <section aria-label="另一半的計畫">
-          <p className="eyebrow mb-3">Together · 對方分享的</p>
+          <p className="eyebrow mb-1">Together</p>
+          <h2 className="mb-3 text-lg font-semibold">{partners.length === 1 ? `${nameOf(partners[0].user_id)} 的計畫` : '對方的計畫'}</h2>
+          {/* 每個人各寫一份：對方還沒寫（或設成只有自己看得到）時顯示提示 */}
+          {partners
+            .filter((m) => !others.some((p) => p.owner_id === m.user_id))
+            .map((m) => (
+              <div key={m.user_id} className="mb-3 rounded-xl border border-dashed border-ink/20 px-4 py-5 text-center">
+                <p className="text-[0.9375rem] text-ink/75">{nameOf(m.user_id)} 還沒寫這個月的計畫</p>
+                <p className="mt-1 text-xs text-ink/55">每個人用自己的帳號，在「成長 → 這個月」寫自己的一份。設成「只有我」的計畫這裡不會顯示。</p>
+              </div>
+            ))}
           <ul className="space-y-3">
             {others.map((p) => (
               <li key={p.id} className="rounded-xl border border-ink/10 bg-paper p-4">
