@@ -7,10 +7,24 @@
 // 部署時請關閉「Verify JWT」（改用上面的密語驗證）。
 import webpush from 'npm:web-push@3.6.7'
 
-const PUBLIC_KEY = Deno.env.get('VAPID_PUBLIC_KEY') ?? ''
-const PRIVATE_KEY = Deno.env.get('VAPID_PRIVATE_KEY') ?? ''
-const SUBJECT = Deno.env.get('VAPID_SUBJECT') ?? 'mailto:admin@example.com'
-const SECRET = Deno.env.get('PUSH_WEBHOOK_SECRET') ?? ''
+// 去掉複製時可能多出來的空白、換行、引號
+const clean = (v: string | undefined) => (v ?? '').trim().replace(/^["']|["']$/g, '').replace(/\s+/g, '')
+const PUBLIC_KEY = clean(Deno.env.get('VAPID_PUBLIC_KEY'))
+const PRIVATE_KEY = clean(Deno.env.get('VAPID_PRIVATE_KEY'))
+let SUBJECT = clean(Deno.env.get('VAPID_SUBJECT'))
+if (SUBJECT && !/^(mailto:|https:\/\/)/i.test(SUBJECT)) SUBJECT = SUBJECT.includes('@') ? `mailto:${SUBJECT}` : `https://${SUBJECT}`
+if (!SUBJECT) SUBJECT = 'mailto:admin@example.com'
+const SECRET = clean(Deno.env.get('PUSH_WEBHOOK_SECRET'))
+
+/** 檢查金鑰格式（不印出金鑰本身） */
+function checkKeys(): string | null {
+  const b64 = /^[A-Za-z0-9_-]+$/
+  if (!PUBLIC_KEY) return 'VAPID_PUBLIC_KEY 沒有設定'
+  if (!PRIVATE_KEY) return 'VAPID_PRIVATE_KEY 沒有設定'
+  if (!b64.test(PUBLIC_KEY) || PUBLIC_KEY.length < 85 || PUBLIC_KEY.length > 90) return `VAPID_PUBLIC_KEY 格式不對（長度 ${PUBLIC_KEY.length}，應該約 87）`
+  if (!b64.test(PRIVATE_KEY) || PRIVATE_KEY.length < 42 || PRIVATE_KEY.length > 45) return `VAPID_PRIVATE_KEY 格式不對（長度 ${PRIVATE_KEY.length}，應該約 43）`
+  return null
+}
 const APP_URL = 'https://jimmyshenny.github.io/art-of-adulting/'
 
 const cors = {
@@ -86,6 +100,15 @@ function timingSafeEqual(a: string, b: string) {
 }
 
 Deno.serve(async (req) => {
+  try {
+    return await handle(req)
+  } catch (e) {
+    console.log('send-push crashed', String((e as Error)?.message ?? e))
+    return Response.json({ ok: false, error: `send-push 發生錯誤：${String((e as Error)?.message ?? e).slice(0, 200)}` }, { status: 500 })
+  }
+})
+
+async function handle(req: Request): Promise<Response> {
   if (req.method === 'OPTIONS') return new Response(null, { headers: cors })
 
   if (req.method === 'GET') {
@@ -98,7 +121,8 @@ Deno.serve(async (req) => {
   if (!SECRET || !timingSafeEqual(req.headers.get('x-push-secret') ?? '', SECRET)) {
     return new Response('forbidden', { status: 403 })
   }
-  if (!PUBLIC_KEY || !PRIVATE_KEY) return new Response('vapid keys missing', { status: 500 })
+  const keyProblem = checkKeys()
+  if (keyProblem) return Response.json({ ok: false, error: keyProblem }, { status: 500 })
 
   let payload: { subscriptions?: { endpoint: string; p256dh: string; auth: string }[]; message?: Msg }
   try {
@@ -109,7 +133,11 @@ Deno.serve(async (req) => {
   const subs = (payload.subscriptions ?? []).filter((s) => typeof s?.endpoint === 'string' && s.endpoint.startsWith('https://')).slice(0, 20)
   const note = compose(payload.message ?? {})
 
-  webpush.setVapidDetails(SUBJECT, PUBLIC_KEY, PRIVATE_KEY)
+  try {
+    webpush.setVapidDetails(SUBJECT, PUBLIC_KEY, PRIVATE_KEY)
+  } catch (e) {
+    return Response.json({ ok: false, error: `金鑰或信箱設定有問題：${String((e as Error)?.message ?? e).slice(0, 200)}` }, { status: 500 })
+  }
   const results = await Promise.allSettled(
     subs.map((s) =>
       webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, JSON.stringify(note), { TTL: 60 * 60 * 24, urgency: 'normal' }),
@@ -127,4 +155,4 @@ Deno.serve(async (req) => {
   return new Response(JSON.stringify({ sent, failed: errors.length, subscriptions: subs.length, errors, subject: SUBJECT.startsWith('mailto:') || SUBJECT.startsWith('https://') ? 'ok' : 'invalid' }), {
     headers: { 'Content-Type': 'application/json' },
   })
-})
+}
