@@ -44,7 +44,11 @@ export function ActivityBell({ onNavigate, className }: { onNavigate: (v: View) 
     if (t.lifeTab) setTabIntent('life', t.lifeTab)
     if (t.growTab) setTabIntent('grow', t.growTab)
     setOpen(false)
-    if (a.action !== 'delete' && a.action !== 'unshare') onNavigate(t.view)
+    if (a.action !== 'delete' && a.action !== 'unshare') {
+      onNavigate(t.view)
+      // 公告：帶到設定頁的通知區塊
+      if (a.entity === 'notice') window.setTimeout(() => document.querySelector('[data-tour="notify"]')?.scrollIntoView({ block: 'start' }), 80)
+    }
   }
 
   // 依日期分組

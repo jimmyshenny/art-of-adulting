@@ -105,6 +105,7 @@ const ENTITY: Record<string, { label: string; view: View; lifeTab?: string; grow
   gratitude: { label: '感謝', view: 'grow', growTab: 'thanks' },
   plan: { label: '成長計畫', view: 'grow', growTab: 'month' },
   category: { label: '分類', view: 'settings' },
+  notice: { label: '公告', view: 'settings' },
 }
 
 export const activityTarget = (a: Activity) => ENTITY[a.entity] ?? { label: '資料', view: 'home' as View }
@@ -118,6 +119,8 @@ export function describe(a: Activity): { text: string; sub: string } {
   const sub = a.entity === 'meal' && a.detail ? a.detail.replace(/-/g, '/') : a.entity === 'gratitude' ? '' : (a.detail ?? '')
 
   switch (a.entity) {
+    case 'notice':
+      return { text: `傳來一則消息：${a.title ?? ''}`, sub: a.detail ?? '' }
     case 'goal_entry':
       return { text: `${a.detail?.startsWith('NT$') ? `存了 ${a.detail} 到` : '記錄了一次'}目標${q(title)}`, sub: '' }
     case 'photo':
