@@ -104,14 +104,22 @@ export function ActivityBell({ onNavigate, className }: { onNavigate: (v: View) 
                         {list.map((a) => {
                           const d = describe(a)
                           const isNew = a.created_at > seenAtOpen.current
-                          const name = nameOf(a.actor_id)
+                          const system = !a.actor_id
+                          const name = system ? '系統公告' : nameOf(a.actor_id)
                           return (
                             <li key={a.id}>
                               <button type="button" onClick={() => go(a)} className="flex w-full items-start gap-3 py-3 text-left">
-                                <Avatar name={name} size="sm" />
+                                {system ? (
+                                  <span className="grid size-8 shrink-0 place-items-center rounded-full bg-olive text-cream" aria-hidden>
+                                    <Bell className="size-4" />
+                                  </span>
+                                ) : (
+                                  <Avatar name={name} size="sm" />
+                                )}
                                 <div className="min-w-0 flex-1">
                                   <p className="text-[0.9375rem] leading-snug">
-                                    <span className="font-medium">{name}</span> {d.text}
+                                    <span className="font-medium">{name}</span>
+                                    {system ? <span className="block">{d.text}</span> : <> {d.text}</>}
                                   </p>
                                   <p className="mt-0.5 text-xs text-ink/55">
                                     {timeAgo(a.created_at)}
@@ -126,7 +134,7 @@ export function ActivityBell({ onNavigate, className }: { onNavigate: (v: View) 
                       </ul>
                     </section>
                   ))}
-                  <p className="pb-2 text-xs text-ink/50">只顯示對方對「共同」資料的變動，保留 30 天。</p>
+                  <p className="pb-2 text-xs text-ink/50">只顯示對方對「共同」資料的變動和系統公告，保留 30 天。</p>
                 </div>
               )}
             </div>

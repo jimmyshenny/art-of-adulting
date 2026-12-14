@@ -91,7 +91,8 @@ function compose(m: Msg): { title: string; body: string; url: string; tag: strin
   }
   const params = new URLSearchParams({ view: e.view })
   if (e.tab) params.set('tab', e.tab)
-  return { title: m.actor ?? '對方', body: text, url: `${APP_URL}?${params}`, tag: m.id ?? 'activity' }
+  const title = m.entity === 'notice' ? '鳴日之心 家庭小窩・系統公告' : (m.actor ?? '對方')
+  return { title, body: text, url: `${APP_URL}?${params}`, tag: m.id ?? 'activity' }
 }
 
 function timingSafeEqual(a: string, b: string) {

@@ -39,7 +39,8 @@ export function useActivity(householdId: string | undefined, myId: string | unde
       .from('activity_log')
       .select(COLUMNS)
       .eq('household_id', householdId)
-      .neq('actor_id', myId)
+      // 對方做的，加上系統公告（沒有作者）
+      .or(`actor_id.is.null,actor_id.neq.${myId}`)
       .order('created_at', { ascending: false })
       .limit(60)
     if (error) {
@@ -120,7 +121,7 @@ export function describe(a: Activity): { text: string; sub: string } {
 
   switch (a.entity) {
     case 'notice':
-      return { text: `傳來一則消息：${a.title ?? ''}`, sub: a.detail ?? '' }
+      return { text: a.title ?? '', sub: a.detail ?? '' }
     case 'goal_entry':
       return { text: `${a.detail?.startsWith('NT$') ? `存了 ${a.detail} 到` : '記錄了一次'}目標${q(title)}`, sub: '' }
     case 'photo':
