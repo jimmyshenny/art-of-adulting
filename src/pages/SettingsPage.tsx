@@ -12,6 +12,8 @@ import { buildBackup, download, expensesCsv, lastExport, markExported } from '..
 import { categoryLabel } from '../lib/finance'
 import { allItems, CAT_KINDS, type CatItem, type CatKind } from '../lib/categories'
 import { FONT_SCALES, THEMES, readAppearance, saveAppearance, type Appearance } from '../lib/appearance'
+import { useHomeHero, photoToDataUrl, type HeroLayout, type PhotoFocus } from '../features/home/useHomeHero'
+import { onIntent, takeTabIntent } from '../lib/intent'
 import { disablePush, enablePush, generateVapidKeys, pushState, sendTestPush, type PushState } from '../lib/push'
 import { planRestore, readBackupFile, runRestore, summarize, type BackupFile, type RestorePlan, type RestoreResult } from '../lib/restore'
 import { todayISO } from '../lib/dates'
@@ -481,6 +483,128 @@ function RestoreCard() {
   )
 }
 
+function HomeHeroCard() {
+  const { household } = useHousehold()
+  const toast = useToast()
+  const api = useHomeHero(household?.id)
+  const [text, setText] = useState('')
+  const [ref, setRef] = useState('')
+  const [busy, setBusy] = useState('')
+  const [synced, setSynced] = useState(false)
+  const fileRef = useRef<HTMLInputElement>(null)
+  if (api.loaded && !synced) {
+    setSynced(true)
+    setText(api.hero.verse_text)
+    setRef(api.hero.verse_ref ?? '')
+  }
+
+  async function run(label: string, fn: () => Promise<void>, ok: string) {
+    setBusy(label)
+    try {
+      await fn()
+      toast(ok)
+    } catch (e) {
+      toast(toMessage(e), 'error')
+    } finally {
+      setBusy('')
+    }
+  }
+
+  if (api.missing)
+    return (
+      <section data-tour="home-hero">
+        <SectionHeader eyebrow="Home" title="首頁照片與經文" />
+        <p className="text-sm text-ink/70">資料庫還沒更新：請先在 Supabase 執行 phase11_home.sql。</p>
+      </section>
+    )
+
+  const h = api.hero
+  const dirty = text.trim() !== h.verse_text || ref.trim() !== (h.verse_ref ?? '')
+  return (
+    <section data-tour="home-hero">
+      <SectionHeader eyebrow="Home" title="首頁照片與經文" />
+      <p className="mb-4 text-sm text-ink/75">首頁最上面的合照和經文，兩個人看到的一樣。</p>
+
+      <div className="space-y-5">
+        <div>
+          <p className="mb-2 text-sm font-medium text-ink/80">合照</p>
+          <div className="flex items-center gap-4">
+            <div className="size-24 shrink-0 overflow-hidden rounded-2xl bg-paper">
+              {h.photo && <img src={h.photo} alt="" className={cx('size-full object-cover', { top: 'object-top', center: 'object-center', bottom: 'object-bottom' }[h.photo_focus])} />}
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <input
+                ref={fileRef}
+                type="file"
+                accept="image/*"
+                className="hidden"
+                onChange={(e) => {
+                  const f = e.target.files?.[0]
+                  e.target.value = ''
+                  if (f) void run('photo', async () => api.save({ photo: await photoToDataUrl(f) }), '照片換好了')
+                }}
+              />
+              <Button variant="secondary" loading={busy === 'photo'} onClick={() => fileRef.current?.click()}>
+                {h.photo ? '換一張' : '選擇照片'}
+              </Button>
+              {h.photo && (
+                <Button variant="ghost" disabled={!!busy} onClick={() => void run('rm', () => api.save({ photo: null }), '已移除照片')}>
+                  移除
+                </Button>
+              )}
+            </div>
+          </div>
+          {h.photo && (
+            <div className="mt-3">
+              <p className="mb-1.5 text-xs text-ink/60">照片顯示哪個部分</p>
+              <Segmented<PhotoFocus>
+                label="照片顯示哪個部分"
+                value={h.photo_focus}
+                onChange={(v) => void run('focus', () => api.save({ photo_focus: v }), '已調整')}
+                options={[
+                  { value: 'top', label: '上面' },
+                  { value: 'center', label: '中間' },
+                  { value: 'bottom', label: '下面' },
+                ]}
+              />
+            </div>
+          )}
+          <p className="mt-2 text-xs text-ink/55">照片會先在手機上縮小，也會去掉拍攝地點等資訊。</p>
+        </div>
+
+        <div>
+          <p className="mb-2 text-sm font-medium text-ink/80">樣式</p>
+          <Segmented<HeroLayout>
+            label="樣式"
+            value={h.layout}
+            onChange={(v) => void run('layout', () => api.save({ layout: v }), '樣式已更換')}
+            options={[
+              { value: 'split', label: '左右並排' },
+              { value: 'overlay', label: '照片滿版' },
+            ]}
+          />
+          <p className="mt-1.5 text-xs text-ink/55">{h.layout === 'split' ? '左邊照片、右邊經文。' : '照片佔滿整張卡片，經文用白字疊在照片下方。'}</p>
+        </div>
+
+        <form
+          className="space-y-3"
+          onSubmit={(e) => {
+            e.preventDefault()
+            if (!text.trim()) return toast('請輸入經文', 'error')
+            void run('verse', () => api.save({ verse_text: text.trim().slice(0, 120), verse_ref: ref.trim().slice(0, 40) || null }), '經文已更新')
+          }}
+        >
+          <Field label="經文" value={text} onChange={(e) => setText(e.target.value)} maxLength={120} placeholder="愛是永恆的" />
+          <Field label="出處" value={ref} onChange={(e) => setRef(e.target.value)} maxLength={40} placeholder="林前13:8" />
+          <Button type="submit" variant="secondary" loading={busy === 'verse'} disabled={!dirty}>
+            儲存經文
+          </Button>
+        </form>
+      </div>
+    </section>
+  )
+}
+
 function NotificationsCard() {
   const { household } = useHousehold()
   const toast = useToast()
@@ -913,6 +1037,14 @@ function AccountCard() {
 }
 
 export function SettingsPage() {
+  // 從首頁點「放一張合照」過來時，捲到首頁照片的設定
+  useEffect(() => {
+    const go = () => {
+      if (takeTabIntent('settings', ['home-hero'] as const)) window.setTimeout(() => document.querySelector('[data-tour="home-hero"]')?.scrollIntoView({ block: 'start' }), 80)
+    }
+    go()
+    return onIntent('settings', go)
+  }, [])
   return (
     <div>
       <h1 className="sr-only">帳號與家庭</h1>
@@ -927,6 +1059,7 @@ export function SettingsPage() {
             打開使用導覽
           </Button>
         </section>
+        <HomeHeroCard />
         <NotificationsCard />
         <AppearanceCard />
         <CategoriesCard />

@@ -57,7 +57,7 @@
 ## C2. 本機模擬測試（2026/12/11，Phase 1 ~ 4）
 
 用 PostgreSQL 16 模擬 Supabase 的 `auth.uid()`、`anon`、`authenticated` 角色，實際執行 phase1.sql 與 phase2a_finances.sql，
-再用 4 個假帳號（Shenny、Jimmy、其他家的人、新帳號）測試：**163/163 PASS**。
+再用 4 個假帳號（Shenny、Jimmy、其他家的人、新帳號）測試：**173/173 PASS**。
 測試程式：`supabase/tests/security_tests.py`。
 
 涵蓋：個人支出／待辦／固定支出／預算互相看不到、未登入讀不到、其他家讀不到也寫不進、改 ID 改不到、
@@ -123,3 +123,8 @@
 - VAPID 私密金鑰只存在 Edge Function Secrets；由使用者在自己的手機上用 WebCrypto 產生，不經過任何伺服器。網站只會拿到公開金鑰。
 - 通知內容只有「誰、做了什麼、標題」，與小鈴鐺相同；鎖定畫面會顯示這些文字。
 - 已測試（本機模擬 Vault 與 pg_net）：訂閱權限隔離、不能冒名、共同動態通知對方、不通知自己、附密語、個人資料不通知、測試通知只送自己、內部函式無法直接呼叫。
+
+## 首頁合照與經文（Phase 11）
+
+- `household_home` 每個家庭一筆，只有家庭成員能讀寫；不能搬到別的家，會記錄是誰改的。
+- 照片在手機上縮成 JPEG（去掉 EXIF/GPS）後以 data URL 存入，資料庫限制只接受 `data:image/jpeg;base64,` 且大小上限約 450KB，不接受外部網址。

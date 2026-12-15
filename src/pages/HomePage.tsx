@@ -1,10 +1,12 @@
+import { HomeHero } from '../features/home/HomeHero'
+import { useHomeHero } from '../features/home/useHomeHero'
 import { HomeShopping } from '../features/life/HomeShopping'
 import { useGoals } from '../features/grow/useGoals'
 import { ProgressBar } from '../features/grow/GoalsTab'
 import { progressOf } from '../lib/goals'
 import { supabase } from '../lib/supabase'
 import { setTabIntent } from '../lib/intent'
-import { ANNIVERSARY_COLUMNS, sortUpcoming, yearsText, type Anniversary, type Upcoming } from '../lib/memories'
+import { ANNIVERSARY_COLUMNS, sortUpcoming, type Anniversary, type Upcoming } from '../lib/memories'
 import { useEffect, useMemo, useState } from 'react'
 import { CalendarClock, ChevronRight, CookingPot, NotebookPen, Plus, Receipt, ShoppingBasket, Sprout, Wallet } from 'lucide-react'
 import { SectionHeader, cx } from '../components/ui'
@@ -49,6 +51,7 @@ export function HomePage({ setView }: { setView: (v: View) => void }) {
   const mealPlan = useMealPlan(household?.id, weekStart())
   const recipes = useRecipes(household?.id)
   const soon = useSoonAnniversaries(household?.id)
+  const heroApi = useHomeHero(household?.id)
   const goalsApi = useGoals(household?.id)
   // 首頁只放共同、進行中的前 2 個目標（還沒完成的優先）
   const homeGoals = useMemo(
@@ -123,31 +126,12 @@ export function HomePage({ setView }: { setView: (v: View) => void }) {
         </button>
       )}
 
-      {soon.length > 0 && (
-        <section aria-label="紀念日倒數" className="space-y-2">
-          {soon.slice(0, 2).map(({ a, u }) => (
-            <button
-              key={a.id}
-              type="button"
-              onClick={() => (setTabIntent('grow', 'memories'), setView('grow'))}
-              className="flex w-full items-center gap-4 rounded-2xl bg-olive px-5 py-4 text-left text-cream"
-            >
-              <span className="text-center leading-none">
-                <span className="block text-3xl font-semibold tabular-nums">{u.days === 0 ? '今天' : u.days}</span>
-                {u.days > 0 && <span className="text-xs opacity-80">天後</span>}
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-base font-medium">{a.title}</span>
-                <span className="block text-xs opacity-80">
-                  {u.date.replace(/-/g, '/')}
-                  {yearsText(a.kind, u.years) && ` · ${yearsText(a.kind, u.years)}`}
-                </span>
-              </span>
-              <ChevronRight className="size-4 shrink-0 opacity-80" />
-            </button>
-          ))}
-        </section>
-      )}
+      <HomeHero
+        api={heroApi}
+        soon={soon}
+        onOpenSettings={() => (setTabIntent('settings', 'home-hero'), setView('settings'))}
+        onOpenMemories={() => (setTabIntent('grow', 'memories'), setView('grow'))}
+      />
 
 
       <div className="grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] lg:gap-12">

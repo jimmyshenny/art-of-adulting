@@ -390,6 +390,43 @@ if has10 == "1":
     expect_value("122. 測試通知只送給自己", "select public.push_test()", S, "t")
     expect_value("122b. 測試通知的對象是自己的手機", f"select count(*) from net.calls where body->'subscriptions' @> '[{{\"endpoint\": \"{ep_s}\"}}]' and jsonb_array_length(body->'subscriptions') = 1", None, 1, role=None)
 
+# ---------- Phase 11（有執行 phase11_notice.sql 才測） ----------
+code, has11, _ = run("select count(*) from pg_proc where proname='post_notice'", None, None)
+if has11 == "1":
+    print("\n== Phase 11 系統公告 ==")
+    code, N1, err = run("select public.post_notice('測試公告', '補充')", S)
+    check("130. 家庭建立者可以發系統公告", len(N1) == 36, err)
+    expect_value("130b. 公告不記作者", f"select actor_id is null from public.activity_log where id='{N1}'", None, "t", role=None)
+    expect_value("130c. 另一半看得到公告", f"select count(*) from public.activity_log where id='{N1}'", J, 1)
+    expect_error("130d. 一般成員不能發公告", "select public.post_notice('x')", J, "只有家庭建立者")
+    expect_error("130f. 空白公告會被擋", "select public.post_notice('   ')", S, "1～120")
+    run(f"select public.delete_notice('{N1}')", J)
+    expect_value("131. 一般成員刪不掉公告", f"select count(*) from public.activity_log where id='{N1}'", None, 1, role=None)
+    run(f"select public.delete_notice('{N1}')", X)
+    expect_value("131b. 其他家的人刪不掉公告", f"select count(*) from public.activity_log where id='{N1}'", None, 1, role=None)
+    run(f"select public.delete_notice('{N1}')", S)
+    expect_value("131c. 建立者可以刪公告", f"select count(*) from public.activity_log where id='{N1}'", None, 0, role=None)
+    for _ in range(10): run("select public.post_notice('連發')", S)
+    expect_error("132. 一天最多 10 則", "select public.post_notice('第 11 則')", S, "10 則")
+
+# ---------- Phase 11（有執行 phase11_home.sql 才測） ----------
+code, has11, _ = run("select count(*) from information_schema.tables where table_name='household_home'", None, None)
+if has11 == "1":
+    print("\n== Phase 11 首頁合照與經文 ==")
+    code, _, err = run(f"insert into public.household_home (household_id, verse_text, verse_ref) values ('{HID}','愛是永恆的','林前13:8')", S)
+    check("130. 可以設定自己家的首頁經文", code == 0, err)
+    expect_value("130b. 另一半看得到", f"select verse_ref from public.household_home where household_id='{HID}'", J, "林前13:8")
+    run(f"update public.household_home set verse_text='彼此相愛' where household_id='{HID}'", J)
+    expect_value("130c. 另一半也可以改", f"select verse_text from public.household_home where household_id='{HID}'", S, "彼此相愛")
+    expect_value("130d. 會記下是誰改的", f"select updated_by from public.household_home where household_id='{HID}'", None, J, role=None)
+    expect_value("130e. 其他家的人看不到", "select count(*) from public.household_home", X, 0)
+    run(f"update public.household_home set verse_text='hack' where household_id='{HID}'", X)
+    expect_value("130f. 其他家的人改不了", f"select verse_text from public.household_home where household_id='{HID}'", None, "彼此相愛", role=None)
+    expect_error("130g. 不能設定別人家的首頁", f"insert into public.household_home (household_id) values ('{HID}')", X, "row-level security")
+    expect_error("130h. 照片只接受 JPEG 資料", f"update public.household_home set photo='https://evil.example/x.jpg' where household_id='{HID}'", S, "check constraint")
+    expect_error("130i. 照片太大會被擋", f"update public.household_home set photo='data:image/jpeg;base64,' || repeat('A', 460000) where household_id='{HID}'", S, "check constraint")
+    expect_error("130j. 不能搬到別的家", f"update public.household_home set household_id='{HIDX}' where household_id='{HID}'", S, "permission denied")
+
 passed = sum(1 for _, ok in results if ok)
 print(f"\n{passed}/{len(results)} PASS")
 sys.exit(0 if passed == len(results) else 1)
