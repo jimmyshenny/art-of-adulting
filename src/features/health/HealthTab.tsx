@@ -46,6 +46,7 @@ function HealthForm({
   onSubmit,
   onDelete,
   extra,
+  submitLabel = '儲存',
 }: {
   open: boolean
   title: string
@@ -55,6 +56,7 @@ function HealthForm({
   onSubmit: (v: Values) => Promise<void>
   onDelete?: () => Promise<void>
   extra?: (v: Values, set: (k: string, val: string | boolean) => void) => ReactNode
+  submitLabel?: string
 }) {
   const toast = useToast()
   const [v, setV] = useState<Values>(initial)
@@ -132,7 +134,7 @@ function HealthForm({
               取消
             </Button>
             <Button type="submit" form="health-form" loading={saving}>
-              儲存
+              {submitLabel}
             </Button>
           </>
         }
@@ -207,6 +209,7 @@ type FormState =
   | { kind: 'med'; item: Medication | null }
   | { kind: 'visit'; item: HealthVisit | null }
   | { kind: 'checkup'; item: HealthCheckup | null }
+  | { kind: 'done'; item: HealthCheckup }
   | null
 
 export function HealthTab({ api }: { api: HealthApi }) {
@@ -216,6 +219,7 @@ export function HealthTab({ api }: { api: HealthApi }) {
   const [who, setWho] = useState<string>(user?.id ?? '')
   const [form, setForm] = useState<FormState>(null)
   const [viewVisit, setViewVisit] = useState<HealthVisit | null>(null)
+  const [viewCheckupId, setViewCheckupId] = useState<string | null>(null)
   const [showPastMeds, setShowPastMeds] = useState(false)
   const mine = who === user?.id
   const today = todayISO()
@@ -226,6 +230,8 @@ export function HealthTab({ api }: { api: HealthApi }) {
   const pastMeds = meds.filter((m) => !isActiveMed(m, today))
   const visits = api.visits.filter((v) => v.owner_id === who)
   const checkups = api.checkups.filter((c) => c.owner_id === who)
+  const historyOf = (id: string) => api.visits.filter((v) => v.checkup_id === id)
+  const viewCheckup = api.checkups.find((c) => c.id === viewCheckupId) ?? null
 
   if (api.missing) return <ErrorState message="資料庫還沒更新：請先在 Supabase 執行 phase12_health.sql。" />
   if (api.loading) return <LoadingBlock />
@@ -233,14 +239,8 @@ export function HealthTab({ api }: { api: HealthApi }) {
 
   const people = [...members].sort((a) => (a.user_id === user?.id ? -1 : 1))
 
-  async function markDone(c: HealthCheckup) {
-    try {
-      await api.save('health_checkups', { last_date: today, next_due: c.interval_months ? addMonthsISO(today, c.interval_months) : null }, c.id)
-      toast(c.interval_months ? `已記錄，下次是 ${formatShort(addMonthsISO(today, c.interval_months))}` : '已記錄')
-    } catch (e) {
-      toast(toMessage(e), 'error')
-    }
-  }
+  /** 打開看診紀錄：自己的可以編輯，對方的只能看 */
+  const openVisit = (v: HealthVisit) => (mine ? setForm({ kind: 'visit', item: v }) : setViewVisit(v))
 
   const addBtn = (onClick: () => void, label = '新增') =>
     mine ? (
@@ -341,7 +341,7 @@ export function HealthTab({ api }: { api: HealthApi }) {
               const d = dueLabel(c.next_due, today)
               return (
                 <li key={c.id} className="flex items-center gap-3 py-2.5">
-                  <button type="button" disabled={!mine} onClick={() => setForm({ kind: 'checkup', item: c })} className="min-w-0 flex-1 text-left disabled:cursor-default">
+                  <button type="button" onClick={() => setViewCheckupId(c.id)} className="min-w-0 flex-1 text-left">
                     <p className="text-[0.9375rem] font-medium">
                       {c.title}
                       <PersonalTag v={c.visibility} />
@@ -350,10 +350,11 @@ export function HealthTab({ api }: { api: HealthApi }) {
                       {c.next_due ? `下次 ${formatShort(c.next_due)} · ` : ''}
                       <span className={cx(d.tone === 'late' && 'text-clay', d.tone === 'soon' && 'font-medium text-olive')}>{d.text}</span>
                       {c.last_date && ` · 上次 ${formatShort(c.last_date)}`}
+                      {historyOf(c.id).length > 0 && ` · ${historyOf(c.id).length} 次紀錄`}
                     </p>
                   </button>
                   {mine && (
-                    <Button variant="secondary" onClick={() => void markDone(c)} className="min-h-9! shrink-0 px-3">
+                    <Button variant="secondary" onClick={() => setForm({ kind: 'done', item: c })} className="min-h-9! shrink-0 px-3">
                       <Check className="size-4" /> 做完了
                     </Button>
                   )}
@@ -372,7 +373,7 @@ export function HealthTab({ api }: { api: HealthApi }) {
           <ul className="divide-y divide-ink/10 border-y hairline">
             {visits.map((v) => (
               <li key={v.id}>
-                <button type="button" onClick={() => (mine ? setForm({ kind: 'visit', item: v }) : setViewVisit(v))} className="block w-full py-2.5 text-left">
+                <button type="button" onClick={() => openVisit(v)} className="block w-full py-2.5 text-left">
                   <p className="text-xs text-ink/60">
                     {formatShort(v.visit_date)} {v.visit_date.slice(0, 4) !== today.slice(0, 4) && v.visit_date.slice(0, 4)}
                     {(v.clinic || v.department) && ` · ${[v.clinic, v.department].filter(Boolean).join(' ')}`}
@@ -382,6 +383,7 @@ export function HealthTab({ api }: { api: HealthApi }) {
                     <PersonalTag v={v.visibility} />
                   </p>
                   <div className="mt-1 flex flex-wrap gap-1.5">
+                    {v.checkup_id && <Badge tone="neutral">定期檢查</Badge>}
                     {v.next_visit && v.next_visit >= today && <Badge tone="shared">回診 {formatShort(v.next_visit)}</Badge>}
                     {v.claimable && <Badge tone="personal">可申請理賠</Badge>}
                   </div>
@@ -556,6 +558,135 @@ export function HealthTab({ api }: { api: HealthApi }) {
         }}
         onDelete={form?.kind === 'checkup' && form.item ? () => api.remove('health_checkups', (form.item as HealthCheckup).id) : undefined}
       />
+
+      {/* 做完定期檢查：留一筆紀錄 */}
+      <HealthForm
+        open={form?.kind === 'done'}
+        title={form?.kind === 'done' ? `${form.item.title}・做完了` : ''}
+        submitLabel="記錄"
+        fields={[
+          { key: 'visit_date', label: '檢查日期', type: 'date', required: true, half: true },
+          { key: 'cost', label: '費用', type: 'number', half: true, placeholder: '例如 150' },
+          { key: 'clinic', label: '診所／醫院', type: 'text', max: 80 },
+          { key: 'doctor_notes', label: '結果／醫生怎麼說', type: 'textarea', max: 1000, rows: 3, placeholder: '例如：牙齦有點發炎，記得用牙線' },
+          { key: 'claimable', label: '可以申請保險理賠', type: 'checkbox' },
+          { key: 'next_due', label: '下次（不填會自動算）', type: 'date' },
+        ]}
+        initial={(() => {
+          const c = form?.kind === 'done' ? form.item : null
+          const last = c ? historyOf(c.id)[0] : undefined
+          return { visit_date: today, cost: '', clinic: last?.clinic ?? '', doctor_notes: '', next_due: '', claimable: false, visibility: c?.visibility ?? 'shared' }
+        })()}
+        extra={(v) => {
+          const c = form?.kind === 'done' ? form.item : null
+          const d = typeof v.visit_date === 'string' ? v.visit_date : ''
+          if (!c?.interval_months || !d || s(v.next_due)) return null
+          return <p className="-mt-2 text-xs text-ink/60">下次會排在 {formatShort(addMonthsISO(d, c.interval_months))}（每 {c.interval_months} 個月）</p>
+        }}
+        onClose={() => setForm(null)}
+        onSubmit={async (v) => {
+          if (form?.kind !== 'done') return
+          const c = form.item
+          const date = s(v.visit_date) ?? today
+          const cost = n(v.cost)
+          await api.save(
+            'health_visits',
+            {
+              visit_date: date,
+              cost,
+              clinic: s(v.clinic),
+              reason: c.title,
+              doctor_notes: s(v.doctor_notes),
+              claimable: !!v.claimable,
+              visibility: v.visibility,
+              ...(api.linked ? { checkup_id: c.id } : {}),
+            },
+            undefined,
+            false,
+          )
+          // 補記以前的檢查時，不要把「上次」往回改
+          const last = c.last_date && c.last_date > date ? c.last_date : date
+          const next = s(v.next_due) ?? (c.interval_months ? addMonthsISO(last, c.interval_months) : c.next_due)
+          await api.save('health_checkups', { last_date: last, next_due: next }, c.id)
+          toast(next ? `已記錄，下次是 ${formatShort(next)}` : '已記錄')
+        }}
+      />
+
+      {/* 定期檢查：歷次紀錄 */}
+      <Modal
+        open={!!viewCheckup}
+        onClose={() => setViewCheckupId(null)}
+        eyebrow={viewCheckup ? (CHECKUP_KINDS.find((k) => k.value === viewCheckup.kind)?.label ?? '定期檢查') : ''}
+        title={viewCheckup?.title ?? ''}
+        footer={
+          viewCheckup && viewCheckup.owner_id === user?.id ? (
+            <>
+              <Button
+                variant="ghost"
+                className="mr-auto"
+                onClick={() => {
+                  const c = viewCheckup
+                  setViewCheckupId(null)
+                  setForm({ kind: 'checkup', item: c })
+                }}
+              >
+                <Pencil className="size-4" /> 編輯
+              </Button>
+              <Button
+                onClick={() => {
+                  const c = viewCheckup
+                  setViewCheckupId(null)
+                  setForm({ kind: 'done', item: c })
+                }}
+              >
+                <Check className="size-4" /> 做完了
+              </Button>
+            </>
+          ) : undefined
+        }
+      >
+        {viewCheckup && (
+          <div className="space-y-5">
+            <dl className="divide-y divide-ink/10">
+              <Line label="多久一次" value={viewCheckup.interval_months ? `每 ${viewCheckup.interval_months} 個月` : null} />
+              <Line label="上次" value={viewCheckup.last_date ? formatShort(viewCheckup.last_date) : null} />
+              <Line label="下次" value={viewCheckup.next_due ? `${formatShort(viewCheckup.next_due)}（${dueLabel(viewCheckup.next_due, today).text}）` : null} />
+              {viewCheckup.notes && <Line label="備註" value={viewCheckup.notes} />}
+            </dl>
+            <div>
+              <h4 className="mb-2 text-sm font-semibold">歷次紀錄</h4>
+              {!api.linked ? (
+                <p className="text-sm text-ink/60">要先在 Supabase 執行 phase12b_checkup_records.sql，才會留下每次的紀錄。</p>
+              ) : historyOf(viewCheckup.id).length === 0 ? (
+                <p className="text-sm text-ink/60">{viewCheckup.owner_id === user?.id ? '還沒有紀錄。做完檢查按「做完了」，就會記在這裡。' : '還沒有紀錄，或設成只有本人看得到。'}</p>
+              ) : (
+                <ul className="divide-y divide-ink/10 border-y hairline">
+                  {historyOf(viewCheckup.id).map((v) => (
+                    <li key={v.id}>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setViewCheckupId(null)
+                          openVisit(v)
+                        }}
+                        className="block w-full py-2.5 text-left"
+                      >
+                        <p className="text-xs text-ink/60">
+                          {v.visit_date.replaceAll('-', '/')}
+                          {v.clinic && ` · ${v.clinic}`}
+                          {v.cost != null && ` · ${money(v.cost)}`}
+                          <PersonalTag v={v.visibility} />
+                        </p>
+                        <p className="line-clamp-2 text-[0.9375rem]">{v.doctor_notes ?? <span className="text-ink/45">（沒有寫結果）</span>}</p>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </div>
+        )}
+      </Modal>
 
       {/* 看對方的看診紀錄（唯讀） */}
       <Modal open={!!viewVisit} onClose={() => setViewVisit(null)} eyebrow={viewVisit ? formatShort(viewVisit.visit_date) : ''} title={viewVisit?.reason ?? ''}>

@@ -45,6 +45,8 @@ export interface HealthVisit {
   cost: number | null
   next_visit: string | null
   claimable: boolean
+  /** 這筆是哪一項定期檢查的紀錄（phase12b） */
+  checkup_id?: string | null
 }
 export const VISIT_COLUMNS = 'id, household_id, owner_id, visibility, visit_date, clinic, department, reason, doctor_notes, prescription, cost, next_visit, claimable'
 

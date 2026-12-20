@@ -452,6 +452,17 @@ if has12 == "1":
     expect_value("144. 定期檢查另一半看得到（共同）", f"select title from public.health_checkups where id='{C1}'", S, "洗牙")
     expect_error("144b. 間隔月數有範圍", f"update public.health_checkups set interval_months=999 where id='{C1}'", J, "check constraint")
 
+# ---------- Phase 12b ----------
+code, has12b, _ = run("select count(*) from information_schema.columns where table_name='health_visits' and column_name='checkup_id'", None, None)
+if has12b == "1":
+    print("\n== Phase 12b 定期檢查紀錄 ==")
+    _, CK, _ = run(f"insert into public.health_checkups (household_id, kind, title, interval_months) values ('{HID}','dental','洗牙',6) returning id", S)
+    _, VR, vrerr = run(f"insert into public.health_visits (household_id, visit_date, reason, checkup_id) values ('{HID}','2026-12-20','洗牙','{CK}') returning id", S)
+    check("150. 可以替自己的定期檢查留紀錄", len(VR) == 36, vrerr)
+    expect_error("150b. 不能連到別人的定期檢查", f"insert into public.health_visits (household_id, visit_date, reason, checkup_id) values ('{HID}','2026-12-20','x','{CK}')", J, "找不到這項定期檢查")
+    run(f"delete from public.health_checkups where id='{CK}'", S)
+    expect_value("150c. 刪除定期檢查時紀錄保留", f"select count(*) from public.health_visits where id='{VR}' and checkup_id is null", S, 1)
+
 passed = sum(1 for _, ok in results if ok)
 print(f"\n{passed}/{len(results)} PASS")
 sys.exit(0 if passed == len(results) else 1)
