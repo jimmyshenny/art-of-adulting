@@ -1,3 +1,4 @@
+import { useHealth } from '../features/health/useHealth'
 import { HomeHero } from '../features/home/HomeHero'
 import { useHomeHero } from '../features/home/useHomeHero'
 import { HomeShopping } from '../features/life/HomeShopping'
@@ -8,10 +9,11 @@ import { supabase } from '../lib/supabase'
 import { setTabIntent } from '../lib/intent'
 import { ANNIVERSARY_COLUMNS, sortUpcoming, type Anniversary, type Upcoming } from '../lib/memories'
 import { useEffect, useMemo, useState } from 'react'
-import { CalendarClock, ChevronRight, CookingPot, NotebookPen, Plus, Receipt, ShoppingBasket, Sprout, Wallet } from 'lucide-react'
+import { CalendarClock, ChevronRight, HeartPulse, CookingPot, NotebookPen, Plus, Receipt, ShoppingBasket, Sprout, Wallet } from 'lucide-react'
 import { SectionHeader, cx } from '../components/ui'
 import type { View } from '../components/Layout'
 import { useHousehold } from '../context/HouseholdContext'
+import { useAuth } from '../context/AuthContext'
 import { addDaysISO, formatLong, formatShort, relativeDue, todayISO } from '../lib/dates'
 import { TaskSection } from '../features/tasks/TaskList'
 import { useTasks } from '../features/tasks/useTasks'
@@ -45,13 +47,15 @@ function useSoonAnniversaries(householdId: string | undefined) {
 }
 
 export function HomePage({ setView }: { setView: (v: View) => void }) {
-  const { household } = useHousehold()
+  const { household, nameOf } = useHousehold()
+  const { user } = useAuth()
   const api = useTasks(household?.id)
   const fin = useFinance(household?.id, thisMonth())
   const mealPlan = useMealPlan(household?.id, weekStart())
   const recipes = useRecipes(household?.id)
   const soon = useSoonAnniversaries(household?.id)
   const heroApi = useHomeHero(household?.id)
+  const health = useHealth(household?.id)
   const goalsApi = useGoals(household?.id)
   // 首頁只放共同、進行中的前 2 個目標（還沒完成的優先）
   const homeGoals = useMemo(
@@ -92,8 +96,32 @@ export function HomePage({ setView }: { setView: (v: View) => void }) {
         overdue: f.next_due < today,
         bill: true,
       }))
-    return [...tasks, ...bills].sort((a, b) => a.date.localeCompare(b.date)).slice(0, 8)
-  }, [api.open, fin.fixed, today])
+    // 健康：回診日、定期檢查到期（自己的，加上對方共同的）
+    const who = (id: string) => (id === user?.id ? '' : `${nameOf(id)} · `)
+    const revisits = health.visits
+      .filter((v) => v.next_visit && v.next_visit >= today && v.next_visit <= until)
+      .map((v) => ({
+        id: `v-${v.id}`,
+        date: v.next_visit!,
+        title: `回診：${v.reason}`,
+        sub: `${who(v.owner_id)}${[v.clinic, v.department].filter(Boolean).join(' ') || '看診'}`,
+        overdue: false,
+        bill: false,
+        health: true,
+      }))
+    const checks = health.checkups
+      .filter((c) => c.next_due && c.next_due <= until)
+      .map((c) => ({
+        id: `c-${c.id}`,
+        date: c.next_due!,
+        title: c.title,
+        sub: `${who(c.owner_id)}定期檢查`,
+        overdue: c.next_due! < today,
+        bill: false,
+        health: true,
+      }))
+    return [...tasks, ...bills, ...revisits, ...checks].sort((a, b) => a.date.localeCompare(b.date)).slice(0, 8)
+  }, [api.open, fin.fixed, health.visits, health.checkups, today, user?.id, nameOf])
 
   // 超過 30 天沒備份（或用了一個月還沒備份過）就提醒
   const last = lastExport()
@@ -156,10 +184,15 @@ export function HomePage({ setView }: { setView: (v: View) => void }) {
                       <p className={cx('font-sans font-semibold tabular-nums text-xl leading-none', u.overdue && 'text-clay')}>{formatShort(u.date).split('（')[0]}</p>
                       <p className="mt-1 text-[0.6875rem] text-ink/60">{relativeDue(u.date)}</p>
                     </div>
-                    <button type="button" disabled={!u.bill} onClick={() => setView('finances')} className="min-w-0 text-left disabled:cursor-default">
+                    <button
+                      type="button"
+                      disabled={!u.bill && !('health' in u)}
+                      onClick={() => ('health' in u ? (setTabIntent('insurance', 'health'), setView('insurance')) : setView('finances'))}
+                      className="min-w-0 text-left disabled:cursor-default"
+                    >
                       <p className="truncate text-[0.9375rem]">{u.title}</p>
                       <p className="mt-0.5 flex items-center gap-1 text-xs text-ink/65">
-                        {u.bill ? <Receipt className="size-3" aria-hidden /> : <CalendarClock className="size-3" aria-hidden />}
+                        {'health' in u ? <HeartPulse className="size-3" aria-hidden /> : u.bill ? <Receipt className="size-3" aria-hidden /> : <CalendarClock className="size-3" aria-hidden />}
                         {u.sub}
                       </p>
                     </button>

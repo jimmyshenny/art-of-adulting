@@ -55,6 +55,7 @@ const ENTITY: Record<string, { label: string; view: string; tab?: string }> = {
   category: { label: '分類', view: 'settings' },
   notice: { label: '公告', view: 'settings' },
   home: { label: '首頁照片與經文', view: 'home' },
+  health: { label: '健康紀錄', view: 'insurance' },
 }
 
 interface Msg {
@@ -72,7 +73,8 @@ function compose(m: Msg): { title: string; body: string; url: string; tag: strin
   const e = ENTITY[m.entity ?? ''] ?? { label: '資料', view: 'home' }
   const q = m.title ? `「${m.title}」` : ''
   let text: string
-  if (m.entity === 'home') text = '更新了首頁的照片或經文'
+  if (m.entity === 'health') text = m.action === 'delete' ? '刪除了一筆健康紀錄' : '更新了健康紀錄'
+  else if (m.entity === 'home') text = '更新了首頁的照片或經文'
   else if (m.entity === 'notice') text = [m.title, m.detail].filter(Boolean).join('\n')
   else if (m.entity === 'goal_entry') text = `${m.detail?.startsWith('NT$') ? `存了 ${m.detail} 到` : '記錄了一次'}目標${q}`
   else if (m.entity === 'photo') text = m.action === 'delete' ? `刪除了回憶${q}的一張照片` : `在回憶${q}加了照片`

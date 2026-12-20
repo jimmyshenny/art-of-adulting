@@ -49,6 +49,9 @@ const SPECS: Spec[] = [
   { table: 'anniversaries', label: '紀念日', cols: ['visibility', 'title', 'kind', 'event_date', 'yearly', 'note'], key: ['visibility', 'title', 'event_date'] },
   { table: 'memories', label: '回憶', cols: ['visibility', 'title', 'body', 'memory_date', 'place'], key: ['visibility', 'title', 'memory_date'] },
   { table: 'goals', label: '目標', cols: ['visibility', 'title', 'why', 'kind', 'target_count', 'unit', 'target_amount', 'habit_period', 'habit_times', 'due_date', 'status'], key: ['visibility', 'title', 'kind'], mapIds: true },
+  { table: 'medications', label: '用藥', cols: ['visibility', 'name', 'dosage', 'frequency', 'start_date', 'end_date', 'notes'], key: ['owner_id', 'name', 'start_date'], ownOnly: 'owner_id' },
+  { table: 'health_visits', label: '看診紀錄', cols: ['visibility', 'visit_date', 'clinic', 'department', 'reason', 'doctor_notes', 'prescription', 'cost', 'next_visit', 'claimable'], key: ['owner_id', 'visit_date', 'reason'], ownOnly: 'owner_id' },
+  { table: 'health_checkups', label: '定期檢查', cols: ['visibility', 'kind', 'title', 'last_date', 'interval_months', 'next_due', 'notes'], key: ['owner_id', 'title'], ownOnly: 'owner_id' },
   { table: 'insurance_policies', label: '保單', cols: ['visibility', 'insured_id', 'insurer', 'name', 'policy_type', 'policyholder', 'policy_number', 'coverage_amount', 'premium', 'cycle', 'next_payment', 'start_date', 'end_date', 'coverage_summary', 'notes', 'agent_contact', 'fixed_expense_id'], key: ['insurer', 'name', 'start_date'], userCols: ['insured_id'], fk: { fixed_expense_id: 'fixed_expenses' }, mapIds: true },
 ]
 

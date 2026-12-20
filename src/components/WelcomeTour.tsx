@@ -102,9 +102,10 @@ function buildSteps(me: string, partner: string | undefined, householdName: stri
     },
     {
       view: 'insurance',
-      target: '[data-tour="add-policy"]',
-      title: '保險',
-      body: '把保單、保障內容、繳費日整理在一起。保單號碼平常會隱藏，文件放在只有你們看得到的私人空間。',
+      target: '[role="radiogroup"][aria-label="健康"]',
+      title: '健康',
+      body: '「健康紀錄」有健康資料卡（血型、過敏、緊急聯絡人）、正在吃的藥、看診紀錄、洗牙和疫苗提醒，回診日會出現在首頁。「保險」整理保單和繳費日，保單號碼平常會隱藏。',
+      example: '洗牙 · 每 6 個月一次 · 按「做完了」自動算下次',
     },
     {
       view: 'grow',

@@ -108,6 +108,7 @@ const ENTITY: Record<string, { label: string; view: View; lifeTab?: string; grow
   category: { label: '分類', view: 'settings' },
   notice: { label: '公告', view: 'settings' },
   home: { label: '首頁照片與經文', view: 'home' },
+  health: { label: '健康紀錄', view: 'insurance' },
 }
 
 export const activityTarget = (a: Activity) => ENTITY[a.entity] ?? { label: '資料', view: 'home' as View }
@@ -121,6 +122,8 @@ export function describe(a: Activity): { text: string; sub: string } {
   const sub = a.entity === 'meal' && a.detail ? a.detail.replace(/-/g, '/') : a.entity === 'gratitude' ? '' : (a.detail ?? '')
 
   switch (a.entity) {
+    case 'health':
+      return { text: a.action === 'delete' ? '刪除了一筆健康紀錄' : '更新了健康紀錄', sub: '' }
     case 'home':
       return { text: '更新了首頁的照片或經文', sub: '' }
     case 'notice':

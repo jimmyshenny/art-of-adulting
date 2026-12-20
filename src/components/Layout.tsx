@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { CookingPot, House, Search, Settings, ShieldCheck, Sofa, Sprout, Wallet, WifiOff } from 'lucide-react'
+import { CookingPot, House, Search, Settings, HeartPulse, Sofa, Sprout, Wallet, WifiOff } from 'lucide-react'
 import { Brand } from './Brand'
 import { Avatar, cx } from './ui'
 import { useHousehold } from '../context/HouseholdContext'
@@ -15,7 +15,7 @@ export const NAV: { view: Exclude<View, 'settings'>; label: string; zh: string; 
   { view: 'finances', label: 'Finances', zh: '財務', icon: Wallet },
   { view: 'life', label: 'Home & Life', zh: '生活', icon: Sofa },
   { view: 'cooking', label: 'Cooking', zh: '料理', icon: CookingPot },
-  { view: 'insurance', label: 'Insurance', zh: '保險', icon: ShieldCheck },
+  { view: 'insurance', label: 'Health', zh: '健康', icon: HeartPulse },
   { view: 'grow', label: 'Grow Together', zh: '成長', icon: Sprout },
 ]
 

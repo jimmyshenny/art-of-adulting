@@ -1,6 +1,9 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { HealthTab } from '../features/health/HealthTab'
+import { useHealth } from '../features/health/useHealth'
+import { onIntent, takeTabIntent } from '../lib/intent'
 import { Lock, Plus } from 'lucide-react'
-import { Button, EmptyState, ErrorState, LoadingBlock, cx } from '../components/ui'
+import { Button, EmptyState, ErrorState, LoadingBlock, Segmented, cx } from '../components/ui'
 import { useHousehold } from '../context/HouseholdContext'
 import { daysFromToday, formatShort, relativeDue } from '../lib/dates'
 import { cycleLabel, money } from '../lib/finance'
@@ -9,7 +12,7 @@ import { usePolicies } from '../features/insurance/useInsurance'
 import { PolicyForm } from '../features/insurance/PolicyForm'
 import { PolicyDetail } from '../features/insurance/PolicyDetail'
 
-export function InsurancePage() {
+function PolicySection() {
   const { household, members, nameOf } = useHousehold()
   const api = usePolicies(household?.id)
   const [who, setWho] = useState<string>('all') // all | user_id | family
@@ -32,7 +35,6 @@ export function InsurancePage() {
 
   return (
     <div className="space-y-8">
-      <h1 className="sr-only">保險</h1>
 
       <section aria-label="保險總覽" className="border-y hairline py-5">
         <div className="flex items-start justify-between gap-4">
@@ -150,6 +152,51 @@ export function InsurancePage() {
           setEditing(null)
         }}
       />
+    </div>
+  )
+}
+
+type HealthTabId = 'health' | 'policies'
+
+/** 「健康」頁：健康紀錄＋保險 */
+export function InsurancePage() {
+  const { household } = useHousehold()
+  const healthApi = useHealth(household?.id)
+  const [tab, setTab] = useState<HealthTabId>(() => takeTabIntent<HealthTabId>('insurance', ['health', 'policies']) ?? 'health')
+  const [seen, setSeen] = useState<Set<HealthTabId>>(() => new Set([tab]))
+  useEffect(() => setSeen((x) => (x.has(tab) ? x : new Set(x).add(tab))), [tab])
+  useEffect(
+    () =>
+      onIntent('insurance', () => {
+        const t = takeTabIntent<HealthTabId>('insurance', ['health', 'policies'])
+        if (t) setTab(t)
+      }),
+    [],
+  )
+  return (
+    <div>
+      <h1 className="sr-only">健康</h1>
+      <div className="mb-6">
+        <Segmented<HealthTabId>
+          label="健康"
+          value={tab}
+          onChange={setTab}
+          options={[
+            { value: 'health', label: '健康紀錄' },
+            { value: 'policies', label: '保險' },
+          ]}
+        />
+      </div>
+      {seen.has('health') && (
+        <div hidden={tab !== 'health'}>
+          <HealthTab api={healthApi} />
+        </div>
+      )}
+      {seen.has('policies') && (
+        <div hidden={tab !== 'policies'}>
+          <PolicySection />
+        </div>
+      )}
     </div>
   )
 }
