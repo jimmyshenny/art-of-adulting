@@ -6,6 +6,7 @@ import { useHousehold } from '../../context/HouseholdContext'
 import { toMessage } from '../../lib/errors'
 import { SHOP_CATEGORIES, splitQuantity, type ShoppingItem } from '../../lib/life'
 import { useShopping } from './useLife'
+import { ShoppingEditModal } from './ShoppingEditModal'
 
 const SHOW = 8
 
@@ -16,6 +17,7 @@ export function HomeShopping({ onOpenAll }: { onOpenAll: () => void }) {
   const toast = useToast()
   const [text, setText] = useState('')
   const [saving, setSaving] = useState(false)
+  const [editing, setEditing] = useState<ShoppingItem | null>(null)
   const toBuy = api.items.filter((i) => !i.is_bought)
 
   async function add(e: FormEvent) {
@@ -45,6 +47,7 @@ export function HomeShopping({ onOpenAll }: { onOpenAll: () => void }) {
 
   return (
     <section aria-label="購買清單">
+      <ShoppingEditModal item={editing} api={api} onClose={() => setEditing(null)} />
       <SectionHeader
         eyebrow="Shopping"
         title="購買清單"
@@ -83,12 +86,12 @@ export function HomeShopping({ onOpenAll }: { onOpenAll: () => void }) {
               >
                 <Check className="size-3.5 opacity-0" strokeWidth={3} />
               </button>
-              <div className="min-w-0 flex-1">
+              <button type="button" onClick={() => setEditing(i)} className="min-w-0 flex-1 text-left" aria-label={`編輯「${i.name}」`}>
                 <p className="truncate text-[0.9375rem]">
                   {i.name}
                   {i.quantity && <span className="ml-1.5 text-sm text-ink/70">× {i.quantity}</span>}
                 </p>
-              </div>
+              </button>
               <span className="shrink-0 text-xs text-ink/50">{nameOf(i.owner_id)}</span>
             </li>
           ))}

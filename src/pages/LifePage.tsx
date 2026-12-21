@@ -9,6 +9,7 @@ import { labelOf } from '../lib/categoryLabels'
 import { allItems } from '../lib/categories'
 import { SHOP_CATEGORIES, splitQuantity, takeLifeIntent, type Note, type ShopCategory, type ShoppingItem } from '../lib/life'
 import { useNotes, useShopping } from '../features/life/useLife'
+import { ShoppingEditModal } from '../features/life/ShoppingEditModal'
 import { onIntent, takeTabIntent } from '../lib/intent'
 import { NoteForm } from '../features/life/NoteForm'
 import { TaskSection } from '../features/tasks/TaskList'
@@ -28,6 +29,7 @@ function ShoppingSection({ focus }: { focus: number }) {
   const [showBought, setShowBought] = useState(false)
   const [confirmClear, setConfirmClear] = useState(false)
   const [clearing, setClearing] = useState(false)
+  const [editing, setEditing] = useState<ShoppingItem | null>(null)
   const input = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
@@ -99,15 +101,16 @@ function ShoppingSection({ focus }: { focus: number }) {
       >
         {i.is_bought && <Check className="size-3.5" strokeWidth={3} />}
       </button>
-      <div className="min-w-0 flex-1">
+      <button type="button" onClick={() => setEditing(i)} className="min-w-0 flex-1 text-left" aria-label={`編輯「${i.name}」`}>
         <p className={cx('text-[0.9375rem]', i.is_bought && 'text-ink/60 line-through decoration-ink/30')}>
           {i.name}
           {i.quantity && <span className="ml-1.5 text-sm text-ink/70">× {i.quantity}</span>}
         </p>
+        {i.notes && !i.is_bought && <p className="mt-0.5 line-clamp-1 text-xs text-ink/70">{i.notes}</p>}
         <p className="mt-0.5 text-xs text-ink/60">
           {i.is_bought && i.bought_by ? `${nameOf(i.bought_by)} 買了 · ${i.bought_at ? formatDateTime(i.bought_at) : ''}` : `${nameOf(i.owner_id)} 加的`}
         </p>
-      </div>
+      </button>
       <button
         type="button"
         onClick={() => void api.remove(i.id).catch((err) => toast(toMessage(err), 'error'))}
@@ -121,6 +124,7 @@ function ShoppingSection({ focus }: { focus: number }) {
 
   return (
     <section aria-label="採買清單">
+      <ShoppingEditModal item={editing} api={api} onClose={() => setEditing(null)} />
       <form onSubmit={add} className="rounded-xl border border-ink/12 bg-paper p-2 focus-within:border-olive">
         <div className="flex items-center gap-2 pl-1.5">
           <input
@@ -151,7 +155,7 @@ function ShoppingSection({ focus }: { focus: number }) {
           ))}
         </div>
       </form>
-      <p className="mt-2 text-xs text-ink/60">兩個人加的都會即時出現在這裡。</p>
+      <p className="mt-2 text-xs text-ink/60">兩個人加的都會即時出現在這裡。點項目可以改名稱和數量。</p>
 
       <div className="mt-6">
         {api.loading ? (
