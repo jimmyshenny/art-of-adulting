@@ -223,6 +223,14 @@ export function RecipeForm({ open, recipe, api, onClose, onSaved }: { open: bool
                     <button type="button" onClick={() => setIngs((l) => (l.length > 1 ? l.filter((_, j) => j !== i) : [emptyIng()]))} className="grid size-9 place-items-center rounded-full text-ink/55 hover:text-clay" aria-label="刪除這項食材">
                       <X className="size-4" />
                     </button>
+                    <input
+                      className="col-span-3 mb-1.5 h-9 w-full border-b border-ink/10 bg-transparent px-2.5 text-base text-ink/80 placeholder:text-sm placeholder:text-ink/45 focus:border-olive focus:outline-none"
+                      value={g.note}
+                      onChange={(e) => setIngs((l) => l.map((x, j) => (j === i ? { ...x, note: e.target.value } : x)))}
+                      placeholder="備註（選填，例如 切一口大小）"
+                      maxLength={60}
+                      aria-label={`第 ${i + 1} 項食材備註`}
+                    />
                   </div>
                 ))}
               </div>

@@ -124,8 +124,11 @@ export function RecipeDetail({ recipe, api, onClose, onEdit }: { recipe: Recipe 
                           checked={checked.has(i)}
                           onChange={() => setChecked((s) => (s.has(i) ? new Set([...s].filter((x) => x !== i)) : new Set(s).add(i)))}
                         />
-                        <span className={cx('flex-1 text-[1rem]', checked.has(i) && 'text-ink/55 line-through')}>{g.name}</span>
-                        <span className="text-[0.9375rem] tabular-nums text-ink/80">{fmtQty(g.quantity, g.unit)}</span>
+                        <span className="min-w-0 flex-1">
+                          <span className={cx('block text-[1rem]', checked.has(i) && 'text-ink/55 line-through')}>{g.name}</span>
+                          {g.note && <span className="mt-0.5 block text-sm text-ink/65">{g.note}</span>}
+                        </span>
+                        <span className="shrink-0 text-[0.9375rem] tabular-nums text-ink/80">{fmtQty(g.quantity, g.unit)}</span>
                       </label>
                     </li>
                   ))}
