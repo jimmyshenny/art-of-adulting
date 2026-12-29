@@ -158,14 +158,16 @@ export async function fetchRecipeDetail(id: string) {
 }
 
 export async function fetchIngredientsFor(recipeIds: string[]): Promise<Ingredient[]> {
-  if (!recipeIds.length) return []
-  const { data, error } = await supabase
-    .from('recipe_ingredients')
-    .select('id, recipe_id, position, name, quantity, unit, note')
-    .in('recipe_id', recipeIds)
-    .order('position')
-  if (error) throw error
-  return ((data ?? []) as Ingredient[]).map((g) => ({ ...g, quantity: g.quantity === null ? null : Number(g.quantity) }))
+  // 分批讀，食譜很多時才不會超過一次能讀的筆數
+  const batches = Array.from({ length: Math.ceil(recipeIds.length / 40) }, (_, i) => recipeIds.slice(i * 40, i * 40 + 40))
+  const res = await Promise.all(
+    batches.map((ids) =>
+      supabase.from('recipe_ingredients').select('id, recipe_id, position, name, quantity, unit, note').in('recipe_id', ids).order('position'),
+    ),
+  )
+  const failed = res.find((r) => r.error)
+  if (failed?.error) throw failed.error
+  return res.flatMap((r) => (r.data ?? []) as Ingredient[]).map((g) => ({ ...g, quantity: g.quantity === null ? null : Number(g.quantity) }))
 }
 
 export async function addCookingLog(recipeId: string, cookedOn: string, adjust: string | null) {

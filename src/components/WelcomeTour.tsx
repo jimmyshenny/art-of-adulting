@@ -97,7 +97,7 @@ function buildSteps(me: string, partner: string | undefined, householdName: stri
       view: 'cooking',
       target: '[data-tour="meal-plan"]',
       title: '依預算排菜單',
-      body: '先在「食譜庫」存幾道會煮的菜，再輸入這週的預算，就會自動排菜單，食材可以一鍵加進採買清單。',
+      body: '先在「食譜庫」存幾道會煮的菜，再輸入這週的預算，就會自動排菜單。也可以填家裡有的食材，會先把它們用掉。缺的食材可以一鍵加進採買清單。',
       example: '這週食物預算 3,000',
     },
     {
