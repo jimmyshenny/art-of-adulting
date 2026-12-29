@@ -38,6 +38,9 @@ import { RecipeForm } from '../features/cooking/RecipeForm'
 import { RecipeDetail } from '../features/cooking/RecipeDetail'
 import { NutritionTab, useTargets } from '../features/cooking/NutritionTab'
 import { SeasonTab } from '../features/cooking/SeasonTab'
+import { MealPortions } from '../features/cooking/MealPortions'
+import { mealKey } from '../lib/mealOut'
+import type { Portions } from '../lib/portions'
 import { DayBars, DayNutritionSheet } from '../features/cooking/DayNutrition'
 import { useShopping } from '../features/life/useLife'
 
@@ -53,9 +56,11 @@ function CustomMealForm({ item, plan, onClose }: { item: MealPlanItem | null; pl
   const toast = useToast()
   const [title, setTitle] = useState('')
   const [cost, setCost] = useState('')
+  const [portions, setPortions] = useState<Portions | null>(null)
   const [busy, setBusy] = useState(false)
   useEffect(() => {
     if (!item) return
+    setPortions(item.custom_portions)
     setTitle(item.custom_title ?? '')
     setCost(item.custom_cost?.toString() ?? '')
   }, [item])
@@ -64,7 +69,7 @@ function CustomMealForm({ item, plan, onClose }: { item: MealPlanItem | null; pl
     if (!item || !title.trim()) return
     setBusy(true)
     try {
-      await plan.updateCustom(item.id, { custom_title: title.trim(), ...(plan.costReady ? { custom_cost: parseCost(cost) } : {}) })
+      await plan.updateCustom(item.id, { custom_title: title.trim(), ...(plan.costReady ? { custom_cost: parseCost(cost) } : {}), ...(plan.portionsReady ? { custom_portions: portions ?? plan.learned.get(mealKey(title)) ?? null } : {}) })
       toast('已更新')
       onClose()
     } catch (e) {
@@ -88,7 +93,17 @@ function CustomMealForm({ item, plan, onClose }: { item: MealPlanItem | null; pl
       }
     >
       <div className="space-y-4">
-        <Field label="吃什麼" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={80} />
+        <Field
+          label="吃什麼"
+          value={title}
+          onChange={(e) => {
+            // 換成別的東西，就不用原本調的份量
+            if (mealKey(e.target.value) !== mealKey(title)) setPortions(null)
+            setTitle(e.target.value)
+          }}
+          maxLength={80}
+        />
+        <MealPortions title={title} value={portions} learned={plan.learned} canEdit={plan.portionsReady} onChange={setPortions} />
         {plan.costReady && <Field label="整餐金額（NT$，選填）" inputMode="numeric" value={cost} onChange={(e) => setCost(e.target.value.replace(/\D/g, '').slice(0, 6))} placeholder="例如：500" hint="依預算排菜單時會先扣掉。" />}
       </div>
     </Modal>
@@ -111,6 +126,7 @@ function SlotPicker({ date, recipes, plan, onClose }: { date: string | null; rec
   const [q, setQ] = useState('')
   const [kind, setKind] = useState<PickKind | null>(null)
   const [custom, setCustom] = useState('')
+  const [portions, setPortions] = useState<Portions | null>(null)
   const [cost, setCost] = useState('')
   const [servings, setServings] = useState('2')
   const [busy, setBusy] = useState(false)
@@ -120,6 +136,7 @@ function SlotPicker({ date, recipes, plan, onClose }: { date: string | null; rec
       setQ('')
       setKind(null)
       setCustom('')
+      setPortions(null)
       setCost('')
     }
   }, [date])
@@ -132,7 +149,7 @@ function SlotPicker({ date, recipes, plan, onClose }: { date: string | null; rec
     const sv = Math.min(50, Math.max(1, Number(servings) || 2))
     setBusy(true)
     try {
-      await plan.addMany([{ plan_date: date, meal, recipe_id, custom_title, custom_cost: recipe_id ? null : parseCost(cost), servings: sv }])
+      await plan.addMany([{ plan_date: date, meal, recipe_id, custom_title, custom_cost: recipe_id ? null : parseCost(cost), custom_portions: custom_title && plan.portionsReady ? (portions ?? plan.learned.get(mealKey(custom_title)) ?? null) : null, servings: sv }])
       toast('已排進菜單')
       onClose()
     } catch (e) {
@@ -192,7 +209,16 @@ function SlotPicker({ date, recipes, plan, onClose }: { date: string | null; rec
         </ul>
         <div className="flex items-end gap-2">
           <div className="min-w-0 flex-1">
-            <Field label="或直接輸入" value={custom} onChange={(e) => setCustom(e.target.value)} maxLength={80} placeholder="例如：外食" />
+            <Field
+              label="或直接輸入"
+              value={custom}
+              onChange={(e) => {
+                if (mealKey(e.target.value) !== mealKey(custom)) setPortions(null)
+                setCustom(e.target.value)
+              }}
+              maxLength={80}
+              placeholder="例如：雞腿便當"
+            />
           </div>
           {plan.costReady && (
             <div className="w-28 shrink-0">
@@ -203,6 +229,7 @@ function SlotPicker({ date, recipes, plan, onClose }: { date: string | null; rec
             加入
           </Button>
         </div>
+        <MealPortions title={custom} value={portions} learned={plan.learned} canEdit={plan.portionsReady} onChange={setPortions} />
       </div>
     </Modal>
   )
@@ -707,7 +734,7 @@ function GroceryBuilder({ open, recipes, plan, onClose }: { open: boolean; recip
   const fromDate = todayISO()
   const items = plan.items.filter((i) => i.recipe_id && i.plan_date >= fromDate)
   // 自己加的水煮蛋、椪柑、鮮奶也要買；外食不用
-  const extras = plan.items.filter((i) => !i.recipe_id && i.plan_date >= fromDate && isExtraItem(i, undefined))
+  const extras = plan.items.filter((i) => !i.recipe_id && i.plan_date >= fromDate && isExtraItem(i, undefined) && !/拿鐵|奶茶|歐蕾/.test(i.custom_title ?? ''))
   const month = Number(fromDate.slice(5, 7))
 
   useEffect(() => {
@@ -917,7 +944,7 @@ function WeekPlan({ recipesApi }: { recipesApi: RecipesApi }) {
     [recipesApi.recipes, allIngs],
   )
   const showDay = targetsApi.rows.length > 0 && allIngs.size > 0
-  const checkOf = (d: string) => checkDay(plan.items.filter((i) => i.plan_date === d), recipeOf, portionsOf, targetsApi.rows, people)
+  const checkOf = (d: string) => checkDay(plan.items.filter((i) => i.plan_date === d), recipeOf, portionsOf, targetsApi.rows, people, plan.learned)
   const [dayOpen, setDayOpen] = useState<string | null>(null)
   const flavorOf = (id: string) => {
     const r = recipeOf(id)

@@ -1,6 +1,7 @@
 // 一天的菜單夠不夠：把菜單換算成份量，跟兩個人的營養標準比
 import type { Meal, MealPlanItem, Recipe } from './cooking'
 import { isDrink, isSideDish } from './cooking'
+import { mealKey, mealOutPortions } from './mealOut'
 import { PORTIONS, customPortions, dayNeed, noPortions, type Portion, type Portions } from './portions'
 import type { NutritionTarget } from './nutrition'
 
@@ -18,6 +19,14 @@ export interface DayCheck {
   /** 有菜沒有飯、麵的餐 */
   noRice: Meal[]
 }
+/** 自己打字的那餐一人份幾份：自己調過的 → 同名調過的 → 照名字估 */
+export function customMeal(i: Pick<MealPlanItem, 'custom_title' | 'custom_portions'>, learned: Map<string, Portions>): { total: Portions; missed: string[]; mine: boolean } | null {
+  const title = i.custom_title ?? ''
+  const mine = i.custom_portions ?? learned.get(mealKey(title))
+  if (mine) return { total: mine, missed: [], mine: true }
+  const auto = mealOutPortions(title)
+  return auto && { ...auto, mine: false }
+}
 export type PortionsOf = (recipeId: string) => { total: Portions; guessed: boolean } | null
 
 /** 只是加一點東西（水煮蛋、椪柑、奶昔），不算排好一餐 */
@@ -26,7 +35,7 @@ export const isExtraItem = (i: MealPlanItem, r: Recipe | undefined) => (r ? isDr
 /** 同一餐裡的順序：正餐、配菜、另外加的水果飲料 */
 export const dishOrder = (i: MealPlanItem, r: Recipe | undefined) => (isExtraItem(i, r) ? 2 : r && isSideDish(r) ? 1 : 0)
 
-export function checkDay(items: MealPlanItem[], recipeOf: (id: string | null) => Recipe | undefined, portionsOf: PortionsOf, targets: NutritionTarget[], people: number): DayCheck {
+export function checkDay(items: MealPlanItem[], recipeOf: (id: string | null) => Recipe | undefined, portionsOf: PortionsOf, targets: NutritionTarget[], people: number, learned: Map<string, Portions> = new Map()): DayCheck {
   const have = noPortions()
   const need = noPortions()
   for (const t of targets) for (const p of PORTIONS) need[p.value] += (dayNeed(t)[p.value] * people) / targets.length
@@ -46,7 +55,11 @@ export function checkDay(items: MealPlanItem[], recipeOf: (id: string | null) =>
         for (const x of PORTIONS) one[x.value] = p.total[x.value] / r.servings
         guessed ||= p.guessed
       }
-    } else one = customPortions(i.custom_title ?? '')
+    } else {
+      const m = customMeal(i, learned)
+      one = m?.total ?? null
+      if (m) unknown.push(...m.missed)
+    }
     if (!one) {
       unknown.push(r?.title ?? i.custom_title ?? '')
       continue

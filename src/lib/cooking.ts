@@ -3,6 +3,7 @@ import type { CustomCategory, Visibility } from './types'
 import { labelOf } from './categoryLabels'
 import { addDaysISO, parseISODate, todayISO } from './dates'
 import type { FoodGroup } from './foodGroups'
+import type { Portions } from './portions'
 import { styleMatch, type Cuisine } from './flavor'
 
 export type RecipeCategory = 'breakfast' | 'lunch' | 'dinner' | 'soup' | 'side' | 'dessert' | 'meal_prep' | 'other' | CustomCategory
@@ -135,6 +136,8 @@ export interface MealPlanItem {
   custom_title: string | null
   /** 自己打字加的那餐大約多少錢（phase20），整餐的金額 */
   custom_cost: number | null
+  /** 自己打字加的那餐，一人份吃到幾份（phase22）；null＝自動估 */
+  custom_portions: Portions | null
   servings: number
   notes: string | null
 }

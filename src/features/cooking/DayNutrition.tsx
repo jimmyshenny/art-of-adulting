@@ -5,10 +5,10 @@ import { useToast } from '../../components/Toast'
 import { toMessage } from '../../lib/errors'
 import { formatShort } from '../../lib/dates'
 import { MEALS, isDrink, isSideDish, type Meal, type MealPlanItem, type Recipe } from '../../lib/cooking'
-import { WATCH, shortOf, type DayCheck, type PortionsOf } from '../../lib/dayCheck'
+import { WATCH, customMeal, isExtraItem, shortOf, type DayCheck, type PortionsOf } from '../../lib/dayCheck'
 import { styleMatch, type Cuisine } from '../../lib/flavor'
 import type { NutritionTarget } from '../../lib/nutrition'
-import { PORTIONS, dayNeed, fmtPortion, type Portion } from '../../lib/portions'
+import { PORTIONS, dayNeed, fmtPortion, portionText, type Portion } from '../../lib/portions'
 import { seasonFruits } from '../../lib/season'
 import { spaced } from '../pet/lines'
 import type { MealPlanApi } from './useCooking'
@@ -129,6 +129,11 @@ export function DayNutritionSheet({
     </button>
   )
 
+  /** 外食這種一整餐的，列出來是怎麼算的 */
+  const outs = items.flatMap((i) => {
+    const m = !i.recipe_id && !isExtraItem(i, undefined) ? customMeal(i, plan.learned) : null
+    return m ? [{ i, m }] : []
+  })
   const short = WATCH.filter((g) => shortOf(check, g) > 0)
   const fruits = seasonFruits(month).slice(0, 4)
   const rice = targets.map((t) => spaced(`${nameOf(t.user_id)}約 ${fmtPortion(dayNeed(t).starch / 3, '碗')}`))
@@ -180,8 +185,18 @@ export function DayNutritionSheet({
           {(check.missing.length > 0 || check.unknown.length > 0) && (
             <p className="mt-2 text-xs leading-relaxed text-ink/65">
               {check.missing.length > 0 && `${check.missing.map(mealLabel).join('、')}還沒排，差的可以在那幾餐補回來。`}
-              {check.unknown.length > 0 && `「${check.unknown.join('、')}」看不出份量，沒有算進去。`}
+              {check.unknown.length > 0 && `「${check.unknown.join('、')}」看不出份量，沒有算進去${plan.portionsReady ? '；點菜單上的名字可以自己填' : ''}。`}
             </p>
+          )}
+          {outs.length > 0 && (
+            <ul className="mt-2 space-y-1 text-xs leading-relaxed text-ink/65">
+              {outs.map(({ i, m }) => (
+                <li key={i.id}>
+                  「{i.custom_title}」一人份{m.mine ? '' : '大約'}：{portionText(m.total, 1) || '幾乎不算份量'}
+                </li>
+              ))}
+              {plan.portionsReady && outs.some((o) => !o.m.mine) && <li>外食是照一般店家的量估的，點菜單上的名字可以調整。</li>}
+            </ul>
           )}
         </div>
 

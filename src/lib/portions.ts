@@ -14,6 +14,16 @@ export const PORTIONS: { value: Portion; label: string; unit: string; row: numbe
   { value: 'dairy', label: '乳品', unit: '杯', row: 4 },
   { value: 'starch', label: '飯、麵', unit: '碗', row: 0 },
 ]
+/** 資料庫讀回來的份量：只留看得懂的數字 */
+export function readPortions(v: unknown): Portions | null {
+  if (!v || typeof v !== 'object') return null
+  const out = noPortions()
+  for (const k of Object.keys(out) as Portion[]) {
+    const n = Number((v as Record<string, unknown>)[k])
+    if (Number.isFinite(n)) out[k] = Math.min(20, Math.max(0, n))
+  }
+  return out
+}
 export const noPortions = (): Portions => ({ protein: 0, veg: 0, fruit: 0, dairy: 0, starch: 0 })
 
 interface Food {
@@ -29,8 +39,8 @@ interface Food {
 const COUNT = '顆|個|粒|條|根|支|片|朵|盒|包|把|罐|尾|隻|張|碗|杯|塊'
 const same = (n: number) => Object.fromEntries(COUNT.split('|').map((x) => [x, n]))
 // 由上往下，先符合的先算
-const SKIP = /醬|高湯|雞粉|鰹魚粉|柴魚|蠔油|油蔥|香油|胡椒|米酒|米醋|玉米粉|地瓜粉|太白粉|麵粉|麵包粉|酥粉|花椒|蒜|蔥(?!.*洋蔥)|薑|辣椒|檸檬|菜脯|鮮奶油|無鹽奶油|^奶油|可可|巧克力|芝麻|餅乾|香菜|九層塔|月桂|八角|八寶|養樂多|美乃滋|^水$|白蘭地|咖哩塊|味噌/
-const FOODS: Food[] = [
+export const SKIP = /醬|高湯|雞粉|鰹魚粉|柴魚|蠔油|油蔥|香油|胡椒|米酒|米醋|玉米粉|地瓜粉|太白粉|麵粉|麵包粉|酥粉|花椒|蒜|蔥(?!.*洋蔥)|薑|辣椒|檸檬|菜脯|鮮奶油|無鹽奶油|^奶油|可可|巧克力|芝麻|餅乾|香菜|九層塔|月桂|八角|八寶|養樂多|美乃滋|^水$|白蘭地|咖哩塊|味噌/
+export const FOODS: Food[] = [
   // 乳品
   { re: /牛奶|鮮奶|鮮乳|牛乳/, g: 'dairy', per: 240, u: { 杯: 240 }, guess: 1 },
   { re: /優格|優酪乳/, g: 'dairy', per: 210, u: { 杯: 210, 盒: 210, 罐: 210 }, guess: 1 },
@@ -151,20 +161,23 @@ export function recipePortions(r: { title: string; servings: number }, ingredien
   return { total, guessed: unsure.length > 0, unsure }
 }
 
-/** 自己打字加的簡單東西（水煮蛋、椪柑、鮮奶）：看得懂就算一人一份；外食、牛肉麵這種看不出份量的回傳 null */
+/** 自己打字加的簡單東西（水煮蛋、椪柑、鮮奶）：一人一份；外食、牛肉麵這種一整餐的在 mealOut.ts */
 const SIMPLE: [RegExp, Partial<Portions>][] = [
   [/^(水煮|茶葉|滷|荷包|溫泉)?(雞)?蛋$/, { protein: 1 }],
   [/^(無糖)?豆漿$/, { protein: 1 }],
   [/^(嫩|涼拌)?豆腐$/, { protein: 1 }],
   [/^(低脂|全脂)?(鮮奶|牛奶|鮮乳)$/, { dairy: 1 }],
   [/^(無糖)?(優格|優酪乳)$/, { dairy: 1 }],
+  [/^(熱|冰|大|中|小)*(拿鐵|鮮奶茶|咖啡歐蕾)$/, { dairy: 0.8 }],
   [/^(燙|炒)?(青菜|菠菜|空心菜|地瓜葉|高麗菜|青江菜|小白菜|A菜|大白菜|花椰菜|青花菜|茼蒿|莧菜)$/, { veg: 1.5 }],
   [/^(白|糙米)?飯$|^烤?地瓜$/, { starch: 1 }],
 ]
+export const simplePortions = (x: string): Partial<Portions> | null =>
+  SIMPLE.find(([re]) => re.test(x))?.[1] ?? (FOODS.some((f) => f.g === 'fruit' && f.guess > 0 && new RegExp(`^.{0,2}(${f.re.source})子?$`).test(x)) ? { fruit: 1 } : null)
 export function customPortions(title: string): Portions | null {
   const out = noPortions()
   for (const x of title.trim().split(/[＋+、，]/).map((t) => t.trim()).filter(Boolean)) {
-    const hit = SIMPLE.find(([re]) => re.test(x))?.[1] ?? (FOODS.some((f) => f.g === 'fruit' && f.guess > 0 && new RegExp(`^.{0,2}(${f.re.source})子?$`).test(x)) ? { fruit: 1 } : null)
+    const hit = simplePortions(x)
     if (!hit) return null
     for (const [k, n] of Object.entries(hit)) out[k as Portion] += n
   }

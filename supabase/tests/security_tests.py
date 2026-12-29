@@ -636,6 +636,21 @@ if has21 == "1":
     expect_error("240d. 只能是備料或開始煮", f"update public.recipe_steps set kind='x' where id='{ST}'", S, "check constraint")
     run(f"delete from public.recipes where id='{R21}'", S)
 
+# ---------- Phase 22 ----------
+code, has22, _ = run("select count(*) from information_schema.columns where table_name='meal_plan_items' and column_name='custom_portions'", None, None)
+if has22 == "1":
+    print("\n== Phase 22 外食份量 ==")
+    _, MP, mperr = run(f"insert into public.meal_plan_items (household_id, plan_date, meal, custom_title, custom_portions) values ('{HID}','2026-12-30','lunch','雞腿便當','{{\"protein\":3}}') returning id", S)
+    check("250. 可以填外食份量", len(MP) == 36, mperr)
+    run(f"update public.meal_plan_items set custom_portions='{{\"protein\":2}}' where id='{MP}'", J)
+    expect_value("250b. 另一半可以改", f"select custom_portions->>'protein' from public.meal_plan_items where id='{MP}'", S, 2)
+    run(f"update public.meal_plan_items set custom_portions='{{\"protein\":9}}' where id='{MP}'", X)
+    expect_value("250c. 別人家改不到", f"select custom_portions->>'protein' from public.meal_plan_items where id='{MP}'", S, 2)
+    expect_value("250d. 別人家看不到", f"select count(*) from public.meal_plan_items where id='{MP}'", X, 0)
+    expect_error("250e. 格式不對會擋下", f"update public.meal_plan_items set custom_portions='[1]' where id='{MP}'", S, "check constraint")
+    expect_error("250f. 塞太多東西會擋下", f"update public.meal_plan_items set custom_portions=jsonb_build_object('x', (select string_agg(md5(i::text),'') from generate_series(1,40) i)) where id='{MP}'", S, "check constraint")
+    run(f"delete from public.meal_plan_items where id='{MP}'", S)
+
 passed = sum(1 for _, ok in results if ok)
 print(f"\n{passed}/{len(results)} PASS")
 sys.exit(0 if passed == len(results) else 1)

@@ -3,6 +3,8 @@ import { notifyPet } from '../../lib/intent'
 import { supabase } from '../../lib/supabase'
 import { toMessage } from '../../lib/errors'
 import { addDaysISO } from '../../lib/dates'
+import { mealKey } from '../../lib/mealOut'
+import { readPortions, type Portions } from '../../lib/portions'
 import {
   MEAL_COLUMNS,
   RECIPE_COLUMNS,
@@ -232,21 +234,41 @@ export function useMealPlan(householdId: string | undefined, start: string) {
   const [error, setError] = useState<string | null>(null)
   /** 可以填外食金額（資料庫有 custom_cost） */
   const [costReady, setCostReady] = useState(true)
+  /** 可以自己調外食份量（資料庫有 custom_portions） */
+  const [portionsReady, setPortionsReady] = useState(true)
+  /** 以前調過的外食：名字 → 一人份幾份 */
+  const [learned, setLearned] = useState<Map<string, Portions>>(new Map())
   const timer = useRef<number | undefined>(undefined)
 
   const load = useCallback(async () => {
     if (!householdId) return
     const query = (cols: string) =>
       supabase.from('meal_plan_items').select(cols).eq('household_id', householdId).gte('plan_date', start).lt('plan_date', addDaysISO(start, 7))
-    let res = await query(`${MEAL_COLUMNS}, custom_cost`)
-    const old = !!res.error && res.error.message.includes('custom_cost')
-    if (old) res = await query(MEAL_COLUMNS)
-    setCostReady(!old)
+    // 比較新的欄位：資料庫還沒有的話就拿掉再讀一次
+    let newer = ['custom_cost', 'custom_portions']
+    let res = await query([MEAL_COLUMNS, ...newer].join(', '))
+    while (res.error && newer.some((c) => res.error!.message.includes(c))) {
+      const msg = res.error.message
+      newer = newer.filter((c) => !msg.includes(c))
+      res = await query([MEAL_COLUMNS, ...newer].join(', '))
+    }
+    setCostReady(newer.includes('custom_cost'))
+    setPortionsReady(newer.includes('custom_portions'))
+    if (newer.includes('custom_portions')) {
+      const old = await supabase.from('meal_plan_items').select('custom_title, custom_portions').eq('household_id', householdId).not('custom_portions', 'is', null).order('created_at', { ascending: false }).limit(200)
+      const map = new Map<string, Portions>()
+      for (const x of (old.data ?? []) as { custom_title: string | null; custom_portions: unknown }[]) {
+        const p = readPortions(x.custom_portions)
+        const k = mealKey(x.custom_title ?? '')
+        if (p && k && !map.has(k)) map.set(k, p)
+      }
+      setLearned(map)
+    }
     const { data, error } = res
     if (error) setError(toMessage(error))
     else {
       setError(null)
-      setItems(((data ?? []) as unknown as MealPlanItem[]).map((i) => ({ ...i, custom_cost: i.custom_cost ?? null })))
+      setItems(((data ?? []) as unknown as MealPlanItem[]).map((i) => ({ ...i, custom_cost: i.custom_cost ?? null, custom_portions: readPortions(i.custom_portions) })))
     }
     setLoading(false)
   }, [householdId, start])
@@ -271,9 +293,9 @@ export function useMealPlan(householdId: string | undefined, start: string) {
   }, [householdId, start, load])
 
   const addMany = useCallback(
-    async (rows: { plan_date: string; meal: Meal; recipe_id: string | null; custom_title: string | null; custom_cost?: number | null; servings: number }[]) => {
+    async (rows: { plan_date: string; meal: Meal; recipe_id: string | null; custom_title: string | null; custom_cost?: number | null; custom_portions?: Portions | null; servings: number }[]) => {
       if (!rows.length) return
-      const { error } = await supabase.from('meal_plan_items').insert(rows.map(({ custom_cost, ...r }) => ({ ...r, ...(custom_cost != null ? { custom_cost } : {}), household_id: householdId })))
+      const { error } = await supabase.from('meal_plan_items').insert(rows.map(({ custom_cost, custom_portions, ...r }) => ({ ...r, ...(custom_cost != null ? { custom_cost } : {}), ...(custom_portions ? { custom_portions } : {}), household_id: householdId })))
       if (error) throw error
       await load()
     },
@@ -289,9 +311,9 @@ export function useMealPlan(householdId: string | undefined, start: string) {
     [load],
   )
 
-  /** 改自己打字加的那餐：名稱、金額 */
+  /** 改自己打字加的那餐：名稱、金額、份量 */
   const updateCustom = useCallback(
-    async (id: string, patch: { custom_title: string; custom_cost?: number | null }) => {
+    async (id: string, patch: { custom_title: string; custom_cost?: number | null; custom_portions?: Portions | null }) => {
       const { error } = await supabase.from('meal_plan_items').update(patch).eq('id', id)
       if (error) throw error
       await load()
@@ -299,7 +321,7 @@ export function useMealPlan(householdId: string | undefined, start: string) {
     [load],
   )
 
-  return { items, loading, error, costReady, reload: load, addMany, updateCustom, remove }
+  return { items, loading, error, costReady, portionsReady, learned, reload: load, addMany, updateCustom, remove }
 }
 
 export type MealPlanApi = ReturnType<typeof useMealPlan>
