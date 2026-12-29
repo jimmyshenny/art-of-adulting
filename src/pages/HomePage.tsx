@@ -28,7 +28,7 @@ import { ExpenseForm } from '../features/finance/ExpenseForm'
 import { money, thisMonth } from '../lib/finance'
 import { setLifeIntent } from '../lib/life'
 import { lastExport } from '../lib/exportData'
-import { MEALS, fmtMinutes, needsAhead, totalMinutes, type MealPlanItem } from '../lib/cooking'
+import { MEALS, fmtMinutes, isAgain, needsAhead, totalMinutes, type MealPlanItem } from '../lib/cooking'
 import { useMealPlan, useRecipes } from '../features/cooking/useCooking'
 
 /** 首頁紀念日倒數：前 30 天開始顯示 */
@@ -144,7 +144,7 @@ export function HomePage({ setView }: { setView: (v: View) => void }) {
   const tomorrow = addDaysISO(today, 1)
   const prepTonight = mealPlan.items.filter((m) => m.plan_date === tomorrow).flatMap((m) => {
     const r = recipeOf(m)
-    return r && needsAhead(r) ? [{ id: m.id, meal: MEALS.find((x) => x.value === m.meal)?.label ?? '', r }] : []
+    return r && needsAhead(r) && !isAgain(m, r, mealPlan.items) ? [{ id: m.id, meal: MEALS.find((x) => x.value === m.meal)?.label ?? '', r }] : []
   })
 
   // 讓 Kiwi 知道家裡今天的事，牠會拿來聊天

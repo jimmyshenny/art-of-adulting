@@ -1,8 +1,9 @@
 import { useRef, useState } from 'react'
-import { Clock, Flame, Lightbulb } from 'lucide-react'
+import { Clock, Flame, Lightbulb, Scissors } from 'lucide-react'
 import { cx } from '../../components/ui'
 import { HEATS, fmtMinutes, isDrink, recipeCategories, type Ingredient, type Recipe, type Step } from '../../lib/cooking'
 import { cookFlow, type PrepItem } from '../../lib/cookFlow'
+import type { CutAhead } from '../../lib/cutAhead'
 
 function StepBody({ s }: { s: Step }) {
   return (
@@ -55,7 +56,28 @@ function PrepList({ items, done, toggle, id }: { items: PrepItem[]; done: Set<st
   )
 }
 
-export function CookSteps({ recipe, ingredients, steps }: { recipe: Recipe; ingredients: Ingredient[]; steps: Step[] }) {
+/** 切菜的時候，順便把後面幾餐一樣的食材也切好 */
+function AheadNote({ ahead }: { ahead: CutAhead[] }) {
+  if (!ahead.length) return null
+  return (
+    <div className="mb-3 mt-2 rounded-lg bg-cream/70 px-3.5 py-3 text-sm leading-relaxed">
+      <p className="flex items-center gap-1.5 font-medium">
+        <Scissors className="size-4 text-olive" aria-hidden /> 可以順便多切一點
+      </p>
+      <ul className="mt-1 space-y-1">
+        {ahead.map((a) => (
+          <li key={a.food}>
+            {a.food}：
+            {a.uses.map((u) => `${u.when}「${u.title}」${u.how ? ` ${u.how}` : ''}`).join('；')}
+          </li>
+        ))}
+      </ul>
+      <p className="mt-1.5 text-xs text-ink/70">切好裝盒冷藏{ahead.some((a) => a.raw) ? '。先切菜再切肉，生肉另外裝、放最下層' : '就好'}。</p>
+    </div>
+  )
+}
+
+export function CookSteps({ recipe, ingredients, steps, ahead = [] }: { recipe: Recipe; ingredients: Ingredient[]; steps: Step[]; ahead?: CutAhead[] }) {
   const [done, setDone] = useState<Set<string>>(new Set())
   const cookRef = useRef<HTMLElement>(null)
   const cats = recipeCategories(recipe)
@@ -66,6 +88,7 @@ export function CookSteps({ recipe, ingredients, steps }: { recipe: Recipe; ingr
     return (
       <section>
         <p className="eyebrow mb-2">Steps · 步驟</p>
+        <AheadNote ahead={ahead} />
         <p className="text-sm text-ink/65">還沒有填步驟。</p>
       </section>
     )
@@ -74,6 +97,7 @@ export function CookSteps({ recipe, ingredients, steps }: { recipe: Recipe; ingr
     return (
       <section>
         <p className="eyebrow mb-2">Steps · 步驟</p>
+        <AheadNote ahead={ahead} />
         <ol className="space-y-5">
           {steps.map((s, i) => (
             <li key={s.id ?? i} className="flex gap-3">
@@ -100,6 +124,7 @@ export function CookSteps({ recipe, ingredients, steps }: { recipe: Recipe; ingr
           </span>
         </div>
         <PrepList items={flow.prep} done={done} toggle={toggle} id="p" />
+        <AheadNote ahead={ahead} />
         {all && (
           <button type="button" onClick={() => cookRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })} className="mb-2 mt-1 min-h-11 w-full rounded-full bg-olive px-4 font-medium text-cream">
             都備好了，開始煮

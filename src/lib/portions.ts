@@ -62,6 +62,7 @@ export const FOODS: Food[] = [
   { re: /蝦仁/, g: 'protein', per: 50, u: { 隻: 12, 尾: 12 }, guess: 1.5 },
   { re: /蝦(?!米|皮)/, g: 'protein', per: 60, u: { 隻: 25, 尾: 25 }, guess: 1.5 },
   { re: /花枝|透抽|小卷|章魚|干貝|牡蠣|蚵|蟹/, g: 'protein', per: 60, guess: 1.5 },
+  { re: /小魚[乾干]|丁香魚/, g: 'protein', per: 10, guess: 0.5 },
   // 整尾魚、帶骨的肉，扣掉不能吃的部分
   { re: /鱸魚|整尾|虱目魚|吳郭魚/, g: 'protein', per: 70, u: { 尾: 550, 隻: 550 }, guess: 3 },
   { re: /魚|鮭|鯖|鱈|鯛/, g: 'protein', per: 35, u: { 片: 185, 塊: 150 }, guess: 3 },
@@ -74,6 +75,7 @@ export const FOODS: Food[] = [
   { re: /牛排/, g: 'protein', per: 35, u: { 片: 180, 塊: 180 }, guess: 4 },
   { re: /肉|雞腿|豬|牛(?!番茄|蒡)|雞|鴨|羊/, g: 'protein', per: 37, u: { 盒: 300, 片: 60, 塊: 150 }, guess: 3 },
   // 水果（酪梨算油脂，不算水果）
+  { re: /小番茄|聖女/, g: 'fruit', per: 220, u: { 顆: 10, 盒: 300 }, guess: 1 },
   { re: /酪梨/, g: 'fruit', per: Infinity, guess: 0 },
   { re: /香蕉/, g: 'fruit', per: 95, u: same(150), guess: 1 },
   { re: /木瓜/, g: 'fruit', per: 120, u: same(500), guess: 1 },

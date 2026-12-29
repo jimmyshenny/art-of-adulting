@@ -9,10 +9,12 @@ import { formatShort, todayISO } from '../../lib/dates'
 import { money } from '../../lib/finance'
 import { FOOD_GROUPS, recipeFoodGroups } from '../../lib/foodGroups'
 import { searchRecipe } from '../../lib/pantry'
+import { PAIR_TEXT, pairOf } from '../../lib/pairing'
+import type { CutAhead } from '../../lib/cutAhead'
 import { Mark } from '../../components/Mark'
 import { portionText, recipePortions } from '../../lib/portions'
 import { cuisineLabel, cuisineOf, isSalty } from '../../lib/flavor'
-import { DIFFICULTIES, fmtMinutes, fmtQty, isSideDish, recipeCategories, recipeCategoryLabel, type CookingLog, type Ingredient, type Recipe, type Step } from '../../lib/cooking'
+import { DIFFICULTIES, fmtMinutes, fmtQty, isSideDish, keepDays, recipeCategories, recipeCategoryLabel, type CookingLog, type Ingredient, type Recipe, type Step } from '../../lib/cooking'
 import { CookSteps } from './CookSteps'
 import { addCookingLog, fetchRecipeDetail, type RecipesApi } from './useCooking'
 
@@ -37,7 +39,7 @@ function Stars({ value, onChange, label }: { value: number; onChange?: (n: numbe
   )
 }
 
-export function RecipeDetail({ recipe, api, mark = '', onClose, onEdit }: { recipe: Recipe | null; api: RecipesApi; /** 搜尋的字：用到的食材會標出來 */ mark?: string; onClose: () => void; onEdit: (r: Recipe) => void }) {
+export function RecipeDetail({ recipe, api, mark = '', ahead = [], onClose, onEdit }: { recipe: Recipe | null; api: RecipesApi; /** 後面幾餐也會用到的食材，可以順便切 */ ahead?: CutAhead[]; /** 搜尋的字：用到的食材會標出來 */ mark?: string; onClose: () => void; onEdit: (r: Recipe) => void }) {
   const { user } = useAuth()
   const { members, nameOf } = useHousehold()
   const toast = useToast()
@@ -99,6 +101,7 @@ export function RecipeDetail({ recipe, api, mark = '', onClose, onEdit }: { reci
   const forMeal = recipeCategories(recipe).some((c) => c === 'dinner' || c === 'side' || c === 'soup')
   const cuisine = detail && forMeal ? cuisineOf(recipe, detail.ingredients.map((g) => g.name), isSideDish(recipe)) : null
   const styleText = cuisine ? [cuisine === 'any' ? '什麼風格都能搭' : cuisineLabel(cuisine), isSalty(recipe, detail!.ingredients) ? '偏鹹' : ''].filter(Boolean).join('・') : ''
+  const pair = detail ? pairOf(recipe, detail.ingredients) : null
   const marked = new Set(mark.trim() && detail ? (searchRecipe(mark, '', detail.ingredients.map((g) => g.name)) ?? []) : [])
   const minutes = (recipe.prep_minutes ?? 0) + (recipe.cook_minutes ?? 0)
 
@@ -134,6 +137,7 @@ export function RecipeDetail({ recipe, api, mark = '', onClose, onEdit }: { reci
                 recipe.prep_minutes ? `準備 ${fmtMinutes(recipe.prep_minutes)}` : '',
                 recipe.cook_minutes ? `烹調 ${fmtMinutes(recipe.cook_minutes)}` : '',
                 recipe.wait_note ? `另外要等：${recipe.wait_note}` : '',
+                keepDays(recipe) ? `冷藏可以放 ${keepDays(recipe)} 天` : '',
               ]
                 .filter(Boolean)
                 .join('・')}
@@ -141,6 +145,7 @@ export function RecipeDetail({ recipe, api, mark = '', onClose, onEdit }: { reci
           )}
           {groupText && !portion && <p className="w-full text-[0.8125rem] text-ink/65">吃得到：{groupText}</p>}
           {portion && <p className="w-full text-[0.8125rem] text-ink/65">一人份大約：{portion}</p>}
+          {pair && <p className="w-full text-[0.8125rem] text-ink/65">適合{PAIR_TEXT[pair]}</p>}
           {styleText && <p className="w-full text-[0.8125rem] text-ink/65">風格：{styleText}</p>}
         </div>
 
@@ -185,7 +190,7 @@ export function RecipeDetail({ recipe, api, mark = '', onClose, onEdit }: { reci
             </section>
 
             <div ref={stepsRef} className="scroll-mt-4 space-y-7">
-              <CookSteps key={recipe.id} recipe={recipe} ingredients={detail.ingredients} steps={detail.steps} />
+              <CookSteps key={recipe.id} recipe={recipe} ingredients={detail.ingredients} steps={detail.steps} ahead={ahead} />
             </div>
 
             {recipe.tips && (

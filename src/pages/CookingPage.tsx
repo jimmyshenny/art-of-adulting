@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Check, ChevronLeft, ChevronRight, Clock, CookingPot, Plus, Search, ShoppingBasket, Sparkles, Star, X, Wallet } from 'lucide-react'
+import { Check, ChevronLeft, ChevronRight, Clock, CookingPot, Plus, Scissors, Search, ShoppingBasket, Sparkles, Star, X, Wallet } from 'lucide-react'
 import { Button, EmptyState, ErrorState, Field, LoadingBlock, Modal, Segmented, cx } from '../components/ui'
 import { useToast } from '../components/Toast'
 import { useHousehold } from '../context/HouseholdContext'
@@ -11,8 +11,12 @@ import {
   MEALS,
   RECIPE_CATEGORIES,
   isDrink,
+  keepDays,
   isSideDish,
   isSoup,
+  isStaple,
+  isAgain,
+  cookScale,
   mealItemCost,
   needsAhead,
   totalMinutes,
@@ -40,6 +44,8 @@ import { NutritionTab, useTargets } from '../features/cooking/NutritionTab'
 import { SeasonTab } from '../features/cooking/SeasonTab'
 import { MealPortions } from '../features/cooking/MealPortions'
 import { mealKey } from '../lib/mealOut'
+import { cutAhead, cutText, type CutAhead } from '../lib/cutAhead'
+import { PAIR_TEXT, hasStaple, pairOf, type Pair } from '../lib/pairing'
 import { useHit } from '../lib/hit'
 import type { Portions } from '../lib/portions'
 import { DayBars, DayNutritionSheet } from '../features/cooking/DayNutrition'
@@ -113,12 +119,13 @@ function CustomMealForm({ item, plan, onClose }: { item: MealPlanItem | null; pl
 
 /* ---------------- 加一餐 ---------------- */
 
-type PickKind = 'dinner' | 'side' | 'soup' | 'breakfast'
+type PickKind = 'dinner' | 'side' | 'soup' | 'breakfast' | 'meal_prep'
 const PICK_KINDS: { value: PickKind; label: string }[] = [
   { value: 'dinner', label: '正餐' },
   { value: 'side', label: '配菜' },
   { value: 'soup', label: '湯品' },
   { value: 'breakfast', label: '早餐' },
+  { value: 'meal_prep', label: '備餐' },
 ]
 
 function SlotPicker({ date, recipes, plan, onClose }: { date: string | null; recipes: Recipe[]; plan: MealPlanApi; onClose: () => void }) {
@@ -247,6 +254,7 @@ interface PlannedMeal {
   groups: Set<FoodGroup>
   /** 偏鹹的有幾道 */
   salty: number
+  pair: Pair | null
 }
 interface PlanResult {
   proposals: PlanProposal[]
@@ -261,7 +269,7 @@ interface PlanResult {
 }
 
 /** 這一餐有沒有蛋白質、蔬菜、澱粉；沒有澱粉就提醒煮飯 */
-function MealBalance({ groups, salty }: { groups: Set<FoodGroup>; salty: number }) {
+function MealBalance({ groups, salty, pair }: { groups: Set<FoodGroup>; salty: number; pair: Pair | null }) {
   return (
     <p className="flex flex-wrap gap-x-2.5 text-xs">
       {FOOD_GROUPS.map(({ value, label }) =>
@@ -270,7 +278,7 @@ function MealBalance({ groups, salty }: { groups: Set<FoodGroup>; salty: number 
             <Check className="size-3" /> {label}
           </span>
         ) : value === 'starch' ? (
-          <span key={value} className="text-ink/60">＋配飯</span>
+          <span key={value} className="text-ink/60">＋{PAIR_TEXT[pair ?? 'rice']}</span>
         ) : (
           <span key={value} className="font-medium text-clay">少{label}</span>
         ),
@@ -312,6 +320,8 @@ function BudgetPlanner({ open, start, recipesApi, plan, onClose }: { open: boole
   const [quickWeekdays, setQuickWeekdays] = useState(true)
   const [withDrink, setWithDrink] = useState(true)
   const [fillSides, setFillSides] = useState(true)
+  const [batch, setBatch] = useState(true)
+  const [staples, setStaples] = useState(true)
   const [pantry, setPantry] = useState<string[]>([])
   const [newItem, setNewItem] = useState('')
   const [working, setWorking] = useState(false)
@@ -361,7 +371,7 @@ function BudgetPlanner({ open, start, recipesApi, plan, onClose }: { open: boole
           const had = inRange.filter((i) => i.plan_date === d && i.meal === m).map((i) => ({ i, r: recipesApi.recipes.find((r) => r.id === i.recipe_id) }))
           const dishes = had.filter(({ i, r }) => !isExtraItem(i, r))
           const mains = dishes.filter(({ r }) => r && !isSideDish(r))
-          return mains.length === 1 && dishes.every(({ r }) => r && (!isSideDish(r) || isSoup(r))) ? [{ date: d, meal: m, recipe: mains[0].r! }] : []
+          return mains.length === 1 && dishes.every(({ r }) => r && (!isSideDish(r) || isSoup(r) || isStaple(r))) ? [{ date: d, meal: m, recipe: mains[0].r! }] : []
         }),
     )
 
@@ -387,9 +397,10 @@ function BudgetPlanner({ open, start, recipesApi, plan, onClose }: { open: boole
     const flavors = new Map<string, { cuisine: Cuisine; salty: boolean }>()
     const seasons = new Map<string, -1 | 0 | 1>()
     const month = Number(start.slice(5, 7))
+    let ings: Ingredient[] = []
     setWorking(true)
     try {
-      const ings = (ingredients.current ??= await fetchIngredientsFor(shared.map((r) => r.id)))
+      ings = ingredients.current ??= await fetchIngredientsFor(shared.map((r) => r.id))
       for (const r of shared) {
         const full = ings.filter((g) => g.recipe_id === r.id)
         const mine = full.map((g) => g.name)
@@ -415,7 +426,7 @@ function BudgetPlanner({ open, start, recipesApi, plan, onClose }: { open: boole
       b - spent,
       sv,
       plan.items.map((i) => ({ date: i.plan_date, recipe_id: i.recipe_id })),
-      { pantry: { items: home, usedBy }, withSides, groupsOf, foodsOf: (id) => foods.get(id) ?? [], flavorOf: (id) => flavors.get(id) ?? { cuisine: 'any', salty: false }, seasonOf: (id) => seasons.get(id) ?? 0, withDrink, quickWeekdays, needSide: withSides && fillSides ? needSide : [] },
+      { pantry: { items: home, usedBy }, withSides, groupsOf, foodsOf: (id) => foods.get(id) ?? [], flavorOf: (id) => flavors.get(id) ?? { cuisine: 'any', salty: false }, seasonOf: (id) => seasons.get(id) ?? 0, withDrink, quickWeekdays, needSide: withSides && fillSides ? needSide : [], batch, staples: withSides && staples },
     )
     const covered = new Set([
       ...res.proposals.flatMap((p) => p.uses),
@@ -433,11 +444,12 @@ function BudgetPlanner({ open, start, recipesApi, plan, onClose }: { open: boole
       if (last && last.date === p.date && last.meal === p.meal) last.dishes.push(p)
       else {
         const had = needSide.find((n) => n.date === p.date && n.meal === p.meal)?.recipe
-        byMeal.push({ date: p.date, meal: p.meal, dishes: [p], had: had?.title, groups: new Set(had ? groupsOf(had.id) : []), salty: had && flavors.get(had.id)?.salty ? 1 : 0 })
+        byMeal.push({ date: p.date, meal: p.meal, dishes: [p], had: had?.title, groups: new Set(had ? groupsOf(had.id) : []), salty: had && flavors.get(had.id)?.salty ? 1 : 0, pair: had ? pairOf(had, ings.filter((g) => g.recipe_id === had.id)) : null })
       }
     }
     for (const m of byMeal) {
       m.dishes.forEach((p) => groupsOf(p.recipe.id).forEach((g) => m.groups.add(g)))
+      m.pair ??= m.dishes.map((p) => pairOf(p.recipe, ings.filter((g) => g.recipe_id === p.recipe.id))).find((x) => x) ?? null
       m.salty += m.dishes.filter((p) => flavors.get(p.recipe.id)?.salty).length
     }
     setResult({
@@ -615,6 +627,18 @@ function BudgetPlanner({ open, start, recipesApi, plan, onClose }: { open: boole
                   <span className="text-sm">已排好但沒有配菜的 {needSide.length} 餐，也補一道</span>
                 </label>
               )}
+              {meals.some((m) => m !== 'breakfast') && priced.some((r) => recipeCategories(r).includes('meal_prep') && recipeCategories(r).includes('dinner')) && (
+                <label className="flex min-h-10 cursor-pointer items-center gap-2">
+                  <input type="checkbox" className="size-4 accent-olive" checked={batch} onChange={(e) => (setBatch(e.target.checked), setResult(null))} />
+                  <span className="text-sm">有備餐的菜，煮一次吃 2～3 餐</span>
+                </label>
+              )}
+              {withSides && meals.some((m) => m !== 'breakfast') && priced.some(isStaple) && (
+                <label className="flex min-h-10 cursor-pointer items-center gap-2">
+                  <input type="checkbox" className="size-4 accent-olive" checked={staples} onChange={(e) => (setStaples(e.target.checked), setResult(null))} />
+                  <span className="text-sm">預算有剩，再配一點冰箱常備涼菜</span>
+                </label>
+              )}
               {meals.includes('breakfast') && priced.some(isDrink) && (
                 <label className="flex min-h-10 cursor-pointer items-center gap-2">
                   <input type="checkbox" className="size-4 accent-olive" checked={withDrink} onChange={(e) => setWithDrink(e.target.checked)} />
@@ -626,7 +650,7 @@ function BudgetPlanner({ open, start, recipesApi, plan, onClose }: { open: boole
                 <span className="text-sm">平日先排 1 小時內做得完的菜</span>
               </label>
               <p className="mt-2 text-xs text-ink/65">
-                只會填這 {span} 天還空著的餐；已經排好的不會動。想外食或休息的那餐，先用「加一餐」寫上外食和金額，就會跳過並先扣掉。當季的蔬果會優先。配菜以青菜為主，挑風格一樣、不會兩道都偏鹹的；同一道配菜可以重複，正餐最多兩次。湯不會自動排，想喝再用「再加一道」自己加。
+                只會填這 {span} 天還空著的餐；已經排好的不會動。想外食或休息的那餐，先用「加一餐」寫上外食和金額，就會跳過並先扣掉。當季的蔬果會優先。配菜以青菜為主，挑風格一樣、不會兩道都偏鹹的；同一道配菜可以重複，正餐最多兩次。湯不會自動排，想喝再用「再加一道」自己加。備餐的菜會在冷藏可以放的天數內吃完。
               </p>
             </div>
             {unpriced > 0 && <p className="text-xs text-ink/60">有 {unpriced} 道食譜還沒填花費，這次不會被排進來。</p>}
@@ -657,14 +681,15 @@ function BudgetPlanner({ open, start, recipesApi, plan, onClose }: { open: boole
                         <div key={p.recipe.id} className="flex items-start gap-3">
                           <span className="min-w-0 flex-1">
                             {p.recipe.title}
-                            {totalMinutes(p.recipe) > 0 && <span className="ml-1.5 text-xs text-ink/55">{fmtMinutes(totalMinutes(p.recipe))}</span>}
+                            {totalMinutes(p.recipe) > 0 && !p.again && <span className="ml-1.5 text-xs text-ink/55">{fmtMinutes(totalMinutes(p.recipe))}</span>}
                             {p.uses.length > 0 && <span className="ml-1.5 text-xs text-olive">用到 {p.uses.join('、')}</span>}
-                            {needsAhead(p.recipe) && <span className="block text-xs text-ink/65">要提早準備：{p.recipe.wait_note}</span>}
+                            {p.again ? <span className="block text-xs text-olive">{p.little ? '冰箱有，拿一點就好' : '前面煮好的，加熱就好'}</span> : p.little && <span className="block text-xs text-ink/65">做一次，冷藏可以放 {keepDays(p.recipe) ?? 3} 天</span>}
+                            {needsAhead(p.recipe) && !p.again && <span className="block text-xs text-ink/65">要提早準備：{p.recipe.wait_note}</span>}
                           </span>
                           <span className="tabular-nums text-ink/72">{money(p.cost)}</span>
                         </div>
                       ))}
-                      {m.meal !== 'breakfast' && <MealBalance groups={m.groups} salty={m.salty} />}
+                      {m.meal !== 'breakfast' && <MealBalance groups={m.groups} salty={m.salty} pair={m.pair} />}
                     </div>
                   </li>
                 ))}
@@ -746,9 +771,11 @@ function GroceryBuilder({ open, recipes, plan, onClose }: { open: boolean; recip
     const ids = [...new Set(items.map((i) => i.recipe_id!))]
     fetchIngredientsFor(ids)
       .then((ings) => {
-        const parts = items.map((i) => {
+        // 吃前幾天做好的不用再買；要做的那次就買整鍋的量
+        const parts = items.flatMap((i) => {
           const r = recipes.find((x) => x.id === i.recipe_id)
-          return { recipeTitle: r?.title ?? '', scale: r ? i.servings / r.servings : 1, ingredients: ings.filter((g) => g.recipe_id === i.recipe_id) }
+          if (r && isAgain(i, r, plan.items)) return []
+          return [{ recipeTitle: r?.title ?? '', scale: r ? cookScale(i, r, plan.items) : 1, ingredients: ings.filter((g) => g.recipe_id === i.recipe_id) }]
         })
         setLines(buildGroceries([...parts, ...extras.map((i) => ({ recipeTitle: i.custom_title!, scale: 1, ingredients: customGrocery(i.custom_title!, i.servings) }))]))
       })
@@ -913,6 +940,8 @@ function WeekPlan({ recipesApi }: { recipesApi: RecipesApi }) {
   const [viewing, setViewing] = useState<Recipe | null>(null)
   const [editing, setEditing] = useState<Recipe | null>(null)
   const [customItem, setCustomItem] = useState<MealPlanItem | null>(null)
+  /** 從菜單的哪一餐點進食譜的 */
+  const [viewItem, setViewItem] = useState<MealPlanItem | null>(null)
 
   const recipeOf = (id: string | null) => recipesApi.recipes.find((r) => r.id === id)
   const weekCost = plan.items.reduce((t, i) => t + (mealItemCost(i, recipeOf(i.recipe_id)) ?? 0), 0)
@@ -953,6 +982,22 @@ function WeekPlan({ recipesApi }: { recipesApi: RecipesApi }) {
     return r ? { cuisine: cuisineOf(r, ings.map((g) => g.name), isSideDish(r)), salty: isSalty(r, ings) } : { cuisine: 'any' as Cuisine, salty: false }
   }
 
+  /** 這一餐配飯還是配麵：有一道本身就是飯、麵，就不用配 */
+  const pairFor = (mates: MealPlanItem[]): Pair | null => {
+    if (!allIngs.size || mates.some((i) => !i.recipe_id && !isExtraItem(i, undefined))) return null
+    const all = mates.flatMap((i) => {
+      const r = recipeOf(i.recipe_id)
+      return r ? [{ r, ings: allIngs.get(r.id) ?? [] }] : []
+    })
+    if (all.some(({ r, ings }) => hasStaple(r, ings))) return null
+    return all.map(({ r, ings }) => pairOf(r, ings)).find((x) => x) ?? null
+  }
+  const ingsOf = (id: string) => allIngs.get(id) ?? []
+  const cutsFor = (mates: MealPlanItem[]) => {
+    const seen = new Map<string, CutAhead>()
+    for (const c of mates.flatMap((i) => cutAhead(i, plan.items, recipeOf, ingsOf))) if (!seen.has(c.food)) seen.set(c.food, c)
+    return [...seen.values()]
+  }
   /** 這一餐偏鹹的菜超過一道 */
   const tooSalty = (items: MealPlanItem[]) =>
     items.filter((i) => {
@@ -1020,12 +1065,16 @@ function WeekPlan({ recipesApi }: { recipesApi: RecipesApi }) {
                     const check = lastOfMeal && i.meal !== 'breakfast' && d >= today && planIngs.length > 0 ? dayItems.filter((x) => x.meal === i.meal) : []
                     // 下面有整天的份量，就不用每餐再講一次
                     const less = check.length && !showDay ? lacking(check) : []
+                    // 這一餐適合配飯還是麵（已經有飯、麵就不用）；切菜時順便切後面要用的
+                    const mates = dayItems.filter((x) => x.meal === i.meal)
+                    const pair = lastOfMeal && i.meal !== 'breakfast' ? pairFor(mates) : null
+                    const cuts = lastOfMeal && d >= today ? cutsFor(mates) : []
                     const remind = [less.length ? `這餐少了${less.join('、')}` : '', tooSalty(check) ? '有兩道都偏鹹，可以換一道清淡的' : ''].filter(Boolean).join('；')
                     return (
                       <div key={i.id}>
                         <div className="flex items-center gap-2">
                           <span className="w-9 shrink-0 text-xs text-ink/65">{sameMeal ? <span className="sr-only">{mealLabel(i.meal)}</span> : mealLabel(i.meal)}</span>
-                          <button type="button" onClick={() => (r ? setViewing(r) : setCustomItem(i))} className="min-w-0 flex-1 truncate text-left text-[0.9375rem]" aria-label={r ? undefined : `編輯「${i.custom_title}」`}>
+                          <button type="button" onClick={() => (r ? (setViewing(r), setViewItem(i)) : setCustomItem(i))} className="min-w-0 flex-1 truncate text-left text-[0.9375rem]" aria-label={r ? undefined : `編輯「${i.custom_title}」`}>
                             {r ? r.title : i.custom_title}
                             {i.servings !== 2 && <span className="ml-1 text-xs text-ink/60">{i.servings} 人份</span>}
                           </button>
@@ -1039,8 +1088,16 @@ function WeekPlan({ recipesApi }: { recipesApi: RecipesApi }) {
                             <X className="size-4" />
                           </button>
                         </div>
-                        {r && needsAhead(r) && d >= today && <p className="pl-11 text-xs text-ink/65">要提早準備：{r.wait_note}</p>}
+                        {r && needsAhead(r) && d >= today && !isAgain(i, r, plan.items) && <p className="pl-11 text-xs text-ink/65">要提早準備：{r.wait_note}</p>}
+                        {isAgain(i, r, plan.items) && <p className="pl-11 text-xs text-olive">{r && isStaple(r) ? '冰箱有，拿一點就好' : '前面煮好的，加熱就好'}</p>}
                         {remind && <p className="pl-11 text-xs text-clay">{remind}</p>}
+                        {pair && <p className="pl-11 pt-0.5 text-xs text-ink/65">{PAIR_TEXT[pair]}</p>}
+                        {cuts.length > 0 && (
+                          <p className="flex gap-1.5 pl-11 pt-0.5 text-xs leading-relaxed text-olive">
+                            <Scissors className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+                            <span className="text-pretty">可以順便切：{cutText(cuts)}</span>
+                          </p>
+                        )}
                       </div>
                     )
                   })}
@@ -1077,6 +1134,7 @@ function WeekPlan({ recipesApi }: { recipesApi: RecipesApi }) {
       <RecipeDetail
         recipe={viewing}
         api={recipesApi}
+        ahead={viewItem && viewing && viewItem.recipe_id === viewing.id ? cutAhead(viewItem, plan.items, recipeOf, ingsOf) : []}
         onClose={() => setViewing(null)}
         onEdit={(r) => {
           setViewing(null)
@@ -1227,6 +1285,7 @@ function RecipeLibrary({ api, jump }: { api: RecipesApi; jump: { q: string; open
                       </span>
                     )}
                     {r.est_cost != null && <span>{cheap ? `一人約 ${money(Math.round(each(r)))}` : `${money(r.est_cost)} / ${r.servings} 人份`}</span>}
+                    {keepDays(r) && <span>冷藏放 {keepDays(r)} 天</span>}
                     {r.visibility === 'personal' && <span>只有我</span>}
                   </p>
                 </button>
