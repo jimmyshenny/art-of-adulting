@@ -1,4 +1,5 @@
 import type { View } from '../components/Layout'
+import { useHit } from '../lib/hit'
 import { useGoals } from '../features/grow/useGoals'
 import { ProgressBar } from '../features/grow/GoalsTab'
 import { progressOf } from '../lib/goals'
@@ -52,6 +53,11 @@ export function FinancePage({ onNavigate }: { onNavigate?: (v: View) => void }) 
   const me = user?.id
 
   const [filter, setFilter] = useState<Filter>('all')
+  // 搜尋到的支出：換到那個月
+  useHit('expenses', (h) => {
+    setFilter('all')
+    if (h.date) setMonth(h.date.slice(0, 7) as typeof month)
+  })
   const [expenseOpen, setExpenseOpen] = useState(false)
   const [editingExpense, setEditingExpense] = useState<Expense | null>(null)
   const [fixedOpen, setFixedOpen] = useState(false)
@@ -218,7 +224,7 @@ export function FinancePage({ onNavigate }: { onNavigate?: (v: View) => void }) 
                 {activeFixed.map((f) => {
                   const overdue = daysFromToday(f.next_due) < 0
                   return (
-                    <li key={f.id} className="flex items-center gap-3 border-b hairline py-3 last:border-b-0">
+                    <li key={f.id} data-hit={`fixed_expenses:${f.id}`} className="flex items-center gap-3 border-b hairline py-3 last:border-b-0">
                       <button type="button" onClick={() => setEditingFixed(f)} className="min-w-0 flex-1 text-left">
                         <p className="flex items-center gap-1.5 text-[0.9375rem]">
                           <span className="truncate">{f.name}</span>
@@ -252,7 +258,7 @@ export function FinancePage({ onNavigate }: { onNavigate?: (v: View) => void }) 
             <p className="mt-3 text-xs text-ink/60">
               暫停中：
               {pausedFixed.map((f, i) => (
-                <button key={f.id} type="button" onClick={() => setEditingFixed(f)} className="underline-offset-2 hover:underline">
+                <button key={f.id} type="button" data-hit={`fixed_expenses:${f.id}`} onClick={() => setEditingFixed(f)} className="underline-offset-2 hover:underline">
                   {i > 0 && '、'}
                   {f.name}
                 </button>
@@ -328,7 +334,7 @@ export function FinancePage({ onNavigate }: { onNavigate?: (v: View) => void }) 
                 </div>
                 <ul>
                   {items.map((e) => (
-                    <li key={e.id}>
+                    <li key={e.id} data-hit={`expenses:${e.id}`}>
                       <button type="button" onClick={() => setEditingExpense(e)} className="flex w-full items-center gap-3 py-2.5 text-left">
                         <div className="min-w-0 flex-1">
                           <p className="truncate text-[0.9375rem]">{e.description || categoryLabel(e.category)}</p>

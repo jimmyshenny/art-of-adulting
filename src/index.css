@@ -209,3 +209,7 @@
   @keyframes kiwi-pop-out { to { opacity: 0; transform: translateY(-14px); } }
   @keyframes kiwi-pop-up { from { transform: translateY(34px); } }
 }
+
+/* 從搜尋點過來的那一列：亮一下 */
+@keyframes hit-flash { 0%, 55% { background-color: color-mix(in srgb, var(--color-olive) 22%, transparent); box-shadow: 0 0 0 6px color-mix(in srgb, var(--color-olive) 22%, transparent); } 100% { background-color: transparent; box-shadow: 0 0 0 6px transparent; } }
+.hit-flash { animation: hit-flash 2.4s ease-out; border-radius: 0.5rem; }

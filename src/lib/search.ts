@@ -1,6 +1,8 @@
 // 全站搜尋：用目前登入者的權限查詢（RLS 會自動過濾掉另一半的個人資料）
 import { supabase } from './supabase'
 import { money } from './finance'
+import { fmtQty } from './cooking'
+import { searchRecipe } from './pantry'
 import type { View } from '../components/Layout'
 
 export interface SearchHit {
@@ -10,6 +12,10 @@ export interface SearchHit {
   snippet: string
   meta: string
   view: View
+  /** 那一筆的日期（支出要換到那個月） */
+  date?: string
+  /** 「看全部 N 道」這種 */
+  total?: number
   /** 生活頁要打開的分頁 */
   lifeTab?: 'shopping' | 'tasks' | 'notes' | 'info'
   growTab?: 'month' | 'goals' | 'thanks' | 'memories' | 'qualities' | 'resources'
@@ -24,7 +30,7 @@ interface Source {
   lifeTab?: SearchHit['lifeTab']
   growTab?: SearchHit['growTab']
   order?: string
-  toHit: (r: Record<string, unknown>) => Omit<SearchHit, 'id' | 'group' | 'view' | 'snippet' | 'lifeTab' | 'growTab'> & { text: string }
+  toHit: (r: Record<string, unknown>) => Omit<SearchHit, 'id' | 'group' | 'view' | 'snippet' | 'lifeTab' | 'growTab' | 'total'> & { text: string }
 }
 
 const s = (v: unknown) => (v === null || v === undefined ? '' : String(v))
@@ -47,7 +53,7 @@ const SOURCES: Source[] = [
     select: 'id, description, notes, amount, spent_on',
     view: 'finances',
     order: 'spent_on',
-    toHit: (r) => ({ title: s(r.description) || '支出', text: `${s(r.description)} ${s(r.notes)}`, meta: `${money(Number(r.amount))} · ${s(r.spent_on)}` }),
+    toHit: (r) => ({ title: s(r.description) || '支出', text: `${s(r.description)} ${s(r.notes)}`, meta: `${money(Number(r.amount))} · ${s(r.spent_on)}`, date: s(r.spent_on) }),
   },
   {
     table: 'fixed_expenses',
@@ -196,10 +202,44 @@ function snippet(text: string, q: string): string {
   return `${start > 0 ? '…' : ''}${t.slice(start, i + q.length + 36)}${i + q.length + 36 < t.length ? '…' : ''}`
 }
 
+/** 用到這個食材的食譜：雞蛋 → 番茄炒蛋、蒸蛋…（水煮蛋、蛋液也算） */
+async function searchIngredients(householdId: string, q: string): Promise<SearchHit[]> {
+  const LIMIT = 6
+  const [rec, ing] = await Promise.all([
+    supabase.from('recipes').select('id, title').eq('household_id', householdId).limit(1000),
+    // 名稱裡有任一個字的先拿回來，再仔細比對
+    supabase
+      .from('recipe_ingredients')
+      .select('recipe_id, name, quantity, unit')
+      .or([...new Set([q, ...(q.length > 1 ? [q.slice(-1)] : [])])].map((x) => `name.ilike.%${x}%`).join(','))
+      .limit(1000),
+  ])
+  if (rec.error || ing.error) return []
+  const rows = (ing.data ?? []) as unknown as { recipe_id: string; name: string; quantity: number | null; unit: string | null }[]
+  const found = ((rec.data ?? []) as unknown as { id: string; title: string }[])
+    .filter((r) => !r.title.includes(q)) // 菜名就有的，已經在「食譜」那一組
+    .flatMap((r) => {
+      const mine = rows.filter((x) => x.recipe_id === r.id)
+      const via = searchRecipe(q, '', mine.map((x) => x.name))
+      if (!via?.length) return []
+      const text = mine
+        .filter((x) => via.includes(x.name))
+        .map((x) => `${x.name} ${fmtQty(x.quantity === null ? null : Number(x.quantity), x.unit)}`.trim())
+        .join('、')
+      return [{ r, text }]
+    })
+    .sort((a, b) => a.r.title.localeCompare(b.r.title, 'zh-Hant'))
+  const group = `用到「${q}」的食譜`
+  const hits: SearchHit[] = found.slice(0, LIMIT).map(({ r, text }) => ({ id: `recipes:${r.id}`, group, title: r.title, snippet: `食材：${text}`, meta: '', view: 'cooking' }))
+  if (found.length > LIMIT) hits.push({ id: 'recipe_search:all', group, title: `看全部 ${found.length} 道`, snippet: '', meta: '', view: 'cooking', total: found.length })
+  return hits
+}
+
 export async function searchAll(householdId: string, raw: string): Promise<SearchHit[]> {
   const q = cleanQuery(raw)
   if (!q) return []
   const pattern = `%${q}%`
+  const byFood = searchIngredients(householdId, q).catch(() => [])
   const results = await Promise.all(
     SOURCES.map(async (src) => {
       let query = supabase
@@ -219,6 +259,7 @@ export async function searchAll(householdId: string, raw: string): Promise<Searc
           title: h.title,
           snippet: snippet(h.text, q),
           meta: h.meta,
+          date: h.date,
           view: src.view,
           lifeTab: src.lifeTab,
           growTab: src.growTab,
@@ -226,5 +267,9 @@ export async function searchAll(householdId: string, raw: string): Promise<Searc
       })
     }),
   )
-  return results.flat()
+  // 食材比對到的，接在「食譜」後面；備註裡剛好提到、下面又有的就不重複
+  const food = await byFood
+  const foodIds = new Set(food.map((h) => h.id))
+  const at = SOURCES.findIndex((x) => x.table === 'recipes')
+  return [...results.slice(0, at).flat(), ...results[at].filter((h) => h.title.includes(q) || !foodIds.has(h.id)), ...food, ...results.slice(at + 1).flat()]
 }

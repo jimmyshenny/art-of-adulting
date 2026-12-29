@@ -438,7 +438,7 @@ export function MemoriesTab({ api }: { api: MemoriesApi }) {
         ) : (
           <ul className="divide-y divide-ink/10 border-y hairline">
             {upcoming.map(({ a, u }) => (
-              <li key={a.id}>
+              <li key={a.id} data-hit={`anniversaries:${a.id}`}>
                 <button type="button" onClick={() => setAnnForm({ open: true, item: a })} className="flex w-full items-center gap-3 py-3 text-left">
                   <div className={cx('grid size-12 shrink-0 place-items-center rounded-xl text-center', u.days <= 30 && !u.past ? 'bg-olive text-cream' : 'bg-paper text-ink/70')}>
                     {u.past ? (
@@ -485,7 +485,7 @@ export function MemoriesTab({ api }: { api: MemoriesApi }) {
                   {list.map((m) => {
                     const ps = api.photosOf(m.id)
                     return (
-                      <li key={m.id} className="relative">
+                      <li key={m.id} data-hit={`memories:${m.id}`} className="relative rounded-xl">
                         <span className="absolute -left-[1.4rem] top-2 size-2.5 rounded-full bg-olive" aria-hidden />
                         <button type="button" onClick={() => setViewingId(m.id)} className="block w-full rounded-xl bg-paper p-3.5 text-left">
                           <p className="text-xs text-ink/60">

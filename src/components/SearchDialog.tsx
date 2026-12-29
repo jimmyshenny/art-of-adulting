@@ -1,23 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { Loader2, Search, X } from 'lucide-react'
 import { useHousehold } from '../context/HouseholdContext'
+import { cx } from './ui'
+import { Mark } from './Mark'
 import { cleanQuery, searchAll, type SearchHit } from '../lib/search'
 
-/** 把關鍵字標出來 */
-function Mark({ text, q }: { text: string; q: string }) {
-  if (!q) return <>{text}</>
-  const i = text.toLowerCase().indexOf(q.toLowerCase())
-  if (i < 0) return <>{text}</>
-  return (
-    <>
-      {text.slice(0, i)}
-      <mark className="rounded-sm bg-olive/15 px-0.5 text-ink">{text.slice(i, i + q.length)}</mark>
-      {text.slice(i + q.length)}
-    </>
-  )
-}
-
-export function SearchDialog({ open, onClose, onPick }: { open: boolean; onClose: () => void; onPick: (hit: SearchHit) => void }) {
+export function SearchDialog({ open, onClose, onPick }: { open: boolean; onClose: () => void; onPick: (hit: SearchHit, q: string) => void }) {
   const { household } = useHousehold()
   const [q, setQ] = useState('')
   const [hits, setHits] = useState<SearchHit[] | null>(null)
@@ -94,19 +82,19 @@ export function SearchDialog({ open, onClose, onPick }: { open: boolean; onClose
           {!clean ? (
             <p className="py-6 text-center text-sm text-ink/60">輸入關鍵字，例如「保險」「全聯」「耐心」</p>
           ) : hits === null ? null : hits.length === 0 ? (
-            <p className="py-6 text-center text-sm text-ink/60">找不到「{clean}」相關的資料</p>
+            <p className="py-6 text-center text-sm text-ink/60">找不到「{clean}」相關的資料。可以換短一點的字，例如只打「蛋」。</p>
           ) : (
             <div className="space-y-5">
               {groups.map(([g, list]) => (
                 <section key={g}>
                   <p className="eyebrow mb-1">
-                    {g} · {list.length}
+                    {g}{list.length > 1 && ` · ${list.find((h) => h.total)?.total ?? list.length}`}
                   </p>
                   <ul className="divide-y divide-ink/10">
                     {list.map((h) => (
                       <li key={h.id}>
-                        <button type="button" onClick={() => onPick(h)} className="block w-full py-2.5 text-left hover:bg-ink/3">
-                          <p className="text-[0.9375rem] font-medium">
+                        <button type="button" onClick={() => onPick(h, clean)} className="block w-full py-2.5 text-left hover:bg-ink/3">
+                          <p className={cx('text-[0.9375rem] font-medium', !!h.total && 'text-olive')}>
                             <Mark text={h.title} q={clean} />
                           </p>
                           {h.snippet && h.snippet !== h.title && (

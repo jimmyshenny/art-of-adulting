@@ -5,7 +5,7 @@ import { usePet } from './PetProvider'
 type Act = { pose: string; mood: string; x: number; ms: number; left: boolean; puff: boolean }
 const OUT = -0.35
 
-/** 其他頁：偶爾從畫面外走進來，在下方工具列上散步、坐一下或睡一下，再走出去 */
+/** 其他頁：偶爾從畫面外走進來，在下方工具列上（平板橫放和電腦是畫面最下面）散步、坐一下或睡一下，再走出去 */
 export function NavCat({ active }: { active: boolean }) {
   const { show, fat, name, openRoom, roomOpen } = usePet()
   const lane = useRef<HTMLDivElement>(null)

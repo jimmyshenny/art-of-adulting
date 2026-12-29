@@ -1,3 +1,4 @@
+import { useHit } from '../../lib/hit'
 import { useMemo, useState, type FormEvent } from 'react'
 import { Archive, Check, Lock, PartyPopper, Pencil, Plus, RotateCcw, Trash2, Users, X } from 'lucide-react'
 import { Badge, Button, ConfirmDialog, EmptyState, ErrorState, Field, LoadingBlock, Modal, Segmented, TextArea, cx, hitArea } from '../../components/ui'
@@ -437,6 +438,7 @@ export function GoalsTab({ api }: { api: GoalsApi }) {
   const [showPast, setShowPast] = useState(false)
   const viewing = api.goals.find((g) => g.id === viewingId) ?? null
   const recording = api.goals.find((g) => g.id === recordingId) ?? null
+  useHit('goals', () => setShowPast(true))
   const active = useMemo(() => api.goals.filter((g) => g.status === 'active'), [api.goals])
   const past = useMemo(() => api.goals.filter((g) => g.status !== 'active'), [api.goals])
   const toast = useToast()
@@ -448,7 +450,7 @@ export function GoalsTab({ api }: { api: GoalsApi }) {
   const card = (g: Goal) => {
     const p = progressOf(g, api.entriesOf(g.id), api.stepsOf(g.id))
     return (
-      <li key={g.id} className="rounded-2xl bg-paper p-4">
+      <li key={g.id} data-hit={`goals:${g.id}`} className="rounded-2xl bg-paper p-4">
         <button type="button" onClick={() => setViewingId(g.id)} className="block w-full text-left">
           <div className="flex items-start justify-between gap-3">
             <p className="text-[0.9375rem] font-medium">
@@ -500,7 +502,7 @@ export function GoalsTab({ api }: { api: GoalsApi }) {
           {showPast && (
             <ul className="mt-3 space-y-3 opacity-80">
               {past.map((g) => (
-                <li key={g.id}>
+                <li key={g.id} data-hit={`goals:${g.id}`} className="rounded-xl">
                   <button type="button" onClick={() => setViewingId(g.id)} className="flex w-full items-center justify-between gap-3 rounded-xl border border-ink/10 px-4 py-3 text-left">
                     <span className="min-w-0">
                       <span className="block truncate text-[0.9375rem]">{g.title}</span>

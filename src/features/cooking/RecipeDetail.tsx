@@ -8,6 +8,8 @@ import { toMessage } from '../../lib/errors'
 import { formatShort, todayISO } from '../../lib/dates'
 import { money } from '../../lib/finance'
 import { FOOD_GROUPS, recipeFoodGroups } from '../../lib/foodGroups'
+import { searchRecipe } from '../../lib/pantry'
+import { Mark } from '../../components/Mark'
 import { portionText, recipePortions } from '../../lib/portions'
 import { cuisineLabel, cuisineOf, isSalty } from '../../lib/flavor'
 import { DIFFICULTIES, fmtMinutes, fmtQty, isSideDish, recipeCategories, recipeCategoryLabel, type CookingLog, type Ingredient, type Recipe, type Step } from '../../lib/cooking'
@@ -35,7 +37,7 @@ function Stars({ value, onChange, label }: { value: number; onChange?: (n: numbe
   )
 }
 
-export function RecipeDetail({ recipe, api, onClose, onEdit }: { recipe: Recipe | null; api: RecipesApi; onClose: () => void; onEdit: (r: Recipe) => void }) {
+export function RecipeDetail({ recipe, api, mark = '', onClose, onEdit }: { recipe: Recipe | null; api: RecipesApi; /** 搜尋的字：用到的食材會標出來 */ mark?: string; onClose: () => void; onEdit: (r: Recipe) => void }) {
   const { user } = useAuth()
   const { members, nameOf } = useHousehold()
   const toast = useToast()
@@ -97,6 +99,7 @@ export function RecipeDetail({ recipe, api, onClose, onEdit }: { recipe: Recipe 
   const forMeal = recipeCategories(recipe).some((c) => c === 'dinner' || c === 'side' || c === 'soup')
   const cuisine = detail && forMeal ? cuisineOf(recipe, detail.ingredients.map((g) => g.name), isSideDish(recipe)) : null
   const styleText = cuisine ? [cuisine === 'any' ? '什麼風格都能搭' : cuisineLabel(cuisine), isSalty(recipe, detail!.ingredients) ? '偏鹹' : ''].filter(Boolean).join('・') : ''
+  const marked = new Set(mark.trim() && detail ? (searchRecipe(mark, '', detail.ingredients.map((g) => g.name)) ?? []) : [])
   const minutes = (recipe.prep_minutes ?? 0) + (recipe.cook_minutes ?? 0)
 
   return (
@@ -161,7 +164,7 @@ export function RecipeDetail({ recipe, api, onClose, onEdit }: { recipe: Recipe 
               ) : (
                 <ul className="divide-y divide-ink/10 border-y hairline">
                   {detail.ingredients.map((g, i) => (
-                    <li key={g.id ?? i}>
+                    <li key={g.id ?? i} className={cx(marked.has(g.name) && '-mx-2 rounded-lg bg-olive/12 px-2')}>
                       <label className="flex min-h-11 cursor-pointer items-center gap-3 py-2">
                         <input
                           type="checkbox"
@@ -188,10 +191,10 @@ export function RecipeDetail({ recipe, api, onClose, onEdit }: { recipe: Recipe 
             {recipe.tips && (
               <section>
                 <p className="eyebrow mb-2">Tips · 容易失敗的地方</p>
-                <p className="whitespace-pre-line text-[0.9375rem] leading-relaxed text-ink/80">{recipe.tips}</p>
+                <p className="whitespace-pre-line text-[0.9375rem] leading-relaxed text-ink/80"><Mark text={recipe.tips} q={mark} /></p>
               </section>
             )}
-            {recipe.notes && <p className="whitespace-pre-line text-sm text-ink/72">{recipe.notes}</p>}
+            {recipe.notes && <p className="whitespace-pre-line text-sm text-ink/72"><Mark text={recipe.notes} q={mark} /></p>}
             {recipe.source_url ? (
               <a href={recipe.source_url} target="_blank" rel="noopener noreferrer" className="block truncate text-sm text-olive underline-offset-2 hover:underline">
                 參考來源

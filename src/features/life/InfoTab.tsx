@@ -181,7 +181,7 @@ export function InfoTab() {
                   const u = i.end_date ? untilText(i.end_date) : null
                   const tel = i.phone?.replace(/[^\d+#*,]/g, '')
                   return (
-                    <li key={i.id} className="flex items-center gap-2 py-3">
+                    <li key={i.id} data-hit={`household_info:${i.id}`} className="flex items-center gap-2 py-3">
                       <button type="button" onClick={() => setForm({ kind: k.value, item: i })} className="min-w-0 flex-1 text-left" aria-label={`編輯「${i.title}」`}>
                         <p className="text-[0.9375rem] font-medium">{i.title}</p>
                         {u && (

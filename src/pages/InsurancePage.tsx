@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { HealthTab } from '../features/health/HealthTab'
 import { useHealth } from '../features/health/useHealth'
+import { useHit } from '../lib/hit'
 import { onIntent, takeTabIntent } from '../lib/intent'
 import { Lock, Plus } from 'lucide-react'
 import { Button, EmptyState, ErrorState, LoadingBlock, Segmented, cx } from '../components/ui'
@@ -16,6 +17,7 @@ function PolicySection() {
   const { household, members, nameOf } = useHousehold()
   const api = usePolicies(household?.id)
   const [who, setWho] = useState<string>('all') // all | user_id | family
+  useHit('insurance_policies', () => setWho('all'))
   const [viewing, setViewing] = useState<Policy | null>(null)
   const [editing, setEditing] = useState<Policy | null>(null)
   const [creating, setCreating] = useState(false)
@@ -107,7 +109,7 @@ function PolicySection() {
             {list.map((p) => {
               const due = api.nextPayment(p)
               return (
-                <li key={p.id}>
+                <li key={p.id} data-hit={`insurance_policies:${p.id}`} className="rounded-xl">
                   <button type="button" onClick={() => setViewing(p)} className="block h-full w-full rounded-xl border border-ink/10 bg-paper p-4 text-left hover:border-olive/40">
                     <p className="flex items-center gap-1.5 text-xs text-ink/65">
                       {policyTypeLabel(p.policy_type)} · {p.insured_id ? nameOf(p.insured_id) : '全家'}

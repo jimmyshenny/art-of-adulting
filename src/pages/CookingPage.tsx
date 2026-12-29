@@ -40,6 +40,7 @@ import { NutritionTab, useTargets } from '../features/cooking/NutritionTab'
 import { SeasonTab } from '../features/cooking/SeasonTab'
 import { MealPortions } from '../features/cooking/MealPortions'
 import { mealKey } from '../lib/mealOut'
+import { useHit } from '../lib/hit'
 import type { Portions } from '../lib/portions'
 import { DayBars, DayNutritionSheet } from '../features/cooking/DayNutrition'
 import { useShopping } from '../features/life/useLife'
@@ -1089,7 +1090,7 @@ function WeekPlan({ recipesApi }: { recipesApi: RecipesApi }) {
 
 /* ---------------- 食譜庫 ---------------- */
 
-function RecipeLibrary({ api, jump }: { api: RecipesApi; jump: { q: string } | null }) {
+function RecipeLibrary({ api, jump }: { api: RecipesApi; jump: { q: string; open?: string } | null }) {
   const [q, setQ] = useState('')
   // 從「當季蔬果」點「看食譜」過來
   useEffect(() => {
@@ -1097,11 +1098,20 @@ function RecipeLibrary({ api, jump }: { api: RecipesApi; jump: { q: string } | n
     setQ(jump.q)
     setCat('all')
     setMaxMin(null)
+    if (jump.open) setOpening(jump.open)
   }, [jump])
+  // 從搜尋點過來：食譜讀好就打開那一道
+  const [opening, setOpening] = useState<string | null>(null)
   const [cat, setCat] = useState<string>('all')
   const [viewing, setViewing] = useState<Recipe | null>(null)
   const [editing, setEditing] = useState<Recipe | null>(null)
   const [creating, setCreating] = useState(false)
+  useEffect(() => {
+    const r = opening && api.recipes.find((x) => x.id === opening)
+    if (!r) return
+    setViewing(r)
+    setOpening(null)
+  }, [opening, api.recipes])
 
   const [maxMin, setMaxMin] = useState<number | null>(null)
   const names = useIngredientNames(api.recipes, true)
@@ -1116,6 +1126,11 @@ function RecipeLibrary({ api, jump }: { api: RecipesApi; jump: { q: string } | n
         <div className="flex min-w-0 flex-1 items-center gap-2 rounded-lg border border-ink/15 bg-paper px-3 focus-within:border-olive">
           <Search className="size-4 text-ink/55" />
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="搜尋菜名或食材" className="min-w-0 flex-1 bg-transparent py-2.5 focus:outline-none" aria-label="搜尋食譜" />
+          {q && (
+            <button type="button" onClick={() => setQ('')} className="-mr-2 grid size-9 shrink-0 place-items-center text-ink/55" aria-label="清除搜尋">
+              <X className="size-4" />
+            </button>
+          )}
         </div>
         <Button className="min-h-11 shrink-0 px-4" onClick={() => setCreating(true)}>
           <Plus className="size-4" /> 新增
@@ -1209,6 +1224,7 @@ function RecipeLibrary({ api, jump }: { api: RecipesApi; jump: { q: string } | n
       <RecipeDetail
         recipe={viewing}
         api={api}
+        mark={q}
         onClose={() => setViewing(null)}
         onEdit={(r) => {
           setViewing(null)
@@ -1232,7 +1248,16 @@ export function CookingPage() {
   const { household } = useHousehold()
   const recipesApi = useRecipes(household?.id)
   const [tab, setTab] = useState<Tab>('plan')
-  const [jump, setJump] = useState<{ q: string } | null>(null)
+  const [jump, setJump] = useState<{ q: string; open?: string } | null>(null)
+  useHit('recipes', (h) => {
+    setTab('recipes')
+    setJump({ q: h.q, open: h.id })
+  })
+  useHit('recipe_search', (h) => {
+    setTab('recipes')
+    setJump({ q: h.q })
+    window.scrollTo({ top: 0 })
+  })
   const names = useIngredientNames(recipesApi.recipes, tab === 'season')
   const today = useToday()
   return (

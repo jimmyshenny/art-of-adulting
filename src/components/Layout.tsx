@@ -5,6 +5,8 @@ import { Avatar, cx } from './ui'
 import { useHousehold } from '../context/HouseholdContext'
 import { SearchDialog } from './SearchDialog'
 import { ActivityBell } from '../features/activity/ActivityBell'
+import { useToast } from './Toast'
+import { openHit } from '../lib/hit'
 import { setTabIntent } from '../lib/intent'
 import { onOfflineServed } from '../lib/offlineCache'
 import { NavCat } from '../features/pet/NavCat'
@@ -68,6 +70,7 @@ export function Layout({ view, setView, onNavigate, children }: { view: View; se
   const { profile, household } = useHousehold()
   const online = useOnline()
   const [searching, setSearching] = useState(false)
+  const toast = useToast()
   // 鈴鐺只放一個：桌面在側邊欄、手機在上方列
   const [wide, setWide] = useState(() => window.matchMedia?.('(min-width: 1024px)').matches ?? false)
   useEffect(() => {
@@ -167,6 +170,11 @@ export function Layout({ view, setView, onNavigate, children }: { view: View; se
         </main>
 
         {/* 手機：底部導覽列 */}
+        {/* 平板橫放、電腦沒有下方工具列：Kiwi 走在畫面最下面 */}
+        <div className="pointer-events-none fixed bottom-0 left-72 right-0 z-20 hidden h-0 lg:block">
+          <NavCat active={view !== 'home'} />
+        </div>
+
         <nav className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t hairline bg-paper/95 backdrop-blur lg:hidden" aria-label="主要功能">
           <NavCat active={view !== 'home'} />
           <div className="grid grid-cols-6">
@@ -192,11 +200,14 @@ export function Layout({ view, setView, onNavigate, children }: { view: View; se
       <SearchDialog
         open={searching}
         onClose={() => setSearching(false)}
-        onPick={(h) => {
+        onPick={(h, q) => {
           if (h.lifeTab) setTabIntent('life', h.lifeTab)
           if (h.growTab) setTabIntent('grow', h.growTab)
+          if (h.view === 'insurance') setTabIntent('insurance', 'policies')
           setSearching(false)
           onNavigate(h.view)
+          const [table, id] = h.id.split(':')
+          openHit({ table, id, q, date: h.date }, () => toast('找不到這一筆，可能剛被刪除，或是很久以前的紀錄。', 'error'))
         }}
       />
     </div>

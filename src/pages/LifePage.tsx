@@ -10,6 +10,7 @@ import { allItems } from '../lib/categories'
 import { SHOP_CATEGORIES, splitQuantity, takeLifeIntent, type Note, type ShopCategory, type ShoppingItem } from '../lib/life'
 import { useNotes, useShopping } from '../features/life/useLife'
 import { ShoppingEditModal } from '../features/life/ShoppingEditModal'
+import { useHit } from '../lib/hit'
 import { onIntent, takeTabIntent } from '../lib/intent'
 import { NoteForm } from '../features/life/NoteForm'
 import { InfoTab } from '../features/life/InfoTab'
@@ -28,6 +29,7 @@ function ShoppingSection({ focus }: { focus: number }) {
   const [cat, setCat] = useState<ShopCategory>('groceries')
   const [saving, setSaving] = useState(false)
   const [showBought, setShowBought] = useState(false)
+  useHit('shopping_items', () => setShowBought(true))
   const [confirmClear, setConfirmClear] = useState(false)
   const [clearing, setClearing] = useState(false)
   const [editing, setEditing] = useState<ShoppingItem | null>(null)
@@ -90,7 +92,7 @@ function ShoppingSection({ focus }: { focus: number }) {
   }
 
   const Row = ({ i }: { i: ShoppingItem }) => (
-    <li className="flex items-center gap-3 border-b hairline py-3 last:border-b-0">
+    <li data-hit={`shopping_items:${i.id}`} className="flex items-center gap-3 border-b hairline py-3 last:border-b-0">
       <button
         type="button"
         onClick={() => void toggle(i)}
@@ -225,6 +227,7 @@ function NotesSection({ openNew }: { openNew: number }) {
   const { household, nameOf } = useHousehold()
   const api = useNotes(household?.id)
   const [filter, setFilter] = useState<'all' | 'shared' | 'personal'>('all')
+  useHit('household_notes', () => setFilter('all'))
   const [creating, setCreating] = useState(openNew > 0)
   useEffect(() => {
     if (openNew > 0) setCreating(true)
@@ -259,7 +262,7 @@ function NotesSection({ openNew }: { openNew: number }) {
       ) : (
         <ul className="grid gap-3 sm:grid-cols-2">
           {list.map((n) => (
-            <li key={n.id}>
+            <li key={n.id} data-hit={`household_notes:${n.id}`} className="rounded-xl">
               <button type="button" onClick={() => setEditing(n)} className="block h-full w-full rounded-xl border border-ink/10 bg-paper p-4 text-left hover:border-olive/40">
                 <div className="flex items-start justify-between gap-2">
                   <p className="font-medium leading-snug">{n.title}</p>

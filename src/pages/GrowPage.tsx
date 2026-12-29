@@ -9,6 +9,7 @@ import { formatDateTime, formatShort, todayISO } from '../lib/dates'
 import { PROGRESS, type GratitudeKind, RESOURCE_KINDS, lines, monthName, monthStart, prevMonthStart, type GrowthPlan, type Progress, type Quality, type ResourceKind } from '../lib/grow'
 import type { Visibility } from '../lib/types'
 import { useGrow, type GrowApi } from '../features/grow/useGrow'
+import { useHit } from '../lib/hit'
 import { onIntent, takeTabIntent } from '../lib/intent'
 import { useMemories } from '../features/grow/useMemories'
 import { MemoriesTab } from '../features/grow/MemoriesTab'
@@ -242,7 +243,7 @@ function MonthTab({ api }: { api: GrowApi }) {
         {!current || editing ? (
           <PlanForm plan={current} month={month} api={api} onDone={() => setEditing(false)} />
         ) : (
-          <div className="border-y hairline py-5">
+          <div data-hit={`growth_plans:${current.id}`} className="border-y hairline py-5">
             <div className="flex items-start justify-between gap-3">
               <div>
                 <p className="text-sm text-ink/70">這個月要培養</p>
@@ -311,7 +312,7 @@ function MonthTab({ api }: { api: GrowApi }) {
             ))}
           <ul className="space-y-3">
             {others.map((p) => (
-              <li key={p.id} className="rounded-xl border border-ink/10 bg-paper p-4">
+              <li key={p.id} data-hit={`growth_plans:${p.id}`} className="rounded-xl border border-ink/10 bg-paper p-4">
                 <p className="text-xs text-ink/65">{nameOf(p.owner_id)} 這個月在培養</p>
                 <p className="mt-0.5 text-[1.125rem] font-medium">{p.quality_title}</p>
                 {p.goal && <p className="mt-1 text-sm text-ink/80">{p.goal}</p>}
@@ -336,7 +337,7 @@ function MonthTab({ api }: { api: GrowApi }) {
           <p className="eyebrow mb-3">Looking back · 一路走來</p>
           <ol className="border-t hairline">
             {history.map((p) => (
-              <li key={p.id} className="flex gap-4 border-b hairline py-3">
+              <li key={p.id} data-hit={`growth_plans:${p.id}`} className="flex gap-4 border-b hairline py-3">
                 <span className="w-20 shrink-0 text-sm text-ink/70">{monthName(p.month).replace(' 年 ', '/').replace(' 月', '')}</span>
                 <div className="min-w-0 flex-1">
                   <p className="flex flex-wrap items-center gap-2 text-[0.9375rem]">
@@ -369,6 +370,7 @@ function ThanksTab({ api }: { api: GrowApi }) {
   const [vis, setVis] = useState<Visibility>('personal')
   const [saving, setSaving] = useState(false)
   const [filter, setFilter] = useState<'all' | GratitudeKind>('all')
+  useHit('gratitude_entries', () => setFilter('all'))
 
   // 感謝對方預設分享給對方；感謝耶和華預設只有自己
   const pickKind = (k: GratitudeKind) => {
@@ -461,7 +463,7 @@ function ThanksTab({ api }: { api: GrowApi }) {
                 <p className="mb-1.5 border-b hairline pb-1 text-xs text-ink/65">{formatShort(d)}</p>
                 <ul className="space-y-2">
                   {items.map((g) => (
-                    <li key={g.id} className={cx('rounded-xl border p-3', g.owner_id === user?.id ? 'border-ink/10 bg-paper' : 'border-olive/30 bg-olive/5')}>
+                    <li key={g.id} data-hit={`gratitude_entries:${g.id}`} className={cx('rounded-xl border p-3', g.owner_id === user?.id ? 'border-ink/10 bg-paper' : 'border-olive/30 bg-olive/5')}>
                       <p className="flex items-center gap-1.5 text-xs text-ink/65">
                         {g.visibility === 'personal' ? <Lock className="size-3" /> : <Users className="size-3" />}
                         {label(g)}
@@ -693,7 +695,7 @@ function QualityDetail({ quality, api, onClose, onEdit }: { quality: Quality | n
           {notes.length > 0 && (
             <ul className="mb-3 space-y-2.5">
               {notes.map((n) => (
-                <li key={n.id} className="rounded-xl border border-ink/10 bg-paper p-3">
+                <li key={n.id} data-hit={`study_notes:${n.id}`} className="rounded-xl border border-ink/10 bg-paper p-3">
                   <p className="flex items-center gap-1.5 text-xs text-ink/65">
                     {n.visibility === 'personal' ? <Lock className="size-3" /> : <Users className="size-3" />}
                     {nameOf(n.owner_id)} · {formatDateTime(n.created_at)}
@@ -913,7 +915,7 @@ function ResourceForm({ open, resource, defaultQuality, api, onClose }: { open: 
 /** 一筆研讀資料：點整列可以看完整筆記和編輯，連結另外點 */
 function ResourceItem({ r, api, showQuality, onEdit }: { r: Resource; api: GrowApi; showQuality?: boolean; onEdit: (r: Resource) => void }) {
   return (
-    <li className="flex items-start gap-2 py-3">
+    <li data-hit={`study_resources:${r.id}`} className="flex items-start gap-2 py-3">
       <div className="min-w-0 flex-1">
         <p className="text-xs text-ink/65">
           {RESOURCE_KINDS.find((k) => k.value === r.kind)?.label}
@@ -985,6 +987,16 @@ export function GrowPage() {
   const [viewingId, setViewingId] = useState<string | null>(null)
   const [editing, setEditing] = useState<Quality | null>(null)
   const viewing = api.qualities.find((q) => q.id === viewingId) ?? null
+  useHit('qualities', (h) => setViewingId(h.id))
+  // 研讀心得寫在特質裡面：打開那個特質
+  const [noteHit, setNoteHit] = useState<string | null>(null)
+  useHit('study_notes', (h) => setNoteHit(h.id))
+  useEffect(() => {
+    const n = noteHit && api.notes.find((x) => x.id === noteHit)
+    if (!n) return
+    setViewingId(n.quality_id)
+    setNoteHit(null)
+  }, [noteHit, api.notes])
 
   if (api.loading) return <LoadingBlock />
   if (api.error) return <ErrorState message={api.error} onRetry={() => void api.reload()} />

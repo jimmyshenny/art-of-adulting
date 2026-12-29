@@ -7,6 +7,7 @@ import { toMessage } from '../../lib/errors'
 import { daysFromToday, formatDateTime, relativeDue } from '../../lib/dates'
 import { labelOf } from '../../lib/categoryLabels'
 import { TASK_CATEGORIES, repeatLabel, type Task, type Visibility } from '../../lib/types'
+import { useHit } from '../../lib/hit'
 import { TaskForm } from './TaskForm'
 import type { TasksApi } from './useTasks'
 
@@ -31,7 +32,7 @@ function TaskRow({ task, api, onOpen }: { task: Task; api: TasksApi; onOpen: (t:
   }
 
   return (
-    <li className="group flex items-start gap-3 border-b hairline py-3.5 last:border-b-0">
+    <li data-hit={`household_tasks:${task.id}`} className="group flex items-start gap-3 border-b hairline py-3.5 last:border-b-0">
       <button
         type="button"
         onClick={toggle}
@@ -112,6 +113,12 @@ export function TaskSection({
   const [quickSaving, setQuickSaving] = useState(false)
   const [showHistory, setShowHistory] = useState(false)
   const [cat, setCat] = useState<string>('all')
+  useHit('household_tasks', () => {
+    if (limit) return
+    setFilter('all')
+    setCat('all')
+    setShowHistory(true)
+  })
 
   const match = (t: Task) =>
     (filter === 'all' || t.visibility === filter) &&
