@@ -7,6 +7,7 @@ import { useHousehold } from '../../context/HouseholdContext'
 import { toMessage } from '../../lib/errors'
 import { formatShort, todayISO } from '../../lib/dates'
 import { money } from '../../lib/finance'
+import { FOOD_GROUPS, recipeFoodGroups } from '../../lib/foodGroups'
 import { DIFFICULTIES, HEATS, fmtMinutes, fmtQty, recipeCategoryLabel, type CookingLog, type Ingredient, type Recipe, type Step } from '../../lib/cooking'
 import { addCookingLog, fetchRecipeDetail, type RecipesApi } from './useCooking'
 
@@ -85,6 +86,8 @@ export function RecipeDetail({ recipe, api, onClose, onEdit }: { recipe: Recipe 
     }
   }
 
+  const groups = detail ? recipeFoodGroups(recipe, detail.ingredients.map((g) => g.name)) : null
+  const groupText = groups ? FOOD_GROUPS.filter((g) => groups.has(g.value)).map((g) => g.label).join('、') : ''
   const minutes = (recipe.prep_minutes ?? 0) + (recipe.cook_minutes ?? 0)
 
   return (
@@ -124,6 +127,7 @@ export function RecipeDetail({ recipe, api, onClose, onEdit }: { recipe: Recipe 
                 .join('・')}
             </p>
           )}
+          {groupText && <p className="w-full text-[0.8125rem] text-ink/65">吃得到：{groupText}</p>}
         </div>
 
         {err ? (

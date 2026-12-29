@@ -73,6 +73,8 @@ export interface Recipe {
   tools: string[]
   /** 另外要等：醃、冷藏…（phase15），不算在準備和烹調時間裡 */
   wait_note: string | null
+  /** 有沒有蛋白質、蔬菜、澱粉（phase16）；null＝從食材自動判斷 */
+  food_groups: FoodGroup[] | null
   updated_by: string | null
   created_at: string
   updated_at: string

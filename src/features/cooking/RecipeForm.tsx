@@ -7,6 +7,7 @@ import { useHousehold } from '../../context/HouseholdContext'
 import { toMessage } from '../../lib/errors'
 import { allItems } from '../../lib/categories'
 import { COMMON_TOOLS, DIFFICULTIES, HEATS, MAX_RECIPE_CATEGORIES, MAX_TOOLS, recipeCategories, type Difficulty, type Heat, type Recipe, type RecipeCategory } from '../../lib/cooking'
+import { FOOD_GROUPS, recipeFoodGroups, type FoodGroup } from '../../lib/foodGroups'
 import type { Visibility } from '../../lib/types'
 import { fetchRecipeDetail, type RecipesApi } from './useCooking'
 
@@ -61,6 +62,8 @@ export function RecipeForm({ open, recipe, api, onClose, onSaved }: { open: bool
   const [url, setUrl] = useState('')
   const [tools, setTools] = useState<string[]>([])
   const [newTool, setNewTool] = useState('')
+  /** null＝從食材自動判斷 */
+  const [groups, setGroups] = useState<FoodGroup[] | null>(null)
   const [loadingDetail, setLoadingDetail] = useState(false)
   const [saving, setSaving] = useState(false)
   const [err, setErr] = useState<string | null>(null)
@@ -83,6 +86,7 @@ export function RecipeForm({ open, recipe, api, onClose, onSaved }: { open: bool
     setNotes(recipe?.notes ?? '')
     setUrl(recipe?.source_url ?? '')
     setTools(recipe?.tools ?? [])
+    setGroups(recipe?.food_groups ?? null)
     setNewTool('')
     setIngs([emptyIng()])
     setSteps([emptyStep()])
@@ -118,6 +122,9 @@ export function RecipeForm({ open, recipe, api, onClose, onSaved }: { open: bool
     if (!tools.includes(t)) toggleTool(t)
     setNewTool('')
   }
+
+  const shownGroups = recipeFoodGroups({ title, food_groups: groups }, ings.map((g) => g.name))
+  const toggleGroup = (g: FoodGroup) => setGroups(FOOD_GROUPS.map((x) => x.value).filter((x) => (x === g ? !shownGroups.has(x) : shownGroups.has(x))))
 
   const isOwner = !recipe || recipe.owner_id === user?.id
 
@@ -167,6 +174,7 @@ export function RecipeForm({ open, recipe, api, onClose, onSaved }: { open: bool
           notes: notes.trim() || null,
           source_url: url.trim() || null,
           tools: toolList,
+          food_groups: groups,
         },
         ingredients,
         stepList,
@@ -244,6 +252,7 @@ export function RecipeForm({ open, recipe, api, onClose, onSaved }: { open: bool
                   </button>
                 ))}
               </div>
+              {cats.includes('meal_prep') && <p className="mt-1.5 text-xs text-ink/65">「備餐」是可以一次多煮、冰起來分幾天吃的菜。</p>}
             </div>
             {api.toolsReady && (
               <div>
@@ -324,6 +333,38 @@ export function RecipeForm({ open, recipe, api, onClose, onSaved }: { open: bool
               </Button>
               <p className="text-xs text-ink/60">數量和單位分開填（例如 2／顆、300／g），整理購買清單時才能自動加總。</p>
             </div>
+
+            {/* 營養 */}
+            {api.groupsReady && (
+              <div>
+                <p className="mb-2 text-sm font-medium text-ink/80">這道菜有</p>
+                <div className="flex flex-wrap gap-1.5" role="group" aria-label="這道菜有">
+                  {FOOD_GROUPS.map(({ value, label }) => (
+                    <button
+                      key={value}
+                      type="button"
+                      onClick={() => toggleGroup(value)}
+                      aria-pressed={shownGroups.has(value)}
+                      className={cx('min-h-9 rounded-full border px-3.5 text-[0.8125rem]', shownGroups.has(value) ? 'border-olive bg-olive text-cream' : 'border-ink/15 bg-paper text-ink/75')}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+                <p className="mt-1.5 text-xs text-ink/65">
+                  {groups ? (
+                    <>
+                      這是自己選的。
+                      <button type="button" onClick={() => setGroups(null)} className="text-olive underline underline-offset-2">
+                        改回自動判斷
+                      </button>
+                    </>
+                  ) : (
+                    '會從食材自動判斷，不對的話點一下就能改。排菜單時會用來看每餐有沒有吃到。'
+                  )}
+                </p>
+              </div>
+            )}
 
             {/* 步驟 */}
             <div>

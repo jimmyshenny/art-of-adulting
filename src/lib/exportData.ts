@@ -39,6 +39,7 @@ const HOUSEHOLD_TABLES = [
   'anniversaries',
   'memories',
   'goals',
+  'nutrition_targets',
   'health_profiles',
   'medications',
   'health_visits',

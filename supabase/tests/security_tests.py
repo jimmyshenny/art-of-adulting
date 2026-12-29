@@ -502,6 +502,32 @@ if has15 == "1":
     expect_error("180c. 等待時間有字數上限", f"update public.recipes set wait_note=repeat('等', 31) where id='{RW}'", S, "check constraint")
     run(f"delete from public.recipes where id='{RW}'", S)
 
+# ---------- Phase 16 ----------
+code, has16, _ = run("select count(*) from information_schema.tables where table_schema='public' and table_name='nutrition_targets'", None, None)
+if has16 == "1":
+    print("\n== Phase 16 營養 ==")
+    _, RG, rgerr = run(f"insert into public.recipes (household_id, title, visibility, food_groups) values ('{HID}','營養測試','personal',array['protein','veg']) returning id", S)
+    check("190. 可以自己改食譜的營養分類", len(RG) == 36, rgerr)
+    run(f"update public.recipes set food_groups=array['starch'] where id='{RG}'", J)
+    expect_value("190b. 別人不能改個人食譜的營養分類", f"select array_to_string(food_groups, ',') from public.recipes where id='{RG}'", S, "protein,veg")
+    expect_error("190c. 不能亂填分類", f"update public.recipes set food_groups=array['hacker'] where id='{RG}'", S, "check constraint")
+    run(f"delete from public.recipes where id='{RG}'", S)
+    NT = "public.nutrition_targets (household_id, user_id, sex, age_group, activity)"
+    code, _, nterr = run(f"insert into {NT} values ('{HID}','{S}','female','19-30','light')", S)
+    check("191. 可以設定自己的營養標準", code == 0, nterr)
+    code, _, nterr = run(f"insert into {NT} values ('{HID}','{J}','male','19-30','light')", S)
+    check("191b. 可以替同一家的人設定", code == 0, nterr)
+    run(f"update public.nutrition_targets set protein_g=80 where user_id='{S}'", J)
+    expect_value("191c. 兩個人都可以改", f"select protein_g from public.nutrition_targets where user_id='{S}'", S, 80)
+    expect_error("191d. 不能替別人家的人設定", f"insert into {NT} values ('{HID}','{X}','male','19-30','low')", S, "row-level security")
+    expect_value("191e. 別人家看不到", "select count(*) from public.nutrition_targets", X, 0)
+    run(f"update public.nutrition_targets set kcal=3000 where user_id='{S}'", X)
+    expect_value("191f. 別人家改不到", f"select coalesce(kcal::text,'null') from public.nutrition_targets where user_id='{S}'", S, "null")
+    expect_error("191g. 熱量不能低於 1200", f"update public.nutrition_targets set kcal=800 where user_id='{S}'", S, "check constraint")
+    expect_error("191h. 不能改成別人的資料列", f"update public.nutrition_targets set user_id='{J}' where user_id='{S}'", S, "permission denied")
+    code, _, err = run("select count(*) from public.nutrition_targets", None, "anon")
+    check("191i. 沒登入讀不到", code != 0 and "permission denied" in err, err)
+
 passed = sum(1 for _, ok in results if ok)
 print(f"\n{passed}/{len(results)} PASS")
 sys.exit(0 if passed == len(results) else 1)

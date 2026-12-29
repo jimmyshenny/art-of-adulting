@@ -31,9 +31,10 @@ import { MAX_PANTRY, loadPantry, pantryInTitle, pantryMatches, parsePantry, save
 import { fetchIngredientsFor, useMealPlan, useRecipes, type MealPlanApi, type RecipesApi } from '../features/cooking/useCooking'
 import { RecipeForm } from '../features/cooking/RecipeForm'
 import { RecipeDetail } from '../features/cooking/RecipeDetail'
+import { NutritionTab } from '../features/cooking/NutritionTab'
 import { useShopping } from '../features/life/useLife'
 
-type Tab = 'plan' | 'recipes'
+type Tab = 'plan' | 'recipes' | 'nutrition'
 const mealLabel = (m: Meal) => MEALS.find((x) => x.value === m)?.label ?? ''
 
 /* ---------------- 加一餐 ---------------- */
@@ -229,7 +230,7 @@ function BudgetPlanner({ open, start, recipesApi, plan, onClose }: { open: boole
         const mine = ings.filter((g) => g.recipe_id === r.id).map((g) => g.name)
         const uses = home.filter((x) => (mine.length ? mine.some((g) => pantryMatches(x, g)) : pantryInTitle(x, r.title)))
         if (uses.length) usedBy.set(r.id, uses)
-        groups.set(r.id, recipeFoodGroups(r.title, mine))
+        groups.set(r.id, recipeFoodGroups(r, mine))
       }
     } catch (e) {
       toast(toMessage(e), 'error')
@@ -431,7 +432,7 @@ function BudgetPlanner({ open, start, recipesApi, plan, onClose }: { open: boole
             {result.byMeal.some((m) => m.meal !== 'breakfast' && !m.groups.has('veg')) && (
               <p className="mt-2 text-xs text-ink/65">標「少蔬菜」的那幾餐，可以多燙一盤青菜。食譜庫裡的青菜越多，會越好排。</p>
             )}
-            {result.byMeal.length > 0 && <p className="mt-2 text-xs text-ink/60">是從食材名稱判斷有沒有吃到，不是算份量。</p>}
+            {result.byMeal.length > 0 && <p className="mt-2 text-xs text-ink/60">是看有沒有吃到，不是算份量。判斷錯的話，到「編輯食譜」的「這道菜有」改。</p>}
             {result.noSide > 0 && <p className="mt-2 text-xs text-ink/65">有 {result.noSide} 餐沒排到配菜，可能是預算不夠，或配菜的食譜不夠多。</p>}
             {result.home.length > 0 && (
               <div className="mt-4 rounded-lg bg-cream px-3.5 py-3 text-sm">
@@ -612,7 +613,7 @@ function WeekPlan({ recipesApi }: { recipesApi: RecipesApi }) {
   const lacking = (items: MealPlanItem[]): string[] => {
     const each = items.map((i) => {
       const r = recipeOf(i.recipe_id)
-      return r ? recipeFoodGroups(r.title, planIngs.filter((g) => g.recipe_id === r.id).map((g) => g.name)) : foodGroupsOf([i.custom_title ?? ''])
+      return r ? recipeFoodGroups(r, planIngs.filter((g) => g.recipe_id === r.id).map((g) => g.name)) : foodGroupsOf([i.custom_title ?? ''])
     })
     if (each.some((g) => g.size === 0)) return []
     return FOOD_GROUPS.filter(({ value }) => value !== 'starch' && !each.some((g) => g.has(value))).map((g) => g.label)
@@ -845,6 +846,7 @@ export function CookingPage() {
           options={[
             { value: 'plan', label: '本週菜單' },
             { value: 'recipes', label: `食譜庫${recipesApi.recipes.length ? `（${recipesApi.recipes.length}）` : ''}` },
+            { value: 'nutrition', label: '營養標準' },
           ]}
         />
       </div>
@@ -854,6 +856,7 @@ export function CookingPage() {
       <div hidden={tab !== 'recipes'}>
         <RecipeLibrary api={recipesApi} />
       </div>
+      {tab === 'nutrition' && <NutritionTab />}
     </div>
   )
 }
