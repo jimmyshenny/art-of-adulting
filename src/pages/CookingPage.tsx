@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Check, ChevronLeft, ChevronRight, Clock, CookingPot, Plus, Search, ShoppingBasket, Sparkles, Star, X } from 'lucide-react'
+import { Check, ChevronLeft, ChevronRight, Clock, CookingPot, Plus, Search, ShoppingBasket, Sparkles, Star, X, Wallet } from 'lucide-react'
 import { Button, EmptyState, ErrorState, Field, LoadingBlock, Modal, Segmented, cx } from '../components/ui'
 import { useToast } from '../components/Toast'
 import { useHousehold } from '../context/HouseholdContext'
@@ -1090,6 +1090,8 @@ function WeekPlan({ recipesApi }: { recipesApi: RecipesApi }) {
 
 /* ---------------- 食譜庫 ---------------- */
 
+const CHEAP = 60
+
 function RecipeLibrary({ api, jump }: { api: RecipesApi; jump: { q: string; open?: string } | null }) {
   const [q, setQ] = useState('')
   // 從「當季蔬果」點「看食譜」過來
@@ -1098,6 +1100,7 @@ function RecipeLibrary({ api, jump }: { api: RecipesApi; jump: { q: string; open
     setQ(jump.q)
     setCat('all')
     setMaxMin(null)
+    setCheap(false)
     if (jump.open) setOpening(jump.open)
   }, [jump])
   // 從搜尋點過來：食譜讀好就打開那一道
@@ -1114,11 +1117,15 @@ function RecipeLibrary({ api, jump }: { api: RecipesApi; jump: { q: string; open
   }, [opening, api.recipes])
 
   const [maxMin, setMaxMin] = useState<number | null>(null)
+  /** 只看一人 60 元內的，便宜的排前面 */
+  const [cheap, setCheap] = useState(false)
+  const each = (r: Recipe) => (r.est_cost ?? 0) / Math.max(1, r.servings)
   const names = useIngredientNames(api.recipes, true)
   const list = api.recipes
-    .filter((r) => (cat === 'all' || recipeCategories(r).includes(cat)) && (!maxMin || (totalMinutes(r) > 0 && totalMinutes(r) <= maxMin)))
+    .filter((r) => (cat === 'all' || recipeCategories(r).includes(cat)) && (!maxMin || (totalMinutes(r) > 0 && totalMinutes(r) <= maxMin)) && (!cheap || (each(r) > 0 && each(r) <= CHEAP)))
     .map((r) => ({ r, via: searchRecipe(q, r.title, names.get(r.id) ?? []) }))
     .filter((x) => x.via !== null)
+    .sort((a, b) => (cheap ? each(a.r) - each(b.r) : 0))
 
   return (
     <section aria-label="食譜庫">
@@ -1149,7 +1156,7 @@ function RecipeLibrary({ api, jump }: { api: RecipesApi; jump: { q: string; open
           </button>
         ))}
       </div>
-      <div className="mb-4 flex items-center gap-1.5">
+      <div className="mb-4 flex flex-wrap items-center gap-1.5">
         {[
           { value: 30, label: '30 分鐘內' },
           { value: 60, label: '1 小時內' },
@@ -1164,7 +1171,15 @@ function RecipeLibrary({ api, jump }: { api: RecipesApi; jump: { q: string; open
             <Clock className="size-3.5" aria-hidden /> {t.label}
           </button>
         ))}
-        {(q.trim() || cat !== 'all' || maxMin) && <span className="ml-auto text-xs text-ink/60">{list.length} 道</span>}
+        <button
+          type="button"
+          onClick={() => setCheap((v) => !v)}
+          aria-pressed={cheap}
+          className={cx('inline-flex min-h-9 items-center gap-1 rounded-full border px-3 text-[0.8125rem]', cheap ? 'border-olive bg-olive text-cream' : 'border-ink/15 bg-paper text-ink/75')}
+        >
+          <Wallet className="size-3.5" aria-hidden /> 一人 {CHEAP} 元內
+        </button>
+        {(q.trim() || cat !== 'all' || maxMin || cheap) && <span className="ml-auto text-xs text-ink/60">{list.length} 道</span>}
       </div>
 
       {api.loading ? (
@@ -1211,7 +1226,7 @@ function RecipeLibrary({ api, jump }: { api: RecipesApi; jump: { q: string; open
                         <Clock className="size-3.5" /> {[mins > 0 ? fmtMinutes(mins) : '', r.wait_note ?? ''].filter(Boolean).join('＋')}
                       </span>
                     )}
-                    {r.est_cost != null && <span>{money(r.est_cost)} / {r.servings} 人份</span>}
+                    {r.est_cost != null && <span>{cheap ? `一人約 ${money(Math.round(each(r)))}` : `${money(r.est_cost)} / ${r.servings} 人份`}</span>}
                     {r.visibility === 'personal' && <span>只有我</span>}
                   </p>
                 </button>

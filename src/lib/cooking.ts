@@ -333,7 +333,11 @@ export function planByBudget(
     const main = (r: Recipe) => isMain(slot.meal, r)
     // 預算緊的時候，配菜的錢一點一點放掉，不要一次被一道貴的正餐用完
     const keep = sidesLater(sideCount)
-    let pick = best(slot.date, spare - keep, main)
+    // 多出來的錢平均分給每一餐（最多用到三餐的份），才不會前幾天吃得好、後幾天沒錢
+    const least = cheapest(usable.filter(main), 1)
+    const extra = spare - keep - least
+    const paced = extra > 0 ? least + (extra * 3) / Math.max(3, slots.length - idx) : 0
+    let pick = (paced && best(slot.date, paced, main)) || best(slot.date, spare - keep, main)
     for (let k = 0.8; !pick && k > -0.1; k -= 0.2) pick = best(slot.date, spare - keep * Math.max(0, k), main)
     if (pick) take(slot, pick, false)
     else unfilled.push(slot)
