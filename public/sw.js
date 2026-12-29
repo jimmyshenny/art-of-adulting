@@ -3,19 +3,25 @@
 const SHELL = 'aoa-shell-v3'
 const SCOPE = new URL('./', self.location).pathname
 
-async function precache() {
+const filesIn = (html) => [...html.matchAll(/(?:src|href)="(\.\/[^"#?]+)"/g)].map((m) => new URL(m[1], self.location).href)
+
+// 存一份網頁：它用到的程式檔都存好了，才換成新的網頁，離線打開才不會缺檔
+async function store(res) {
   const cache = await caches.open(SHELL)
-  const res = await fetch('./', { cache: 'no-store' })
-  if (!res.ok) return
-  const html = await res.clone().text()
+  const files = filesIn(await res.clone().text())
+  const old = await cache.match('./')
+  const before = old ? filesIn(await old.text()) : []
+  for (const u of files) if (!(await cache.match(u))) await cache.add(u)
   await cache.put('./', res)
-  const urls = [...html.matchAll(/(?:src|href)="(\.\/[^"#?]+)"/g)].map((m) => m[1])
-  await Promise.all(urls.map((u) => cache.add(u).catch(() => undefined)))
-  // 刪掉舊版本的程式檔
-  const keep = new Set(urls.map((u) => new URL(u, self.location).href))
+  // 刪掉更舊的程式檔；上一版先留著，現在開著的畫面可能還在用
+  const keep = new Set([...files, ...before])
   for (const req of await cache.keys()) {
     if (req.url.includes('/assets/') && !keep.has(req.url)) await cache.delete(req)
   }
+}
+async function precache() {
+  const res = await fetch('./', { cache: 'no-store' })
+  if (res.ok) await store(res)
 }
 
 self.addEventListener('install', (event) => {
@@ -39,17 +45,20 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin || !url.pathname.startsWith(SCOPE)) return
 
   if (req.mode === 'navigate') {
-    // 網頁：有網路就拿最新版，沒網路才用快取
+    // 網頁：有網路就拿最新版；沒網路、或等超過 1.5 秒，先用上次的打開（新版背景存好，下次就是新的）
+    let saving
+    const fresh = fetch(req).then((res) => {
+      if (res.ok) saving = store(res.clone()).catch(() => undefined)
+      return res
+    })
+    event.waitUntil(fresh.then(() => saving).catch(() => undefined))
     event.respondWith(
-      fetch(req)
-        .then((res) => {
-          if (res.ok) {
-            const copy = res.clone()
-            caches.open(SHELL).then((c) => c.put('./', copy))
-          }
-          return res
-        })
-        .catch(async () => (await caches.match('./')) ?? Response.error()),
+      (async () => {
+        const saved = await caches.match('./')
+        if (!saved) return fresh.catch(() => Response.error())
+        const late = new Promise((done) => setTimeout(() => done(saved), 1500))
+        return Promise.race([fresh.catch(() => saved), late])
+      })(),
     )
     return
   }

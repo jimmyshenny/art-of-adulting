@@ -10,7 +10,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { ChevronDown, ChevronLeft, ChevronRight, Lock, Plus, Repeat, SlidersHorizontal, Users } from 'lucide-react'
 import { Badge, Button, EmptyState, ErrorState, LoadingBlock, Segmented, SectionHeader, cx } from '../components/ui'
 import { AssetsTab } from '../features/finance/AssetsTab'
-import { EntryForm, type Entry, type EntryStart } from '../features/finance/EntryForm'
+import { EntryForm, hasEntryDraft, type Entry, type EntryStart } from '../features/finance/EntryForm'
 import { EntryRow, byNewest, entryDate } from '../features/finance/EntryRow'
 import { MoneyCalendar, type DayTotal } from '../features/finance/MoneyCalendar'
 import { useMoney } from '../features/finance/useMoney'
@@ -128,7 +128,7 @@ export function FinancePage({ onNavigate }: { onNavigate?: (v: View) => void }) 
   useHit('fixed_incomes', () => setTab('fixed'))
   useHit('accounts', () => setTab('assets'))
 
-  const [adding, setAdding] = useState<EntryStart | null>(null)
+  const [adding, setAdding] = useState<EntryStart | null>(() => (hasEntryDraft(user?.id, 'finances') ? { resume: true } : null))
   const [editing, setEditing] = useState<Entry | null>(null)
   const [fixedOpen, setFixedOpen] = useState(false)
   const [editingFixed, setEditingFixed] = useState<FixedExpense | null>(null)
@@ -606,6 +606,7 @@ export function FinancePage({ onNavigate }: { onNavigate?: (v: View) => void }) 
         entry={editing}
         start={adding ?? undefined}
         fin={api}
+        where="finances"
         onClose={() => {
           setAdding(null)
           setEditing(null)

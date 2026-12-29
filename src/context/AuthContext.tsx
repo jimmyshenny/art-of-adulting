@@ -1,7 +1,8 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import type { Session, User } from '@supabase/supabase-js'
 import { storedSession, supabase } from '../lib/supabase'
 import { clearOfflineCache, setOfflineUser } from '../lib/offlineCache'
+import { clearResume } from '../lib/resume'
 
 interface AuthState {
   loading: boolean
@@ -28,8 +29,10 @@ function readLinkError(): string | null {
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [loading, setLoading] = useState(true)
-  const [session, setSession] = useState<Session | null>(null)
+  // 這台裝置上次登入過：先用存著的登入狀態打開畫面，不用等網路確認；確認失敗會自動回到登入頁
+  const [saved] = useState(() => (/access_token|error|type=/.test(window.location.hash) ? null : storedSession()))
+  const [loading, setLoading] = useState(!saved)
+  const [session, setSession] = useState<Session | null>(saved)
   const [recovery, setRecovery] = useState(() => window.location.hash.includes('type=recovery'))
   const [linkError, setLinkError] = useState<string | null>(readLinkError)
 
@@ -49,6 +52,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setSession(null)
         setRecovery(false)
         void clearOfflineCache()
+        clearResume()
         return
       }
       const next = s ?? (navigator.onLine ? null : storedSession())
@@ -66,10 +70,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [])
 
+  // 每次滑回 App，supabase 都會再通知一次登入，給的是內容一樣的新物件。
+  // 同一個人就沿用原本的，不然整個 App 會以為換人登入而重新載入。
+  const uid = session?.user.id
+  const email = session?.user.email
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const user = useMemo(() => session?.user ?? null, [uid, email])
+
   const value: AuthState = {
     loading,
     session,
-    user: session?.user ?? null,
+    user,
     recovery,
     finishRecovery: () => setRecovery(false),
     linkError,
@@ -77,6 +88,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     signOut: async () => {
       await supabase.auth.signOut().catch(() => undefined)
       await clearOfflineCache()
+      clearResume()
     },
   }
   return <AuthCtx.Provider value={value}>{children}</AuthCtx.Provider>

@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useState, type React
 import { supabase } from '../lib/supabase'
 import { toMessage } from '../lib/errors'
 import type { Household, Member, MemberRole, Profile } from '../lib/types'
+import { clearBoot, readBoot, saveBoot } from '../lib/resume'
 import { useAuth } from './AuthContext'
 import { applyCategorySettings, CATEGORY_COLUMNS, type CategorySetting } from '../lib/categories'
 
@@ -22,32 +23,44 @@ interface HouseholdState {
   nameOf: (userId: string | null | undefined) => string
 }
 
+/** 內容沒變就沿用原本的物件，畫面不用重畫 */
+const keep = <T,>(old: T | null, next: T): T => (old && JSON.stringify(old) === JSON.stringify(next) ? old : next)
+
 const HouseholdCtx = createContext<HouseholdState | null>(null)
 
 export function HouseholdProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth()
-  const [status, setStatus] = useState<Status>('loading')
+  const uid = user?.id
+  // 上次的家庭資料先拿來用，畫面馬上出現，再到背景更新
+  const [boot] = useState(() => {
+    const b = readBoot(uid)
+    if (b?.categories) applyCategorySettings(b.categories)
+    return b
+  })
+  const [status, setStatus] = useState<Status>(boot ? 'ready' : 'loading')
   const [error, setError] = useState<string | null>(null)
-  const [profile, setProfile] = useState<Profile | null>(null)
-  const [household, setHousehold] = useState<Household | null>(null)
-  const [role, setRole] = useState<MemberRole | null>(null)
-  const [members, setMembers] = useState<Member[]>([])
+  const [profile, setProfile] = useState<Profile | null>(boot?.profile ?? null)
+  const [household, setHousehold] = useState<Household | null>(boot?.household ?? null)
+  const [role, setRole] = useState<MemberRole | null>(boot?.role ?? null)
+  const [members, setMembers] = useState<Member[]>(boot?.members ?? [])
   const [categoryVersion, setCategoryVersion] = useState(0)
 
   const loadCategories = useCallback(async (hid: string) => {
     const { data, error } = await supabase.from('category_settings').select(CATEGORY_COLUMNS).eq('household_id', hid)
-    if (error) return // 還沒執行 phase6 SQL → 用內建分類
-    applyCategorySettings((data ?? []) as CategorySetting[])
+    if (error) return null // 還沒執行 phase6 SQL → 用內建分類
+    const rows = (data ?? []) as CategorySetting[]
+    applyCategorySettings(rows)
     setCategoryVersion((v) => v + 1)
+    return rows
   }, [])
 
   const load = useCallback(async (background = false) => {
-    if (!user) return
+    if (!uid) return
     if (!background) setError(null)
     try {
       const [profRes, memRes] = await Promise.all([
-        supabase.from('profiles').select('id, display_name, avatar_url').eq('id', user.id).maybeSingle(),
-        supabase.from('household_members').select('household_id, role').eq('user_id', user.id).maybeSingle(),
+        supabase.from('profiles').select('id, display_name, avatar_url').eq('id', uid).maybeSingle(),
+        supabase.from('household_members').select('household_id, role').eq('user_id', uid).maybeSingle(),
       ])
       if (profRes.error) throw profRes.error
       if (memRes.error) throw memRes.error
@@ -57,6 +70,7 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
         setHousehold(null)
         setRole(null)
         setMembers([])
+        clearBoot()
         setStatus('none')
         return
       }
@@ -74,19 +88,19 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
       const profsRes = await supabase.from('profiles').select('id, display_name, avatar_url').in('id', ids)
       if (profsRes.error) throw profsRes.error
       const byId = new Map(((profsRes.data ?? []) as Profile[]).map((p) => [p.id, p]))
-      await loadCategories(hid)
+      const categories = await loadCategories(hid)
 
-      setHousehold(hhRes.data as Household)
+      const people: Member[] = rows
+        .map((r) => ({
+          ...r,
+          display_name: byId.get(r.user_id)?.display_name || '成員',
+          avatar_url: byId.get(r.user_id)?.avatar_url ?? null,
+        }))
+        .sort((a, b) => a.joined_at.localeCompare(b.joined_at))
+      setHousehold((h) => keep(h, hhRes.data as Household))
       setRole(memRes.data.role as MemberRole)
-      setMembers(
-        rows
-          .map((r) => ({
-            ...r,
-            display_name: byId.get(r.user_id)?.display_name || '成員',
-            avatar_url: byId.get(r.user_id)?.avatar_url ?? null,
-          }))
-          .sort((a, b) => a.joined_at.localeCompare(b.joined_at)),
-      )
+      setMembers((m) => keep(m, people))
+      saveBoot({ uid, profile: profRes.data as Profile | null, household: hhRes.data as Household, role: memRes.data.role as MemberRole, members: people, categories })
       setStatus('ready')
     } catch (e) {
       // 背景重新整理失敗（例如離線）就保留目前畫面，不要整個變成錯誤頁
@@ -95,12 +109,12 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
       setError(offline ? '目前沒有網路，這台手機也還沒存過資料。請連上網路打開一次 App，之後就能離線看了。' : toMessage(e))
       setStatus('error')
     }
-  }, [user, loadCategories])
+  }, [uid, loadCategories])
 
+  // 換人登入時整個元件會重建（App.tsx 的 key），所以這裡只要讀一次
   useEffect(() => {
-    setStatus('loading')
-    void load()
-  }, [load])
+    void load(!!boot)
+  }, [load, boot])
 
   // 回到 App 時重新整理成員（例如另一半剛加入）
   useEffect(() => {

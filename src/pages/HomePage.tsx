@@ -24,7 +24,7 @@ import { usePet } from '../features/pet/PetProvider'
 import { TaskSection } from '../features/tasks/TaskList'
 import { useTasks } from '../features/tasks/useTasks'
 import { useFinance } from '../features/finance/useFinance'
-import { EntryForm } from '../features/finance/EntryForm'
+import { EntryForm, hasEntryDraft, type EntryStart } from '../features/finance/EntryForm'
 import { money, thisMonth } from '../lib/finance'
 import { setLifeIntent } from '../lib/life'
 import { lastExport } from '../lib/exportData'
@@ -76,7 +76,9 @@ export function HomePage({ setView }: { setView: (v: View) => void }) {
     [goalsApi.goals, goalsApi.entries, goalsApi.steps],
   )
   const [formOpen, setFormOpen] = useState(false)
-  const [expenseOpen, setExpenseOpen] = useState(false)
+  const [resuming] = useState(() => hasEntryDraft(user?.id, 'home'))
+  const [expenseOpen, setExpenseOpen] = useState(resuming)
+  const [entryStart, setEntryStart] = useState<EntryStart>({ resume: resuming })
   const [allUpcoming, setAllUpcoming] = useState(false)
   const info = useHouseholdInfo(household?.id)
 
@@ -321,7 +323,7 @@ export function HomePage({ setView }: { setView: (v: View) => void }) {
           )}
         </div>
       </div>
-      <EntryForm open={expenseOpen} entry={null} fin={fin} onClose={() => setExpenseOpen(false)} />
+      <EntryForm open={expenseOpen} entry={null} start={entryStart} fin={fin} where="home" onClose={() => (setExpenseOpen(false), setEntryStart({}))} />
     </div>
   )
 }

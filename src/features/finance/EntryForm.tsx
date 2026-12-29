@@ -12,6 +12,7 @@ import { supabase } from '../../lib/supabase'
 import { PAYMENT_METHODS, money, parseAmount, type Category, type Expense, type PaymentMethod } from '../../lib/finance'
 import { MAX_TEMPLATES, accountsFor, defaultAccount, payOf, payerOf, rememberAccount, type Income, type IncomeCategory, type MoneyTemplate, type Transfer } from '../../lib/accounts'
 import type { Visibility } from '../../lib/types'
+import { clearEntryDraft, readEntryDraft, saveEntryDraft, type DraftPlace } from '../../lib/resume'
 import type { ExpenseInput, FinanceApi } from './useFinance'
 import { useMoney } from './useMoney'
 import { AccountPicker } from './AccountPicker'
@@ -27,7 +28,12 @@ export interface EntryStart {
   account?: string
   /** 轉帳：轉進哪個帳戶 */
   to?: string
+  /** 接著記上次沒記完的 */
+  resume?: boolean
 }
+
+/** 有沒有記到一半的（App 被手機關掉、重新打開時用） */
+export const hasEntryDraft = (uid: string | undefined, where: DraftPlace) => !!readEntryDraft<Draft>(uid, where)
 
 interface Draft {
   kind: EntryKind
@@ -49,14 +55,21 @@ interface Draft {
 const KIND_TEXT: Record<EntryKind, string> = { expense: '支出', income: '收入', transfer: '轉帳' }
 
 /** 記一筆：支出、收入、轉帳共用。選了帳戶，餘額會自動加減 */
-export function EntryForm({ open, entry, start, fin, onClose }: { open: boolean; entry: Entry | null; start?: EntryStart; fin: Pick<FinanceApi, 'addExpense' | 'updateExpense' | 'removeExpense'>; onClose: () => void }) {
+export function EntryForm({ open, entry, start, fin, where, onClose: close }: { where: DraftPlace; open: boolean; entry: Entry | null; start?: EntryStart; fin: Pick<FinanceApi, 'addExpense' | 'updateExpense' | 'removeExpense'>; onClose: () => void }) {
   const { user } = useAuth()
   const { household, members, nameOf } = useHousehold()
   const toast = useToast()
   const api = useMoney(open ? household?.id : undefined, null)
   const me = user?.id ?? ''
 
+  const onClose = () => {
+    clearEntryDraft()
+    close()
+  }
+
   const fresh = (): Draft => {
+    const kept = !entry && start?.resume ? readEntryDraft<Draft>(me, where) : null
+    if (kept) return kept
     const base: Draft = {
       kind: entry?.kind ?? start?.kind ?? 'expense',
       amount: entry ? String(entry.row.amount) : '',
@@ -103,7 +116,7 @@ export function EntryForm({ open, entry, start, fin, onClose }: { open: boolean;
   useEffect(() => {
     if (!open) return
     setD(fresh())
-    setPicked(!!entry || !!start?.account)
+    setPicked(!!entry || !!start?.account || !!start?.resume)
     setPad(entry ? null : 'amount')
     setMore(!!entry)
     setErr(null)
@@ -131,6 +144,13 @@ export function EntryForm({ open, entry, start, fin, onClose }: { open: boolean;
 
   /** 「調整餘額」的紀錄：只能改金額、日期、說明 */
   const adjust = entry?.kind === 'transfer' && entry.row.kind === 'adjust'
+  // 記到一半：先存在這台手機，被關掉再打開還在
+  useEffect(() => {
+    if (!open || entry || !me) return
+    if (d.amount || d.description || d.notes) saveEntryDraft(me, where, d)
+    else clearEntryDraft()
+  }, [open, entry, me, where, d])
+
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setD((x) => ({ ...x, [k]: v }))
   const isOwner = !entry || entry.row.owner_id === me
   const mine = api.accounts

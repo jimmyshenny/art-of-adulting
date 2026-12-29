@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { CookingPot, House, Search, Settings, HeartPulse, Sofa, Sprout, Wallet, WifiOff } from 'lucide-react'
+import { readLastView, saveView } from '../lib/resume'
 import { Brand } from './Brand'
 import { Avatar, cx } from './ui'
 import { useHousehold } from '../context/HouseholdContext'
@@ -29,9 +30,24 @@ function readView(): View {
   return v && VIEWS.includes(v) ? v : 'home'
 }
 
+/** 剛打開：網址有指定（例如點通知）就照網址；不然 30 分鐘內回到上次那一頁 */
+function firstView(): View {
+  const v = readView()
+  if (v !== 'home' || new URL(window.location.href).searchParams.has('view')) return v
+  const last = readLastView() as View | null
+  return last && VIEWS.includes(last) ? last : v
+}
+
 /** 用 ?view= 記錄目前頁面，手機的「返回」也能用 */
 export function useView(): [View, (v: View) => void] {
-  const [view, setViewState] = useState<View>(readView)
+  const [view, setViewState] = useState<View>(firstView)
+  useEffect(() => saveView(view), [view])
+  // 滑出去的時候記一下時間，30 分鐘內回來都接回這一頁
+  useEffect(() => {
+    const mark = () => document.visibilityState === 'hidden' && saveView(view)
+    document.addEventListener('visibilitychange', mark)
+    return () => document.removeEventListener('visibilitychange', mark)
+  }, [view])
   useEffect(() => {
     const onPop = () => setViewState(readView())
     window.addEventListener('popstate', onPop)
