@@ -3,6 +3,7 @@ import { Loader2, Search, X } from 'lucide-react'
 import { useHousehold } from '../context/HouseholdContext'
 import { cx } from './ui'
 import { Mark } from './Mark'
+import { useScrollLock } from '../lib/scrollLock'
 import { cleanQuery, searchAll, type SearchHit } from '../lib/search'
 
 export function SearchDialog({ open, onClose, onPick }: { open: boolean; onClose: () => void; onPick: (hit: SearchHit, q: string) => void }) {
@@ -12,6 +13,7 @@ export function SearchDialog({ open, onClose, onPick }: { open: boolean; onClose
   const [loading, setLoading] = useState(false)
   const input = useRef<HTMLInputElement>(null)
   const seq = useRef(0)
+  useScrollLock(open)
 
   useEffect(() => {
     if (!open) return
@@ -20,12 +22,7 @@ export function SearchDialog({ open, onClose, onPick }: { open: boolean; onClose
     window.setTimeout(() => input.current?.focus(), 50)
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
     document.addEventListener('keydown', onKey)
-    const prev = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
-    return () => {
-      document.removeEventListener('keydown', onKey)
-      document.body.style.overflow = prev
-    }
+    return () => document.removeEventListener('keydown', onKey)
   }, [open, onClose])
 
   // 停止輸入 0.3 秒後才搜尋

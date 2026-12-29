@@ -53,10 +53,10 @@ export function NavCat({ active }: { active: boolean }) {
   }, [on])
 
   return (
-    <div ref={lane} className="pointer-events-none absolute inset-x-0 bottom-full h-16 overflow-hidden">
+    <div ref={lane} className="pointer-events-none absolute inset-x-0 bottom-full h-16 overflow-hidden [container-type:inline-size]">
       {on && act && (
         <div className={`kiwi kiwi-out absolute inset-0${act.puff ? ' puff r-puff' : ''}`} data-mood={act.mood} style={{ ['--cw' as string]: '68px' }}>
-          <div className="kiwi-walker" style={{ left: `calc((100% - var(--cw)) * ${act.x})`, transition: act.ms ? `left ${act.ms}ms linear` : 'none' }}>
+          <div className="kiwi-walker" style={{ left: 0, translate: `calc((100cqw - var(--cw)) * ${act.x})`, transition: act.ms ? `translate ${act.ms}ms linear` : 'none' }}>
             <button type="button" data-pose={act.pose} onClick={openRoom} className={`kiwi-body pointer-events-auto${act.left ? ' left' : ''}`} aria-label={`打開${name}的家`} tabIndex={-1}>
               <KiwiBody fat={fat} />
             </button>

@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from 'react'
 import { AlertCircle, Loader2, X } from 'lucide-react'
+import { useScrollLock } from '../lib/scrollLock'
 
 /** 小小的勾選圈，實際可以點的範圍放大到約 44px */
 export const hitArea = "relative before:absolute before:-inset-2.5 before:content-['']"
@@ -174,6 +175,7 @@ export function Modal({
   footer?: ReactNode
 }) {
   const box = useRef<HTMLDivElement>(null)
+  useScrollLock(open)
   useEffect(() => {
     if (!open) return
     // 視窗疊在一起時，只關最上面那個
@@ -182,12 +184,7 @@ export function Modal({
       if (e.key === 'Escape' && all[all.length - 1] === box.current) onClose()
     }
     document.addEventListener('keydown', onKey)
-    const prev = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
-    return () => {
-      document.removeEventListener('keydown', onKey)
-      document.body.style.overflow = prev
-    }
+    return () => document.removeEventListener('keydown', onKey)
   }, [open, onClose])
 
   if (!open) return null

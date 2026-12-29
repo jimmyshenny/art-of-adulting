@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { CookingPot, House, Search, Settings, HeartPulse, Sofa, Sprout, Wallet, WifiOff } from 'lucide-react'
 import { readLastView, saveView } from '../lib/resume'
+import { syncScrollLock } from '../lib/scrollLock'
 import { Brand } from './Brand'
 import { Avatar, cx } from './ui'
 import { useHousehold } from '../context/HouseholdContext'
@@ -41,7 +42,10 @@ function firstView(): View {
 /** 用 ?view= 記錄目前頁面，手機的「返回」也能用 */
 export function useView(): [View, (v: View) => void] {
   const [view, setViewState] = useState<View>(firstView)
-  useEffect(() => saveView(view), [view])
+  useEffect(() => {
+    saveView(view)
+    syncScrollLock() // 換頁後，藏起來那一頁的視窗不算
+  }, [view])
   // 滑出去的時候記一下時間，30 分鐘內回來都接回這一頁
   useEffect(() => {
     const mark = () => document.visibilityState === 'hidden' && saveView(view)

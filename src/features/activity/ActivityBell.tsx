@@ -6,6 +6,7 @@ import type { View } from '../../components/Layout'
 import { useAuth } from '../../context/AuthContext'
 import { useHousehold } from '../../context/HouseholdContext'
 import { openSetting, setTabIntent } from '../../lib/intent'
+import { useScrollLock } from '../../lib/scrollLock'
 import { activityTarget, describe, timeAgo, useActivity, type Activity } from './useActivity'
 
 /** 小鈴鐺：對方動了共同資料時出現紅點，點開看最近的動態 */
@@ -15,17 +16,13 @@ export function ActivityBell({ onNavigate, className }: { onNavigate: (v: View) 
   const api = useActivity(household?.id, user?.id)
   const [open, setOpen] = useState(false)
   const seenAtOpen = useRef('')
+  useScrollLock(open)
 
   useEffect(() => {
     if (!open) return
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false)
     document.addEventListener('keydown', onKey)
-    const prev = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
-    return () => {
-      document.removeEventListener('keydown', onKey)
-      document.body.style.overflow = prev
-    }
+    return () => document.removeEventListener('keydown', onKey)
   }, [open])
 
   if (api.missing) return null
