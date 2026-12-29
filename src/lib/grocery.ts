@@ -2,10 +2,11 @@
 import { foodGroupsOf } from './foodGroups'
 import type { Ingredient } from './cooking'
 
-export type GroceryGroup = 'protein' | 'veg' | 'other' | 'staple'
+export type GroceryGroup = 'protein' | 'veg' | 'fruit' | 'other' | 'staple'
 export const GROCERY_GROUPS: { value: Exclude<GroceryGroup, 'staple'>; label: string }[] = [
   { value: 'protein', label: '肉、魚、蛋、豆腐' },
   { value: 'veg', label: '蔬菜' },
+  { value: 'fruit', label: '水果' },
   { value: 'other', label: '其他' },
 ]
 export interface GroceryLine {
@@ -22,6 +23,20 @@ const WATER = /^(溫|熱|滾|冷|冰|開|白開|冷開|飲用)?水$|^冰塊$/
 // 家裡通常有、不會每次買的：調味料、粉類、米
 const STAPLE =
   /醬油|鹽|糖|胡椒|醋$|酒$|蠔油|太白粉|玉米粉|地瓜粉|麵粉|麵包粉|酥粉|五香|八角|月桂|花椒|七味|紅椒粉|香料|番茄醬|美乃滋|味噌$|味醂|蜂蜜|鰹魚粉|柴魚粉|芝麻|^(食用|橄欖|香|沙拉|麻)油$|^白米$/
+const FRUIT = /香蕉|木瓜|草莓|芒果|火龍果|紅龍果|酪梨|蘋果|奇異果|椪柑|柳橙|柳丁|橘子|桶柑|茂谷|芭樂|番石榴|鳳梨|葡萄(?!酒|乾)|西瓜|哈密瓜|香瓜|棗子|蜜棗|蓮霧|釋迦|柿子|文旦|荔枝|龍眼|梨子|水梨|桃子|李子|藍莓|百香果|楊桃|枇杷|^當季水果$/
+/** 自己打字加的簡單東西，要買什麼：水煮蛋 → 雞蛋、鮮奶 → 牛奶 */
+export function customGrocery(title: string, servings: number): Ingredient[] {
+  return title
+    .split(/[＋+、，]/)
+    .map((x) => x.trim())
+    .filter(Boolean)
+    .map((x, position) => {
+      const egg = /蛋$/.test(x)
+      const drink = /奶|豆漿|優酪乳/.test(x)
+      const name = egg ? '雞蛋' : /^(燙|炒)?青菜$/.test(x) ? '青菜' : x.replace(/^(燙|炒|無糖(?=鮮奶|牛奶))/, '')
+      return { position, name, quantity: servings, unit: egg ? '顆' : drink ? '杯' : '份', note: null }
+    })
+}
 // 名稱不同、買的是同一樣東西
 const ALIAS: Record<string, string[]> = {
   青蔥: ['蔥', '蔥花', '蔥段', '蔥絲'],
@@ -82,7 +97,7 @@ export function buildGroceries(parts: { recipeTitle: string; scale: number; ingr
     .map((l): GroceryLine => {
       const amount = [...[...l.sums].map(([u, q]) => shopQty(q, u)), ...l.texts].join('＋') || '適量'
       const g = foodGroupsOf([l.name])
-      const group: GroceryGroup = isStaple(l.name) ? 'staple' : g.has('protein') ? 'protein' : g.has('veg') || /蔥|蒜|薑|辣椒|九層塔|香菜/.test(l.name) ? 'veg' : 'other'
+      const group: GroceryGroup = isStaple(l.name) ? 'staple' : FRUIT.test(l.name) ? 'fruit' : g.has('starch') ? 'other' : g.has('protein') ? 'protein' : g.has('veg') || /蔥|蒜|薑|辣椒|九層塔|香菜/.test(l.name) ? 'veg' : 'other'
       return { key: l.name, name: l.name, amount, group, from: l.from }
     })
     .sort((a, b) => b.from.length - a.from.length || a.name.localeCompare(b.name, 'zh-Hant'))

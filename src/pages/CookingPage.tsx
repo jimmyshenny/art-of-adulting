@@ -1,15 +1,16 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Check, ChevronLeft, ChevronRight, Clock, CookingPot, Plus, Search, ShoppingBasket, Sparkles, Star, X } from 'lucide-react'
 import { Button, EmptyState, ErrorState, Field, LoadingBlock, Modal, Segmented, cx } from '../components/ui'
 import { useToast } from '../components/Toast'
 import { useHousehold } from '../context/HouseholdContext'
 import { toMessage } from '../lib/errors'
 import { addDaysISO, formatShort, todayISO, useToday } from '../lib/dates'
-import { GROCERY_GROUPS, buildGroceries, groceryName, mainFoods, type GroceryLine } from '../lib/grocery'
+import { GROCERY_GROUPS, buildGroceries, customGrocery, groceryName, mainFoods, type GroceryLine } from '../lib/grocery'
 import { money } from '../lib/finance'
 import {
   MEALS,
   RECIPE_CATEGORIES,
+  isDrink,
   isSideDish,
   mealItemCost,
   needsAhead,
@@ -27,14 +28,19 @@ import {
 } from '../lib/cooking'
 import { FOOD_GROUPS, foodGroupsOf, recipeFoodGroups, type FoodGroup } from '../lib/foodGroups'
 import { cuisineOf, isSalty, type Cuisine } from '../lib/flavor'
+import { checkDay, dishOrder, isExtraItem } from '../lib/dayCheck'
+import { recipePortions } from '../lib/portions'
+import { inSeason, produceOf, recipeSeason, seasonFruits, seasonTag } from '../lib/season'
 import { MAX_PANTRY, loadPantry, pantryInTitle, pantryMatches, parsePantry, savePantry, searchRecipe } from '../lib/pantry'
-import { fetchIngredientsFor, useIngredientNames, useMealPlan, useRecipes, type MealPlanApi, type RecipesApi } from '../features/cooking/useCooking'
+import { fetchIngredientsFor, useIngredientNames, useIngredients, useMealPlan, useRecipes, type MealPlanApi, type RecipesApi } from '../features/cooking/useCooking'
 import { RecipeForm } from '../features/cooking/RecipeForm'
 import { RecipeDetail } from '../features/cooking/RecipeDetail'
-import { NutritionTab } from '../features/cooking/NutritionTab'
+import { NutritionTab, useTargets } from '../features/cooking/NutritionTab'
+import { SeasonTab } from '../features/cooking/SeasonTab'
+import { DayBars, DayNutritionSheet } from '../features/cooking/DayNutrition'
 import { useShopping } from '../features/life/useLife'
 
-type Tab = 'plan' | 'recipes' | 'nutrition'
+type Tab = 'plan' | 'recipes' | 'season' | 'nutrition'
 const mealLabel = (m: Meal) => MEALS.find((x) => x.value === m)?.label ?? ''
 
 /** 金額欄位：空白＝沒填 */
@@ -250,6 +256,7 @@ function BudgetPlanner({ open, start, recipesApi, plan, onClose }: { open: boole
   const [saving, setSaving] = useState(false)
   const [withSides, setWithSides] = useState(true)
   const [quickWeekdays, setQuickWeekdays] = useState(true)
+  const [withDrink, setWithDrink] = useState(true)
   const [pantry, setPantry] = useState<string[]>([])
   const [newItem, setNewItem] = useState('')
   const [working, setWorking] = useState(false)
@@ -300,7 +307,7 @@ function BudgetPlanner({ open, start, recipesApi, plan, onClose }: { open: boole
     }
     if (left <= 0) return toast('已經排好的就用完預算了，可以把預算調高。', 'error')
     const days = range.filter((d) => d >= today)
-    const slots = days.flatMap((d) => meals.filter((m) => !plan.items.some((i) => i.plan_date === d && i.meal === m)).map((m) => ({ date: d, meal: m })))
+    const slots = days.flatMap((d) => meals.filter((m) => !plan.items.some((i) => i.plan_date === d && i.meal === m && !isExtraItem(i, recipesApi.recipes.find((r) => r.id === i.recipe_id)))).map((m) => ({ date: d, meal: m })))
     const sv = Math.min(50, Math.max(1, Number(servings) || 2))
 
     // 打了字還沒按「加入」，也一起算
@@ -310,6 +317,8 @@ function BudgetPlanner({ open, start, recipesApi, plan, onClose }: { open: boole
     const groups = new Map<string, Set<FoodGroup>>()
     const foods = new Map<string, string[]>()
     const flavors = new Map<string, { cuisine: Cuisine; salty: boolean }>()
+    const seasons = new Map<string, -1 | 0 | 1>()
+    const month = Number(start.slice(5, 7))
     setWorking(true)
     try {
       const ings = (ingredients.current ??= await fetchIngredientsFor(shared.map((r) => r.id)))
@@ -321,6 +330,7 @@ function BudgetPlanner({ open, start, recipesApi, plan, onClose }: { open: boole
         groups.set(r.id, recipeFoodGroups(r, mine))
         foods.set(r.id, mainFoods(mine))
         flavors.set(r.id, { cuisine: cuisineOf(r, mine, isSideDish(r)), salty: isSalty(r, full) })
+        seasons.set(r.id, recipeSeason(mine, month))
       }
     } catch (e) {
       toast(toMessage(e), 'error')
@@ -337,7 +347,7 @@ function BudgetPlanner({ open, start, recipesApi, plan, onClose }: { open: boole
       b - spent,
       sv,
       plan.items.map((i) => ({ date: i.plan_date, recipe_id: i.recipe_id })),
-      { pantry: { items: home, usedBy }, withSides, groupsOf, foodsOf: (id) => foods.get(id) ?? [], flavorOf: (id) => flavors.get(id) ?? { cuisine: 'any', salty: false }, quickWeekdays },
+      { pantry: { items: home, usedBy }, withSides, groupsOf, foodsOf: (id) => foods.get(id) ?? [], flavorOf: (id) => flavors.get(id) ?? { cuisine: 'any', salty: false }, seasonOf: (id) => seasons.get(id) ?? 0, withDrink, quickWeekdays },
     )
     const covered = new Set([
       ...res.proposals.flatMap((p) => p.uses),
@@ -518,12 +528,18 @@ function BudgetPlanner({ open, start, recipesApi, plan, onClose }: { open: boole
                   <span className="text-sm">午餐、晚餐一道正餐＋一道配菜</span>
                 </label>
               )}
+              {meals.includes('breakfast') && priced.some(isDrink) && (
+                <label className="flex min-h-10 cursor-pointer items-center gap-2">
+                  <input type="checkbox" className="size-4 accent-olive" checked={withDrink} onChange={(e) => setWithDrink(e.target.checked)} />
+                  <span className="text-sm">早餐配一杯水果牛奶（補水果和乳品）</span>
+                </label>
+              )}
               <label className="flex min-h-10 cursor-pointer items-center gap-2">
                 <input type="checkbox" className="size-4 accent-olive" checked={quickWeekdays} onChange={(e) => setQuickWeekdays(e.target.checked)} />
                 <span className="text-sm">平日先排 1 小時內做得完的菜</span>
               </label>
               <p className="mt-2 text-xs text-ink/65">
-                只會填這 {span} 天還空著的餐；已經排好的不會動。想外食或休息的那餐，先用「加一餐」寫上外食和金額，就會跳過並先扣掉。配菜會挑風格一樣、不會兩道都偏鹹的，也會補正餐少的蔬菜或蛋白質；同一道配菜可以重複，正餐最多兩次。
+                只會填這 {span} 天還空著的餐；已經排好的不會動。想外食或休息的那餐，先用「加一餐」寫上外食和金額，就會跳過並先扣掉。當季的蔬果會優先。配菜會挑風格一樣、不會兩道都偏鹹的，也會補正餐少的蔬菜或蛋白質；同一道配菜可以重複，正餐最多兩次。
               </p>
             </div>
             {unpriced > 0 && <p className="text-xs text-ink/60">有 {unpriced} 道食譜還沒填花費，這次不會被排進來。</p>}
@@ -608,22 +624,37 @@ function BudgetPlanner({ open, start, recipesApi, plan, onClose }: { open: boole
 
 /* ---------------- 整理購買清單 ---------------- */
 
+/** 購買清單上標「當季」；不是產季的提醒可能比較貴 */
+function SeasonNote({ name, month }: { name: string; month: number }) {
+  const p = produceOf(name)
+  if (!p) return null
+  if (!inSeason(p, month)) return p.stored ? null : <span className="ml-1.5 text-xs text-clay">不是產季，可能比較貴</span>
+  const tag = seasonTag(p, month) ?? (p.months.length < 12 ? '當季' : null)
+  return tag ? <span className="ml-1.5 text-xs text-olive">{tag}</span> : null
+}
+
 function GroceryBuilder({ open, recipes, plan, onClose }: { open: boolean; recipes: Recipe[]; plan: MealPlanApi; onClose: () => void }) {
   const { household } = useHousehold()
   const shop = useShopping(open ? household?.id : undefined)
   const toast = useToast()
   const [lines, setLines] = useState<GroceryLine[] | null>(null)
   const [pick, setPick] = useState<Set<string>>(new Set())
+  /** 菜單以外，順便買的當季水果 */
+  const [fruitPick, setFruitPick] = useState<string[]>([])
   const [err, setErr] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
 
   const fromDate = todayISO()
   const items = plan.items.filter((i) => i.recipe_id && i.plan_date >= fromDate)
+  // 自己加的水煮蛋、椪柑、鮮奶也要買；外食不用
+  const extras = plan.items.filter((i) => !i.recipe_id && i.plan_date >= fromDate && isExtraItem(i, undefined))
+  const month = Number(fromDate.slice(5, 7))
 
   useEffect(() => {
     if (!open) return
     setLines(null)
     setErr(null)
+    setFruitPick([])
     const ids = [...new Set(items.map((i) => i.recipe_id!))]
     fetchIngredientsFor(ids)
       .then((ings) => {
@@ -631,7 +662,7 @@ function GroceryBuilder({ open, recipes, plan, onClose }: { open: boolean; recip
           const r = recipes.find((x) => x.id === i.recipe_id)
           return { recipeTitle: r?.title ?? '', scale: r ? i.servings / r.servings : 1, ingredients: ings.filter((g) => g.recipe_id === i.recipe_id) }
         })
-        setLines(buildGroceries(parts))
+        setLines(buildGroceries([...parts, ...extras.map((i) => ({ recipeTitle: i.custom_title!, scale: 1, ingredients: customGrocery(i.custom_title!, i.servings) }))]))
       })
       .catch((e) => setErr(toMessage(e)))
   }, [open]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -647,13 +678,22 @@ function GroceryBuilder({ open, recipes, plan, onClose }: { open: boolean; recip
 
   const foods = (lines ?? []).filter((l) => l.group !== 'staple')
   const staples = (lines ?? []).filter((l) => l.group === 'staple')
+  // 菜單和採買清單上還沒有的當季水果
+  const has = new Set([...(lines ?? []).map((l) => produceOf(l.name)?.name), ...shop.items.filter((i) => !i.is_bought).map((i) => produceOf(i.name)?.name)])
+  const moreFruits = seasonFruits(month)
+    .map((p) => p.name)
+    .filter((n) => !has.has(n))
+    .slice(0, 8)
   const toggle = (key: string) => setPick((s) => (s.has(key) ? new Set([...s].filter((x) => x !== key)) : new Set(s).add(key)))
 
   async function add() {
     if (!lines) return
-    const rows = lines
-      .filter((l) => pick.has(l.key))
-      .map((l) => ({ name: l.name.slice(0, 80), quantity: l.group === 'staple' || l.amount === '適量' ? null : l.amount.slice(0, 20), category: 'groceries' as const, notes: `菜單：${l.from.join('、')}`.slice(0, 200) }))
+    const rows = [
+      ...lines
+        .filter((l) => pick.has(l.key))
+        .map((l) => ({ name: l.name.slice(0, 80), quantity: l.group === 'staple' || l.amount === '適量' ? null : l.amount.slice(0, 20), notes: `菜單：${l.from.join('、')}`.slice(0, 200) })),
+      ...fruitPick.map((name) => ({ name, quantity: null, notes: null })),
+    ].map((r) => ({ ...r, category: 'groceries' as const }))
     setSaving(true)
     try {
       await shop.addMany(rows)
@@ -674,8 +714,8 @@ function GroceryBuilder({ open, recipes, plan, onClose }: { open: boolean; recip
       title="從菜單整理購買清單"
       footer={
         <div className="flex items-center justify-between gap-2">
-          <span className="text-sm text-ink/70">已選 {pick.size} 項</span>
-          <Button onClick={() => void add()} loading={saving} disabled={!lines || pick.size === 0}>
+          <span className="text-sm text-ink/70">已選 {pick.size + fruitPick.length} 項</span>
+          <Button onClick={() => void add()} loading={saving} disabled={!lines || pick.size + fruitPick.length === 0}>
             <ShoppingBasket className="size-4" /> 加入採買清單
           </Button>
         </div>
@@ -707,6 +747,7 @@ function GroceryBuilder({ open, recipes, plan, onClose }: { open: boolean; recip
                           <span className="min-w-0 flex-1">
                             <span className="block text-[0.9375rem]">
                               {l.name}
+                              <SeasonNote name={l.name} month={month} />
                               {onList.has(l.name) ? (
                                 <span className="ml-1.5 text-xs text-olive">（清單上已經有）</span>
                               ) : (
@@ -723,6 +764,25 @@ function GroceryBuilder({ open, recipes, plan, onClose }: { open: boolean; recip
                 </section>
               )
             })}
+            {moreFruits.length > 0 && (
+              <section>
+                <p className="mb-1 text-sm font-medium text-ink/80">順便買點當季水果</p>
+                <p className="mb-2.5 text-xs text-ink/65">沒排進菜單的水果，可以當點心吃。</p>
+                <div className="flex flex-wrap gap-1.5">
+                  {moreFruits.map((name) => (
+                    <button
+                      key={name}
+                      type="button"
+                      onClick={() => setFruitPick((l) => (l.includes(name) ? l.filter((x) => x !== name) : [...l, name]))}
+                      aria-pressed={fruitPick.includes(name)}
+                      className={cx('min-h-9 rounded-full border px-3 text-[0.8125rem]', fruitPick.includes(name) ? 'border-olive bg-olive text-cream' : 'border-ink/15 bg-paper text-ink/75')}
+                    >
+                      {name}
+                    </button>
+                  ))}
+                </div>
+              </section>
+            )}
             {staples.length > 0 && (
               <section>
                 <p className="mb-1 text-sm font-medium text-ink/80">調味料、粉類和米</p>
@@ -783,6 +843,28 @@ function WeekPlan({ recipesApi }: { recipesApi: RecipesApi }) {
       on = false
     }
   }, [planIds])
+  // 每天吃得夠不夠：要兩個人（或至少一個人）設好營養標準才看
+  const { members, nameOf } = useHousehold()
+  const targetsApi = useTargets(household?.id)
+  const people = Math.max(1, members.length)
+  const allIngs = useIngredients(recipesApi.recipes, true)
+  const portionsOf = useCallback(
+    (id: string) => {
+      const r = recipesApi.recipes.find((x) => x.id === id)
+      const ings = allIngs.get(id)
+      return r && ings?.length ? recipePortions(r, ings) : null
+    },
+    [recipesApi.recipes, allIngs],
+  )
+  const showDay = targetsApi.rows.length > 0 && allIngs.size > 0
+  const checkOf = (d: string) => checkDay(plan.items.filter((i) => i.plan_date === d), recipeOf, portionsOf, targetsApi.rows, people)
+  const [dayOpen, setDayOpen] = useState<string | null>(null)
+  const flavorOf = (id: string) => {
+    const r = recipeOf(id)
+    const ings = allIngs.get(id) ?? []
+    return r ? { cuisine: cuisineOf(r, ings.map((g) => g.name), isSideDish(r)), salty: isSalty(r, ings) } : { cuisine: 'any' as Cuisine, salty: false }
+  }
+
   /** 這一餐偏鹹的菜超過一道 */
   const tooSalty = (items: MealPlanItem[]) =>
     items.filter((i) => {
@@ -821,7 +903,7 @@ function WeekPlan({ recipesApi }: { recipesApi: RecipesApi }) {
         <Button variant="secondary" data-tour="meal-plan" onClick={() => setBudgetOpen(true)}>
           <Sparkles className="size-4" /> 依預算排菜單
         </Button>
-        <Button variant="secondary" onClick={() => setGroceryOpen(true)} disabled={!plan.items.some((i) => i.recipe_id)}>
+        <Button variant="secondary" onClick={() => setGroceryOpen(true)} disabled={!plan.items.some((i) => i.recipe_id || isExtraItem(i, undefined))}>
           <ShoppingBasket className="size-4" /> 整理購買清單
         </Button>
       </div>
@@ -833,11 +915,7 @@ function WeekPlan({ recipesApi }: { recipesApi: RecipesApi }) {
       ) : (
         <ol className="border-t hairline">
           {weekDays(start).map((d) => {
-            const isSide = (id: string | null) => {
-              const r = recipeOf(id)
-              return Number(!!r && isSideDish(r))
-            }
-            const dayItems = plan.items.filter((i) => i.plan_date === d).sort((a, b) => order[a.meal] - order[b.meal] || isSide(a.recipe_id) - isSide(b.recipe_id))
+            const dayItems = plan.items.filter((i) => i.plan_date === d).sort((a, b) => order[a.meal] - order[b.meal] || dishOrder(a, recipeOf(a.recipe_id)) - dishOrder(b, recipeOf(b.recipe_id)))
             const isToday = d === today
             return (
               <li key={d} className={cx('flex gap-3 border-b hairline py-3', d < today && 'opacity-55')}>
@@ -852,7 +930,8 @@ function WeekPlan({ recipesApi }: { recipesApi: RecipesApi }) {
                     const sameMeal = n > 0 && dayItems[n - 1].meal === i.meal
                     const lastOfMeal = dayItems[n + 1]?.meal !== i.meal
                     const check = lastOfMeal && i.meal !== 'breakfast' && d >= today && planIngs.length > 0 ? dayItems.filter((x) => x.meal === i.meal) : []
-                    const less = check.length ? lacking(check) : []
+                    // 下面有整天的份量，就不用每餐再講一次
+                    const less = check.length && !showDay ? lacking(check) : []
                     const remind = [less.length ? `這餐少了${less.join('、')}` : '', tooSalty(check) ? '有兩道都偏鹹，可以換一道清淡的' : ''].filter(Boolean).join('；')
                     return (
                       <div key={i.id}>
@@ -880,6 +959,7 @@ function WeekPlan({ recipesApi }: { recipesApi: RecipesApi }) {
                   <button type="button" onClick={() => setSlotDate(d)} className="inline-flex min-h-8 items-center gap-1 text-sm text-olive/80 hover:text-olive">
                     <Plus className="size-3.5" /> {dayItems.length ? '再加一道' : '加一餐'}
                   </button>
+                  {showDay && dayItems.length > 0 && d >= today && <DayBars check={checkOf(d)} onOpen={() => setDayOpen(d)} />}
                 </div>
               </li>
             )
@@ -887,6 +967,21 @@ function WeekPlan({ recipesApi }: { recipesApi: RecipesApi }) {
         </ol>
       )}
 
+      {dayOpen && (
+        <DayNutritionSheet
+          date={dayOpen}
+          items={plan.items.filter((i) => i.plan_date === dayOpen)}
+          check={checkOf(dayOpen)}
+          targets={targetsApi.rows}
+          nameOf={nameOf}
+          recipes={recipesApi.recipes}
+          portionsOf={portionsOf}
+          flavorOf={flavorOf}
+          seasonOf={(id) => recipeSeason((allIngs.get(id) ?? []).map((g) => g.name), Number(dayOpen.slice(5, 7)))}
+          plan={plan}
+          onClose={() => setDayOpen(null)}
+        />
+      )}
       <CustomMealForm item={customItem} plan={plan} onClose={() => setCustomItem(null)} />
       <SlotPicker date={slotDate} recipes={recipesApi.recipes} plan={plan} onClose={() => setSlotDate(null)} />
       <BudgetPlanner open={budgetOpen} start={start} recipesApi={recipesApi} plan={plan} onClose={() => setBudgetOpen(false)} />
@@ -907,8 +1002,15 @@ function WeekPlan({ recipesApi }: { recipesApi: RecipesApi }) {
 
 /* ---------------- 食譜庫 ---------------- */
 
-function RecipeLibrary({ api }: { api: RecipesApi }) {
+function RecipeLibrary({ api, jump }: { api: RecipesApi; jump: { q: string } | null }) {
   const [q, setQ] = useState('')
+  // 從「當季蔬果」點「看食譜」過來
+  useEffect(() => {
+    if (!jump) return
+    setQ(jump.q)
+    setCat('all')
+    setMaxMin(null)
+  }, [jump])
   const [cat, setCat] = useState<string>('all')
   const [viewing, setViewing] = useState<Recipe | null>(null)
   const [editing, setEditing] = useState<Recipe | null>(null)
@@ -1043,10 +1145,13 @@ export function CookingPage() {
   const { household } = useHousehold()
   const recipesApi = useRecipes(household?.id)
   const [tab, setTab] = useState<Tab>('plan')
+  const [jump, setJump] = useState<{ q: string } | null>(null)
+  const names = useIngredientNames(recipesApi.recipes, tab === 'season')
+  const today = useToday()
   return (
     <div>
       <h1 className="sr-only">料理</h1>
-      <div className="mb-6">
+      <div className="-mx-5 mb-6 overflow-x-auto px-5 sm:mx-0 sm:px-0">
         <Segmented<Tab>
           label="料理"
           value={tab}
@@ -1054,6 +1159,7 @@ export function CookingPage() {
           options={[
             { value: 'plan', label: '本週菜單' },
             { value: 'recipes', label: `食譜庫${recipesApi.recipes.length ? `（${recipesApi.recipes.length}）` : ''}` },
+            { value: 'season', label: '當季蔬果' },
             { value: 'nutrition', label: '營養標準' },
           ]}
         />
@@ -1062,8 +1168,20 @@ export function CookingPage() {
         <WeekPlan recipesApi={recipesApi} />
       </div>
       <div hidden={tab !== 'recipes'}>
-        <RecipeLibrary api={recipesApi} />
+        <RecipeLibrary api={recipesApi} jump={jump} />
       </div>
+      {tab === 'season' && (
+        <SeasonTab
+          month={Number(today.slice(5, 7))}
+          recipes={recipesApi.recipes}
+          names={names}
+          onRecipes={(q) => {
+            setJump({ q })
+            setTab('recipes')
+            window.scrollTo({ top: 0 })
+          }}
+        />
+      )}
       {tab === 'nutrition' && <NutritionTab />}
     </div>
   )

@@ -25,7 +25,7 @@ import {
 
 type Draft = Pick<NutritionTarget, 'sex' | 'age_group' | 'activity' | 'kcal' | 'protein_g'>
 
-function useTargets(householdId: string | undefined) {
+export function useTargets(householdId: string | undefined) {
   const [rows, setRows] = useState<NutritionTarget[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)

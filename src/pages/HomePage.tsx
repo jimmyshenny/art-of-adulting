@@ -15,6 +15,8 @@ import type { View } from '../components/Layout'
 import { useHousehold } from '../context/HouseholdContext'
 import { useAuth } from '../context/AuthContext'
 import { addDaysISO, formatLong, formatShort, relativeDue, useToday } from '../lib/dates'
+import { dishOrder } from '../lib/dayCheck'
+import { seasonFruits } from '../lib/season'
 import { infoDueSoon } from '../lib/householdInfo'
 import { useHouseholdInfo } from '../features/life/InfoTab'
 import { HomeCat } from '../features/pet/HomeCat'
@@ -26,7 +28,7 @@ import { ExpenseForm } from '../features/finance/ExpenseForm'
 import { money, thisMonth } from '../lib/finance'
 import { setLifeIntent } from '../lib/life'
 import { lastExport } from '../lib/exportData'
-import { MEALS, fmtMinutes, isSideDish, needsAhead, totalMinutes, type MealPlanItem } from '../lib/cooking'
+import { MEALS, fmtMinutes, needsAhead, totalMinutes, type MealPlanItem } from '../lib/cooking'
 import { useMealPlan, useRecipes } from '../features/cooking/useCooking'
 
 /** 首頁紀念日倒數：前 30 天開始顯示 */
@@ -137,11 +139,7 @@ export function HomePage({ setView }: { setView: (v: View) => void }) {
 
   const recipeOf = (m: MealPlanItem) => recipes.recipes.find((r) => r.id === m.recipe_id)
   const mealOrder = { breakfast: 0, lunch: 1, dinner: 2 } as const
-  const sideLast = (m: MealPlanItem) => {
-    const r = recipeOf(m)
-    return Number(!!r && isSideDish(r))
-  }
-  const todayMeals = mealPlan.items.filter((m) => m.plan_date === today).sort((a, b) => mealOrder[a.meal] - mealOrder[b.meal] || sideLast(a) - sideLast(b))
+  const todayMeals = mealPlan.items.filter((m) => m.plan_date === today).sort((a, b) => mealOrder[a.meal] - mealOrder[b.meal] || dishOrder(a, recipeOf(a)) - dishOrder(b, recipeOf(b)))
   // 明天要煮、今天就要先準備的（冰一晚、醃好幾個小時…）
   const tomorrow = addDaysISO(today, 1)
   const prepTonight = mealPlan.items.filter((m) => m.plan_date === tomorrow).flatMap((m) => {
@@ -154,11 +152,15 @@ export function HomePage({ setView }: { setView: (v: View) => void }) {
   const dinner = todayMeals.find((m) => m.meal === 'dinner')
   const dinnerName = dinner ? (recipeOf(dinner)?.title ?? dinner.custom_title) : null
   const coming = soon[0]
+  const seasonal = seasonFruits(Number(today.slice(5, 7)))
+    .filter((p) => p.months.length < 12)
+    .map((p) => p.name)
   const petHints = [
     dinnerName ? `晚餐是${dinnerName}嗎？好香喔` : '今天晚餐吃什麼呀？',
     coming ? (coming.u.days === 0 ? `今天是${coming.a.title}耶！` : `再 ${coming.u.days} 天就是${coming.a.title}`) : '',
     api.loading ? '' : api.open.length === 0 ? '待辦都做完了，好厲害' : `還有 ${api.open.length} 件待辦，慢慢來`,
     prepTonight.length ? `記得先準備明天的${prepTonight[0].r.title}` : '',
+    seasonal.length ? `現在的${seasonal[Number(today.slice(8)) % seasonal.length]}正好吃` : '',
   ].filter(Boolean)
   const petHintKey = petHints.join('|')
   const { setHints } = pet

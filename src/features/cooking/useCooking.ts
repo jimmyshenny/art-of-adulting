@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { notifyPet } from '../../lib/intent'
 import { supabase } from '../../lib/supabase'
 import { toMessage } from '../../lib/errors'
@@ -114,9 +114,8 @@ export function useRecipes(householdId: string | undefined) {
         if (error) throw error
       }
       if (steps.length) {
-        const { error } = await supabase.from('recipe_steps').insert(
-          steps.map((s, i) => ({ recipe_id: rid, position: i, body: s.body, minutes: s.minutes, heat: s.heat, tip: s.tip })),
-        )
+        const rows = steps.map((s, i) => ({ recipe_id: rid, position: i, body: s.body, minutes: s.minutes, heat: s.heat, tip: s.tip }))
+        const { error } = await supabase.from('recipe_steps').insert(stepKindReady ? rows.map((r, i) => ({ ...r, kind: steps[i].kind ?? null })) : rows)
         if (error) throw error
       }
       await load()
@@ -151,18 +150,30 @@ export function useRecipes(householdId: string | undefined) {
 
 export type RecipesApi = ReturnType<typeof useRecipes>
 
+/** 資料庫有沒有 recipe_steps.kind（phase21）；第一次打開食譜時就會知道 */
+let stepKindReady = true
+async function fetchSteps(id: string) {
+  const query = (cols: string) => supabase.from('recipe_steps').select(cols).eq('recipe_id', id).order('position')
+  const base = 'id, recipe_id, position, body, minutes, heat, tip'
+  const res = await query(stepKindReady ? `${base}, kind` : base)
+  if (!res.error || !res.error.message.includes('kind')) return res
+  stepKindReady = false
+  return query(base)
+}
+
 /** 讀取單一食譜的食材、步驟、料理紀錄 */
 export async function fetchRecipeDetail(id: string) {
   const [i, s, l] = await Promise.all([
     supabase.from('recipe_ingredients').select('id, recipe_id, position, name, quantity, unit, note').eq('recipe_id', id).order('position'),
-    supabase.from('recipe_steps').select('id, recipe_id, position, body, minutes, heat, tip').eq('recipe_id', id).order('position'),
+    fetchSteps(id),
     supabase.from('cooking_logs').select('id, recipe_id, user_id, cooked_on, adjust, created_at').eq('recipe_id', id).order('cooked_on', { ascending: false }).limit(20),
   ])
   const err = i.error ?? s.error ?? l.error
   if (err) throw err
   return {
     ingredients: ((i.data ?? []) as Ingredient[]).map((g) => ({ ...g, quantity: g.quantity === null ? null : Number(g.quantity) })),
-    steps: (s.data ?? []) as Step[],
+    steps: (s.data ?? []) as unknown as Step[],
+    stepKindReady,
     logs: (l.data ?? []) as CookingLog[],
   }
 }
@@ -186,9 +197,9 @@ export async function addCookingLog(recipeId: string, cookedOn: string, adjust: 
   notifyPet()
 }
 
-/** 每道食譜的食材名稱（搜尋用）；食譜有改就重新讀 */
-export function useIngredientNames(recipes: Recipe[], enabled: boolean): Map<string, string[]> {
-  const [names, setNames] = useState<Map<string, string[]>>(new Map())
+/** 每道食譜的食材；食譜有改就重新讀 */
+export function useIngredients(recipes: Recipe[], enabled: boolean): Map<string, Ingredient[]> {
+  const [all, setAll] = useState<Map<string, Ingredient[]>>(new Map())
   const key = enabled ? recipes.map((r) => `${r.id}${r.updated_at}`).join() : ''
   useEffect(() => {
     if (!key) return
@@ -196,17 +207,22 @@ export function useIngredientNames(recipes: Recipe[], enabled: boolean): Map<str
     fetchIngredientsFor(recipes.map((r) => r.id))
       .then((ings) => {
         if (!on) return
-        const m = new Map<string, string[]>()
-        for (const g of ings) m.set(g.recipe_id!, [...(m.get(g.recipe_id!) ?? []), g.name])
-        setNames(m)
+        const m = new Map<string, Ingredient[]>()
+        for (const g of ings) m.set(g.recipe_id!, [...(m.get(g.recipe_id!) ?? []), g])
+        setAll(m)
       })
-      .catch(() => undefined) // 讀不到就只搜尋菜名
+      .catch(() => undefined) // 讀不到就只搜尋菜名、不算份量
     return () => {
       on = false
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key])
-  return names
+  return all
+}
+/** 只要名稱（搜尋用） */
+export function useIngredientNames(recipes: Recipe[], enabled: boolean): Map<string, string[]> {
+  const all = useIngredients(recipes, enabled)
+  return useMemo(() => new Map([...all].map(([id, list]) => [id, list.map((g) => g.name)])), [all])
 }
 
 /** 從 start 開始 7 天的菜單 */

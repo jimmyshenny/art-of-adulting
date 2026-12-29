@@ -8,6 +8,8 @@ import { toMessage } from '../../lib/errors'
 import { allItems } from '../../lib/categories'
 import { COMMON_TOOLS, DIFFICULTIES, HEATS, MAX_RECIPE_CATEGORIES, MAX_TOOLS, recipeCategories, type Difficulty, type Heat, type Recipe, type RecipeCategory } from '../../lib/cooking'
 import { FOOD_GROUPS, recipeFoodGroups, type FoodGroup } from '../../lib/foodGroups'
+import { portionText, recipePortions } from '../../lib/portions'
+import { stepKinds, type StepKind } from '../../lib/cookFlow'
 import { CUISINES, cuisineOf, isSalty, type Cuisine } from '../../lib/flavor'
 import type { Visibility } from '../../lib/types'
 import { fetchRecipeDetail, type RecipesApi } from './useCooking'
@@ -23,9 +25,10 @@ interface StepRow {
   heat: Heat | ''
   minutes: string
   tip: string
+  kind: StepKind | ''
 }
 const emptyIng = (): IngRow => ({ name: '', quantity: '', unit: '', note: '' })
-const emptyStep = (): StepRow => ({ body: '', heat: '', minutes: '', tip: '' })
+const emptyStep = (): StepRow => ({ body: '', heat: '', minutes: '', tip: '', kind: '' })
 
 const num = (s: string, max: number): number | null => {
   if (!s.trim()) return null
@@ -58,6 +61,7 @@ export function RecipeForm({ open, recipe, api, onClose, onSaved }: { open: bool
   const [visibility, setVisibility] = useState<Visibility>('shared')
   const [ings, setIngs] = useState<IngRow[]>([emptyIng()])
   const [steps, setSteps] = useState<StepRow[]>([emptyStep()])
+  const [kindReady, setKindReady] = useState(true)
   const [tips, setTips] = useState('')
   const [notes, setNotes] = useState('')
   const [url, setUrl] = useState('')
@@ -100,7 +104,8 @@ export function RecipeForm({ open, recipe, api, onClose, onSaved }: { open: bool
       fetchRecipeDetail(recipe.id)
         .then((d) => {
           setIngs(d.ingredients.length ? d.ingredients.map((g) => ({ name: g.name, quantity: g.quantity != null ? String(g.quantity) : '', unit: g.unit ?? '', note: g.note ?? '' })) : [emptyIng()])
-          setSteps(d.steps.length ? d.steps.map((s) => ({ body: s.body, heat: s.heat ?? '', minutes: s.minutes != null ? String(s.minutes) : '', tip: s.tip ?? '' })) : [emptyStep()])
+          setSteps(d.steps.length ? d.steps.map((s) => ({ body: s.body, heat: s.heat ?? '', minutes: s.minutes != null ? String(s.minutes) : '', tip: s.tip ?? '', kind: s.kind ?? '' })) : [emptyStep()])
+          setKindReady(d.stepKindReady)
         })
         .catch((e) => setErr(toMessage(e)))
         .finally(() => setLoadingDetail(false))
@@ -136,6 +141,12 @@ export function RecipeForm({ open, recipe, api, onClose, onSaved }: { open: bool
   const shownCuisine = cuisineOf(like, ings.map((g) => g.name), sideOnly)
   const shownSalty = isSalty(like, ings.map((g) => ({ name: g.name, quantity: g.quantity.trim() ? Number(g.quantity) || null : null, unit: g.unit })))
 
+  // 份量：填食材的時候馬上算給你看
+  const estimate = recipePortions(like, ings.filter((g) => g.name.trim()).map((g) => ({ name: g.name, quantity: g.quantity.trim() && !Number.isNaN(Number(g.quantity)) ? Number(g.quantity) : null, unit: g.unit })))
+  const perPerson = portionText(estimate.total, like.servings)
+
+  const kinds = stepKinds(steps.map((s) => ({ body: s.body, heat: s.heat || null, kind: s.kind || null })))
+
   const isOwner = !recipe || recipe.owner_id === user?.id
 
   async function submit(e: FormEvent) {
@@ -156,7 +167,7 @@ export function RecipeForm({ open, recipe, api, onClose, onSaved }: { open: bool
     if (ingredients.some((g) => g.quantity !== null && (!Number.isFinite(g.quantity) || g.quantity <= 0))) return setErr('食材的數量要是大於 0 的數字（例如 2 或 0.5）。')
     const stepList = steps
       .filter((s) => s.body.trim())
-      .map((s, i) => ({ position: i, body: s.body.trim().slice(0, 600), heat: (s.heat || null) as Heat | null, minutes: s.minutes.trim() ? Math.round(Number(s.minutes)) : null, tip: s.tip.trim().slice(0, 200) || null }))
+      .map((s, i) => ({ position: i, body: s.body.trim().slice(0, 600), heat: (s.heat || null) as Heat | null, minutes: s.minutes.trim() ? Math.round(Number(s.minutes)) : null, tip: s.tip.trim().slice(0, 200) || null, kind: s.kind || null }))
     if (stepList.some((s) => s.minutes !== null && (!Number.isFinite(s.minutes) || s.minutes < 0))) return setErr('步驟的時間要是數字（分鐘）。')
 
     const orderedCats = [...cats].sort((a, b) => catOptions.findIndex((c) => c.value === a) - catOptions.findIndex((c) => c.value === b))
@@ -344,6 +355,12 @@ export function RecipeForm({ open, recipe, api, onClose, onSaved }: { open: bool
                 <Plus className="size-4" /> 加一項食材
               </Button>
               <p className="text-xs text-ink/60">數量和單位分開填（例如 2／顆、300／g），整理購買清單時才能自動加總。</p>
+              {perPerson && (
+                <p className="mt-2 rounded-lg bg-cream px-3 py-2 text-xs leading-relaxed text-ink/75">
+                  自動估算，一人份大約：<span className="font-medium text-ink">{perPerson}</span>
+                  {estimate.unsure.length > 0 && <span className="block text-ink/60">{[...new Set(estimate.unsure)].slice(0, 4).join('、')}沒寫數量，先用常見的量算，補上會更準。</span>}
+                </p>
+              )}
             </div>
 
             {/* 營養 */}
@@ -435,6 +452,23 @@ export function RecipeForm({ open, recipe, api, onClose, onSaved }: { open: bool
                       </div>
                     </div>
                     <textarea className={`${small} min-h-16`} value={s.body} maxLength={600} onChange={(e) => setSteps((l) => l.map((x, j) => (j === i ? { ...x, body: e.target.value } : x)))} placeholder="這一步要做什麼" aria-label={`第 ${i + 1} 步`} />
+                    {kindReady && s.body.trim() && (
+                      <div className="mt-1.5 flex items-center gap-1.5" role="radiogroup" aria-label={`第 ${i + 1} 步是備料還是開始煮`}>
+                        {(['prep', 'cook'] as const).map((k) => (
+                          <button
+                            key={k}
+                            type="button"
+                            role="radio"
+                            aria-checked={kinds[i] === k}
+                            onClick={() => setSteps((l) => l.map((x, j) => (j === i ? { ...x, kind: k } : x)))}
+                            className={cx('min-h-9 rounded-full border px-3.5 text-sm', kinds[i] === k ? (k === 'prep' ? 'border-transparent bg-linen/60 font-medium text-ink' : 'border-transparent bg-olive font-medium text-cream') : 'border-ink/15 text-ink/70')}
+                          >
+                            {k === 'prep' ? '備料' : '開始煮'}
+                          </button>
+                        ))}
+                        {!s.kind && <span className="text-xs text-ink/60">自動判斷，不對就點一下</span>}
+                      </div>
+                    )}
                     <div className="mt-1.5 grid grid-cols-2 gap-1.5">
                       <select className={small} value={s.heat} onChange={(e) => setSteps((l) => l.map((x, j) => (j === i ? { ...x, heat: e.target.value as Heat | '' } : x)))} aria-label="火候">
                         <option value="">火候（選填）</option>

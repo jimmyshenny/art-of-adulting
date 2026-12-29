@@ -59,7 +59,7 @@ const SPECS: Spec[] = [
 /** 只跟著「這次新增的上層資料」一起還原的子資料 */
 const CHILDREN: { table: string; parent: string; parentCol: string; cols: string[]; ownOnly?: string }[] = [
   { table: 'recipe_ingredients', parent: 'recipes', parentCol: 'recipe_id', cols: ['position', 'name', 'quantity', 'unit', 'note'] },
-  { table: 'recipe_steps', parent: 'recipes', parentCol: 'recipe_id', cols: ['position', 'body', 'minutes', 'heat', 'tip'] },
+  { table: 'recipe_steps', parent: 'recipes', parentCol: 'recipe_id', cols: ['position', 'body', 'minutes', 'heat', 'tip', 'kind'] },
   { table: 'recipe_ratings', parent: 'recipes', parentCol: 'recipe_id', cols: ['rating', 'comment'], ownOnly: 'user_id' },
   { table: 'cooking_logs', parent: 'recipes', parentCol: 'recipe_id', cols: ['cooked_on', 'adjust'], ownOnly: 'user_id' },
   { table: 'goal_entries', parent: 'goals', parentCol: 'goal_id', cols: ['entry_date', 'amount', 'count', 'note'] },

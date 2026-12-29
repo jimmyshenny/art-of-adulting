@@ -107,6 +107,8 @@ export interface Step {
   minutes: number | null
   heat: Heat | null
   tip: string | null
+  /** 備料還是煮（phase21）；沒有＝自動判斷 */
+  kind?: 'prep' | 'cook' | null
 }
 export interface Rating {
   recipe_id: string
@@ -189,10 +191,12 @@ export interface PantryPlan {
 const isExtra = (c: string) => c === 'other' || c.startsWith('c:')
 const has = (r: Recipe, ...cats: string[]) => recipeCategories(r).some((c) => cats.includes(c))
 /** 配菜：配菜或湯品 */
-const isSide = (r: Recipe) => has(r, 'side', 'soup')
+const isSide = (r: Recipe) => has(r, 'side', 'soup') && !isDrink(r)
+/** 水果牛奶、奶昔這類喝的：當早餐的搭配，不會自己當一餐 */
+export const isDrink = (r: Recipe) => /(奶昔|果昔|冰沙|優格飲|牛奶|果汁|拿鐵)$/.test(r.title.replace(/[（(].*$/, '').trim())
 /** 能當一餐的主角：早餐，或午餐、晚餐的正餐。只標配菜的不算（例如溏心蛋是配菜＋備餐） */
 const isMain = (meal: Meal, r: Recipe) =>
-  meal === 'breakfast' ? has(r, 'breakfast') : has(r, 'dinner') || (!isSide(r) && recipeCategories(r).some((c) => c === 'meal_prep' || isExtra(c)))
+  isDrink(r) ? false : meal === 'breakfast' ? has(r, 'breakfast') : has(r, 'dinner') || (!isSide(r) && recipeCategories(r).some((c) => c === 'meal_prep' || isExtra(c)))
 /** 菜單上排在正餐後面的菜 */
 export const isSideDish = (r: Recipe) => isSide(r) && !has(r, 'dinner')
 
@@ -208,7 +212,8 @@ export const mealItemCost = (i: MealPlanItem, r: Recipe | undefined): number | n
 
 const MAX_REPEAT = 2 // 同一道正餐一週最多幾次
 const MAX_SIDE_REPEAT = 3 // 配菜可以多排幾次：同一道青菜配不同主菜，吃起來不一樣，菜也不會剩
-const maxRepeat = (r: Recipe) => (isSideDish(r) ? MAX_SIDE_REPEAT : MAX_REPEAT)
+const relaxed = (r: Recipe) => isSideDish(r) || isDrink(r)
+const maxRepeat = (r: Recipe) => (isDrink(r) ? 7 : isSideDish(r) ? MAX_SIDE_REPEAT : MAX_REPEAT)
 const SHARE_BONUS = 2 // 跟別道菜用到同樣食材的加分，少買幾樣、也比較不會剩
 export const QUICK_MINUTES = 60 // 平日的菜，一道最多幾分鐘
 const isWeekday = (iso: string) => [1, 2, 3, 4, 5].includes(parseISODate(iso).getDay())
@@ -219,6 +224,7 @@ const isWeekday = (iso: string) => [1, 2, 3, 4, 5].includes(parseISODate(iso).ge
  * 平日先排 1 小時內的菜（quickWeekdays），真的沒有才放寬；要冰一晚的不排在今天。
  * 會多挑食材跟別道菜一樣的（同一顆洋蔥換道菜用），少買幾樣。
  * 配菜會先補正餐缺的（沒有蔬菜就先找有青菜的），風格跟正餐一致、不會兩道都偏鹹；同一道配菜可以重複。
+ * 當季的蔬果優先；早餐可以配一杯水果牛奶（withDrink）。
  * 沒有要排配菜時，只有「還沒用到的家裡食材」用得到的配菜會加進來。
  */
 export function planByBudget(
@@ -228,9 +234,9 @@ export function planByBudget(
   budget: number,
   servings: number,
   alreadyPlanned: { date: string; recipe_id: string | null }[],
-  opts: { pantry?: PantryPlan; withSides?: boolean; groupsOf?: (id: string) => Set<FoodGroup>; foodsOf?: (id: string) => string[]; flavorOf?: (id: string) => { cuisine: Cuisine; salty: boolean }; quickWeekdays?: boolean } = {},
+  opts: { pantry?: PantryPlan; withSides?: boolean; groupsOf?: (id: string) => Set<FoodGroup>; foodsOf?: (id: string) => string[]; flavorOf?: (id: string) => { cuisine: Cuisine; salty: boolean }; seasonOf?: (id: string) => -1 | 0 | 1; withDrink?: boolean; quickWeekdays?: boolean } = {},
 ): { proposals: PlanProposal[]; total: number; unfilled: PlanSlot[]; noSide: number } {
-  const { pantry = { items: [], usedBy: new Map<string, string[]>() }, withSides = true, groupsOf = () => new Set<FoodGroup>(), foodsOf = () => [], flavorOf = () => PLAIN, quickWeekdays = true } = opts
+  const { pantry = { items: [], usedBy: new Map<string, string[]>() }, withSides = true, groupsOf = () => new Set<FoodGroup>(), foodsOf = () => [], flavorOf = () => PLAIN, seasonOf = () => 0, withDrink = false, quickWeekdays = true } = opts
   const usable = recipes.filter((r) => r.visibility === 'shared' && r.est_cost !== null && r.est_cost > 0)
   const used = new Map<string, number>()
   const byDate = new Map<string, Set<string>>()
@@ -258,6 +264,10 @@ export function planByBudget(
       .sort((a, b) => a - b)
       .slice(0, Math.max(0, n))
       .reduce((t, c) => t + c, 0)
+  // 早餐的水果牛奶先留預算，不會被別的菜用掉
+  const drinks = withDrink ? usable.filter((r) => isDrink(r) && seasonOf(r.id) >= 0) : []
+  const drinkMoney = drinks.length ? Math.min(budget * 0.2, cheapest(drinks, slots.filter((s) => s.meal === 'breakfast').length)) : 0
+  remaining -= drinkMoney
   const mainsLater = (from: number) => {
     const rest = slots.slice(from)
     const breakfasts = rest.filter((s) => s.meal === 'breakfast').length
@@ -278,17 +288,19 @@ export function planByBudget(
     const flavor = main && flavorOf(main.id)
     const list = usable
       .filter(ok)
-      .filter((r) => (used.get(r.id) ?? 0) < maxRepeat(r) && !(isSideDish(r) ? sameDay?.has(r.id) : near.includes(r.id)) && !(date <= today && isOvernight(r)))
+      .filter((r) => (used.get(r.id) ?? 0) < maxRepeat(r) && !(relaxed(r) ? sameDay?.has(r.id) : near.includes(r.id)) && !(date <= today && isOvernight(r)))
       .map((r) => {
         const home = usesOf(r.id).reduce((t, x) => t + (covered.has(x) ? 0.5 : 10), 0)
         const fills = need.filter((g) => groupsOf(r.id).has(g)).length * 6
         // 看「要另外買的有幾樣」，不是看共用幾樣，不然材料很多的菜會一直被選到；同一道正餐再排一次不加分
         const foods = foodsOf(r.id)
         const shared = foods.length && (isSideDish(r) || !used.get(r.id)) ? (foods.filter((x) => buying.has(x)).length / foods.length) * SHARE_BONUS : 0
+        // 配菜用到當季蔬菜加一點分；不是產季的都扣分。正餐不加分，才不會老是那幾道
+        const season = seasonOf(r.id) < 0 ? -1.5 : relaxed(r) && seasonOf(r.id) > 0 ? 0.6 : 0
         // 配菜要搭這餐的正餐：風格一致、不要兩道都偏鹹
         const f = flavorOf(r.id)
         const match = flavor ? styleMatch(flavor.cuisine, f.cuisine) - (flavor.salty && f.salty ? 8 : 0) : 0
-        return { r, cost: costFor(r, servings), score: home + fills + shared + match + (avgRating(r.id) ?? 3.5) - (used.get(r.id) ?? 0) * 1.5 + Math.random() * 0.8 }
+        return { r, cost: costFor(r, servings), score: home + fills + shared + match + season + (avgRating(r.id) ?? 3.5) - (used.get(r.id) ?? 0) * 1.5 + Math.random() * 0.8 }
       })
       .filter((c) => c.cost <= limit)
       .sort((a, b) => b.score - a.score)
@@ -328,6 +340,15 @@ export function planByBudget(
     if (pick) take(slot, pick, true)
     else if (withSides) noSide++
   })
+
+  // 早餐配一杯水果牛奶，補水果和乳品；不是產季的水果不排
+  remaining += drinkMoney
+  if (drinks.length) {
+    for (const b of proposals.filter((p) => p.meal === 'breakfast')) {
+      const pick = best(b.date, remaining, (r) => drinks.includes(r))
+      if (pick) take({ date: b.date, meal: 'breakfast' }, pick, true)
+    }
+  }
 
   const mealOrder = (m: Meal) => MEALS.findIndex((x) => x.value === m)
   proposals.sort((a, b) => a.date.localeCompare(b.date) || mealOrder(a.meal) - mealOrder(b.meal) || Number(!!a.side) - Number(!!b.side))

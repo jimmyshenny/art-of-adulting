@@ -622,6 +622,20 @@ if has20 == "1":
     expect_error("230d. 金額不能是負的", f"update public.meal_plan_items set custom_cost=-1 where id='{MC}'", S, "check constraint")
     run(f"delete from public.meal_plan_items where id='{MC}'", S)
 
+# ---------- Phase 21 ----------
+code, has21, _ = run("select count(*) from information_schema.columns where table_name='recipe_steps' and column_name='kind'", None, None)
+if has21 == "1":
+    print("\n== Phase 21 步驟：備料／開始煮 ==")
+    _, R21, _ = run(f"insert into public.recipes (household_id, title, category, visibility) values ('{HID}','備料測試','dinner','shared') returning id", S)
+    _, ST, sterr = run(f"insert into public.recipe_steps (recipe_id, position, body, kind) values ('{R21}',0,'切菜','prep') returning id", S)
+    check("240. 可以標備料", len(ST) == 36, sterr)
+    run(f"update public.recipe_steps set kind='cook' where id='{ST}'", J)
+    expect_value("240b. 另一半可以改", f"select kind from public.recipe_steps where id='{ST}'", S, "cook")
+    run(f"update public.recipe_steps set kind='prep' where id='{ST}'", X)
+    expect_value("240c. 別人家改不到", f"select kind from public.recipe_steps where id='{ST}'", S, "cook")
+    expect_error("240d. 只能是備料或開始煮", f"update public.recipe_steps set kind='x' where id='{ST}'", S, "check constraint")
+    run(f"delete from public.recipes where id='{R21}'", S)
+
 passed = sum(1 for _, ok in results if ok)
 print(f"\n{passed}/{len(results)} PASS")
 sys.exit(0 if passed == len(results) else 1)

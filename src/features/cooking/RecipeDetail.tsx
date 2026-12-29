@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react'
-import { Clock, CookingPot, Flame, Lightbulb, Pencil, Search, Star } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { Clock, CookingPot, Pencil, Search, Star } from 'lucide-react'
 import { Button, ErrorState, Field, LoadingBlock, Modal, cx } from '../../components/ui'
 import { useToast } from '../../components/Toast'
 import { useAuth } from '../../context/AuthContext'
@@ -8,8 +8,10 @@ import { toMessage } from '../../lib/errors'
 import { formatShort, todayISO } from '../../lib/dates'
 import { money } from '../../lib/finance'
 import { FOOD_GROUPS, recipeFoodGroups } from '../../lib/foodGroups'
+import { portionText, recipePortions } from '../../lib/portions'
 import { cuisineLabel, cuisineOf, isSalty } from '../../lib/flavor'
-import { DIFFICULTIES, HEATS, fmtMinutes, fmtQty, isSideDish, recipeCategories, recipeCategoryLabel, type CookingLog, type Ingredient, type Recipe, type Step } from '../../lib/cooking'
+import { DIFFICULTIES, fmtMinutes, fmtQty, isSideDish, recipeCategories, recipeCategoryLabel, type CookingLog, type Ingredient, type Recipe, type Step } from '../../lib/cooking'
+import { CookSteps } from './CookSteps'
 import { addCookingLog, fetchRecipeDetail, type RecipesApi } from './useCooking'
 
 function Stars({ value, onChange, label }: { value: number; onChange?: (n: number) => void; label: string }) {
@@ -43,6 +45,7 @@ export function RecipeDetail({ recipe, api, onClose, onEdit }: { recipe: Recipe 
   const [adjust, setAdjust] = useState('')
   const [logging, setLogging] = useState(false)
   const [comment, setComment] = useState('')
+  const stepsRef = useRef<HTMLDivElement>(null)
 
   const load = (id: string) => {
     setErr(null)
@@ -89,6 +92,7 @@ export function RecipeDetail({ recipe, api, onClose, onEdit }: { recipe: Recipe 
 
   const groups = detail ? recipeFoodGroups(recipe, detail.ingredients.map((g) => g.name)) : null
   const groupText = groups ? FOOD_GROUPS.filter((g) => groups.has(g.value)).map((g) => g.label).join('、') : ''
+  const portion = detail ? portionText(recipePortions(recipe, detail.ingredients).total, recipe.servings) : ''
   // 甜點和早餐不用配菜，不顯示風格
   const forMeal = recipeCategories(recipe).some((c) => c === 'dinner' || c === 'side' || c === 'soup')
   const cuisine = detail && forMeal ? cuisineOf(recipe, detail.ingredients.map((g) => g.name), isSideDish(recipe)) : null
@@ -132,7 +136,8 @@ export function RecipeDetail({ recipe, api, onClose, onEdit }: { recipe: Recipe 
                 .join('・')}
             </p>
           )}
-          {groupText && <p className="w-full text-[0.8125rem] text-ink/65">吃得到：{groupText}</p>}
+          {groupText && !portion && <p className="w-full text-[0.8125rem] text-ink/65">吃得到：{groupText}</p>}
+          {portion && <p className="w-full text-[0.8125rem] text-ink/65">一人份大約：{portion}</p>}
           {styleText && <p className="w-full text-[0.8125rem] text-ink/65">風格：{styleText}</p>}
         </div>
 
@@ -143,7 +148,14 @@ export function RecipeDetail({ recipe, api, onClose, onEdit }: { recipe: Recipe 
         ) : (
           <>
             <section>
-              <p className="eyebrow mb-2">Ingredients · 食材</p>
+              <div className="mb-2 flex items-center justify-between gap-3">
+                <p className="eyebrow">Ingredients · 食材</p>
+                {detail.ingredients.length > 5 && detail.steps.length > 0 && (
+                  <button type="button" onClick={() => stepsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })} className="-my-2 inline-flex min-h-10 items-center text-sm text-olive">
+                    直接看步驟
+                  </button>
+                )}
+              </div>
               {detail.ingredients.length === 0 ? (
                 <p className="text-sm text-ink/65">還沒有填食材。</p>
               ) : (
@@ -169,42 +181,9 @@ export function RecipeDetail({ recipe, api, onClose, onEdit }: { recipe: Recipe 
               )}
             </section>
 
-            <section>
-              <p className="eyebrow mb-2">Steps · 步驟</p>
-              {detail.steps.length === 0 ? (
-                <p className="text-sm text-ink/65">還沒有填步驟。</p>
-              ) : (
-                <ol className="space-y-5">
-                  {detail.steps.map((s, i) => (
-                    <li key={s.id ?? i} className="flex gap-3">
-                      <span className="w-7 shrink-0 font-sans font-semibold tabular-nums text-2xl leading-none text-wood">{i + 1}</span>
-                      <div className="min-w-0 flex-1">
-                        <p className="whitespace-pre-line text-[1.0625rem] leading-relaxed">{s.body}</p>
-                        {(s.heat || s.minutes != null) && (
-                          <p className="mt-1.5 flex flex-wrap gap-3 text-sm text-ink/72">
-                            {s.heat && (
-                              <span className="inline-flex items-center gap-1">
-                                <Flame className="size-3.5 text-clay" /> {HEATS.find((h) => h.value === s.heat)?.label}
-                              </span>
-                            )}
-                            {s.minutes != null && (
-                              <span className="inline-flex items-center gap-1">
-                                <Clock className="size-3.5" /> {s.minutes} 分鐘
-                              </span>
-                            )}
-                          </p>
-                        )}
-                        {s.tip && (
-                          <p className="mt-1.5 flex gap-1.5 rounded-md bg-olive/8 px-2.5 py-1.5 text-sm text-ink/85">
-                            <Lightbulb className="mt-0.5 size-3.5 shrink-0 text-olive" /> {s.tip}
-                          </p>
-                        )}
-                      </div>
-                    </li>
-                  ))}
-                </ol>
-              )}
-            </section>
+            <div ref={stepsRef} className="scroll-mt-4 space-y-7">
+              <CookSteps key={recipe.id} recipe={recipe} ingredients={detail.ingredients} steps={detail.steps} />
+            </div>
 
             {recipe.tips && (
               <section>
