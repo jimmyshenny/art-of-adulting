@@ -78,8 +78,10 @@ export interface FixedIncome {
   is_active: boolean
   account_id: string | null
   notes: string | null
+  /** 原本是幾號（phase25） */
+  due_day?: number | null
 }
-export const FIXED_INCOME_COLUMNS = 'id, household_id, owner_id, visibility, name, amount, category, cycle, next_due, auto_add, is_active, account_id, notes'
+export const FIXED_INCOME_COLUMNS = '*'
 
 export interface Transfer {
   id: string

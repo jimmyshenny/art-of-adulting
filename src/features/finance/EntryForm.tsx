@@ -5,7 +5,7 @@ import { useToast } from '../../components/Toast'
 import { useAuth } from '../../context/AuthContext'
 import { useHousehold } from '../../context/HouseholdContext'
 import { toMessage } from '../../lib/errors'
-import { todayISO, formatDateTime } from '../../lib/dates'
+import { todayISO, formatDateTime, formatShort } from '../../lib/dates'
 import { optionsWith } from '../../lib/categories'
 import { calc } from '../../lib/calc'
 import { supabase } from '../../lib/supabase'
@@ -217,7 +217,8 @@ export function EntryForm({ open, entry, start, fin, where, onClose: close }: { 
     if (d.kind === 'transfer' && !adjust && d.account === d.to) return setErr('轉出和轉入要是不同的帳戶。')
     const acct = api.ready ? { account_id: d.account || null } : {}
     let done = `已記下 ${money(amount)}`
-    if (!entry && account && d.kind !== 'transfer') done += `，${account.name}${account.kind === 'card' ? `未繳 ${money(amount - account.balance)}` : `剩 ${money(account.balance + (d.kind === 'income' ? amount : -amount))}`}`
+    if (!entry && account && d.kind !== 'transfer' && d.date > todayISO()) done += `，${formatShort(d.date)}才會算進「${account.name}」`
+    else if (!entry && account && d.kind !== 'transfer') done += `，${account.name}${account.kind === 'card' ? `未繳 ${money(amount - account.balance)}` : `剩 ${money(account.balance + (d.kind === 'income' ? amount : -amount))}`}`
     setSaving(true)
     setErr(null)
     try {

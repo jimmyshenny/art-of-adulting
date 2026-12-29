@@ -814,7 +814,7 @@ if has24 == "1":
     check("273y2. 沒登入不能轉帳", code != 0 and "permission denied" in err, err)
 
     # 固定支出
-    _, F1, fe = run(f"insert into public.fixed_expenses (household_id, visibility, name, amount, cycle, next_due, auto_pay, account_id) values ('{HID}','shared','測試電費',600,'monthly',(now() at time zone 'Asia/Taipei')::date,true,'{AS}') returning id", S)
+    _, F1, fe = run(f"insert into public.fixed_expenses (household_id, visibility, name, amount, cycle, next_due, auto_pay, account_id) values ('{HID}','shared','測試電費',600,'monthly',(now() at time zone 'Asia/Taipei')::date-1,true,'{AS}') returning id", S)
     check("274. 固定支出可以選帳戶", len(F1) == 36, fe)
     code, out, err = run(f"select public.settle_auto_payments('{HID}')", J)
     check("274b. 另一半打開 App 也能自動記帳", code == 0 and out == "1", err or out)
@@ -830,7 +830,7 @@ if has24 == "1":
 
     # 固定收入
     b0 = int(run(bal(AS), S)[1])
-    _, N1, ne = run(f"insert into public.fixed_incomes (household_id, visibility, name, amount, cycle, next_due, account_id) values ('{HID}','personal','薪水',40000,'monthly',(now() at time zone 'Asia/Taipei')::date,'{AS}') returning id", S)
+    _, N1, ne = run(f"insert into public.fixed_incomes (household_id, visibility, name, amount, cycle, next_due, account_id) values ('{HID}','personal','薪水',40000,'monthly',(now() at time zone 'Asia/Taipei')::date-1,'{AS}') returning id", S)
     check("274i. 可以設固定收入", len(N1) == 36, ne)
     expect_value("274j. 另一半看不到我的個人固定收入", f"select count(*) from public.fixed_incomes where id='{N1}'", J, 0)
     run(f"select public.settle_auto_payments('{HID}')", J)
@@ -848,11 +848,45 @@ if has24 == "1":
     check("274q. 不能把固定收入綁到另一半的帳戶", code != 0 and "找不到這個帳戶" in err, err)
     expect_error("274r. 不能自己填固定收入編號", f"insert into public.incomes (household_id, visibility, amount, received_on, fixed_income_id) values ('{HID}','shared',1,'2026-12-20','{N1}')", S, "permission denied")
     expect_value("274s. 別人家看不到固定收入", "select count(*) from public.fixed_incomes where household_id='%s'" % HID, X, 0)
-    _, N2, _ = run(f"insert into public.fixed_incomes (household_id, visibility, name, amount, cycle, next_due, account_id) values ('{HID}','shared','房租收入',3000,'monthly',(now() at time zone 'Asia/Taipei')::date,'{AS}') returning id", S)
+    _, N2, _ = run(f"insert into public.fixed_incomes (household_id, visibility, name, amount, cycle, next_due, account_id) values ('{HID}','shared','房租收入',3000,'monthly',(now() at time zone 'Asia/Taipei')::date-1,'{AS}') returning id", S)
     code, out, err = run(f"select public.settle_auto_payments('{HID}')", J)
     check("274t. 共同的固定收入，另一半打開 App 也會記", code == 0 and out == "1", err or out)
     expect_value("274u. 加到對的帳戶", bal(AS), S, b0 + 84000)
     run(f"delete from public.fixed_incomes where id in ('{N1}','{N2}')", S)
+
+    # Phase 25：先排在月曆上，那天過完才記帳、餘額才變
+    code, has25, _ = run("select count(*) from information_schema.columns where table_name='fixed_expenses' and column_name='due_day'", None, None)
+    if has25 == "1":
+        T = "(now() at time zone 'Asia/Taipei')::date"
+        b1 = int(run(bal(AJ), S)[1])
+        _, Q1, qe = run(f"insert into public.fixed_expenses (household_id, visibility, name, amount, cycle, next_due, auto_pay, account_id) values ('{HID}','shared','今天扣',100,'monthly',{T},true,'{AJ}') returning id", S)
+        _, out, err = run(f"select public.settle_auto_payments('{HID}')", S)
+        check("280. 今天到期的，今天還不會記", out == "0", qe or err or out)
+        expect_value("280b. 餘額當天不變", bal(AJ), S, b1)
+        run(f"update public.fixed_expenses set next_due={T}-1 where id='{Q1}'", None, None)
+        _, out, err = run(f"select public.settle_auto_payments('{HID}')", S)
+        check("280c. 過完那天就自動記", out == "1", err or out)
+        expect_value("280d. 餘額這時才變", bal(AJ), J, b1 - 100)
+        _, Q2, _ = run(f"insert into public.expenses (household_id, visibility, amount, spent_on, category, account_id) values ('{HID}','shared',700,{T}+3,'food','{AJ}') returning id", S)
+        expect_value("281. 日期還沒到的支出，先不扣餘額", bal(AJ), S, b1 - 100)
+        run(f"update public.expenses set spent_on={T} where id='{Q2}'", S)
+        expect_value("281b. 到了那天就扣", bal(AJ), S, b1 - 800)
+        # 31 號的項目
+        _, Q3, _ = run(f"insert into public.fixed_expenses (household_id, visibility, name, amount, cycle, next_due) values ('{HID}','shared','月底繳',10,'monthly','2027-01-31') returning id", S)
+        seq = []
+        for _ in range(3):
+            run(f"select public.pay_fixed_expense('{Q3}')", S); seq.append(run(f"select next_due from public.fixed_expenses where id='{Q3}'", S)[1])
+        check("282. 31 號的：小月記月底，之後回到 31 號", seq == ["2027-02-28", "2027-03-31", "2027-04-30"], str(seq))
+        run(f"update public.fixed_expenses set next_due='2027-05-15' where id='{Q3}'", S); run(f"select public.pay_fixed_expense('{Q3}')", S)
+        expect_value("282b. 自己改日期就照新的", f"select next_due from public.fixed_expenses where id='{Q3}'", S, "2027-06-15")
+        run(f"update public.fixed_expenses set next_due='2026-08-31', auto_pay=true where id='{Q3}'", S); run(f"select public.settle_auto_payments('{HID}')", S)
+        expect_value("282c. 好幾期沒打開，補記的日期也對", f"select string_agg(spent_on::text, ',' order by spent_on) from public.expenses where fixed_expense_id='{Q3}' and spent_on < '2026-12-01'", S, "2026-08-31,2026-09-30,2026-10-31,2026-11-30")
+        _, Q4, _ = run(f"insert into public.fixed_incomes (household_id, visibility, name, amount, cycle, next_due) values ('{HID}','shared','月底薪',10,'monthly','2027-01-30') returning id", S)
+        run(f"select public.receive_fixed_income('{Q4}')", S); run(f"select public.receive_fixed_income('{Q4}')", S)
+        expect_value("282d. 固定收入也一樣", f"select next_due from public.fixed_incomes where id='{Q4}'", S, "2027-03-30")
+        expect_error("282e. 不能自己改「原本幾號」", f"update public.fixed_expenses set due_day=1 where id='{Q3}'", S, "permission denied")
+        run(f"delete from public.expenses where fixed_expense_id in ('{Q1}','{Q3}') or id='{Q2}'", S); run(f"delete from public.fixed_expenses where id in ('{Q1}','{Q3}')", S)
+        run(f"delete from public.incomes where fixed_income_id='{Q4}'", S); run(f"delete from public.fixed_incomes where id='{Q4}'", S)
 
     # 範本、分類、刪除
     _, M1, me = run(f"insert into public.money_templates (household_id, visibility, kind, name, amount, category, account_id) values ('{HID}','personal','expense','早餐',65,'dining','{AS}') returning id", S)

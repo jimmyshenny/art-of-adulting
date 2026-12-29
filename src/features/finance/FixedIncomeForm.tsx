@@ -153,7 +153,7 @@ export function FixedIncomeForm({ open, item, api, onClose }: { open: boolean; i
             <p className="text-xs text-ink/65">{!isOwner ? `這筆由 ${nameOf(item?.owner_id)} 建立，只有建立者可以切換。` : d.visibility === 'shared' ? '兩個人都看得到金額。' : '另一半看不到這筆收入。'}</p>
           </div>
           {(api.accounts.length > 0 || foreign) && <AccountPicker label="存到哪個帳戶" accounts={accountsFor(api.accounts, d.visibility, d.account)} value={d.account} onChange={(v) => set('account', v)} hidden={foreign ? '另一半的帳戶' : undefined} none="不指定" />}
-          {check('自動記帳', `到期後打開 App 時會自動記成一筆收入${d.account ? '，也會加進帳戶' : ''}。金額每次不一樣的，可以不勾，自己按「收到了」。`, d.auto_add, (v) => set('auto_add', v))}
+          {check('自動記帳', `先用「預定」排在月曆上，過完那天會自動記成收入${d.account ? '、加進帳戶' : ''}。金額每次不一樣的，可以不勾，自己按「收到了」。`, d.auto_add, (v) => set('auto_add', v))}
           {item && check('暫停', '暫時沒有這筆收入，保留設定但不再記。', !d.is_active, (v) => set('is_active', !v))}
           <TextArea label="備註" value={d.notes} onChange={(e) => set('notes', e.target.value)} maxLength={500} placeholder="選填" />
           {err && (

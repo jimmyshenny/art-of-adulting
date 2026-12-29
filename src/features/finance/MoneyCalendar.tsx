@@ -5,6 +5,9 @@ import { shortMoney } from '../../lib/accounts'
 export interface DayTotal {
   out: number
   in: number
+  /** 裡面有多少是「預定」的固定收支 */
+  planOut?: number
+  planIn?: number
 }
 
 /** 月曆：一天一格，收入綠色、支出紅色；點日期看那天的明細。星期一開始，週末用不同底色 */
@@ -44,7 +47,7 @@ export function MoneyCalendar({ month, totals, selected, onSelect }: { month: st
               type="button"
               onClick={() => onSelect(d)}
               aria-pressed={on}
-              aria-label={`${m} 月 ${n} 日${t?.out ? `，支出 ${t.out} 元` : ''}${t?.in ? `，收入 ${t.in} 元` : ''}${!t ? '，沒有紀錄' : ''}`}
+              aria-label={`${m} 月 ${n} 日${t?.out ? `，支出 ${t.out} 元` : ''}${t?.in ? `，收入 ${t.in} 元` : ''}${t?.planIn || t?.planOut ? '，含預定的固定收支' : ''}${!t ? '，沒有紀錄' : ''}`}
               className={cx(
                 'flex min-h-[3.75rem] min-w-0 flex-col rounded-lg p-1 leading-none transition-colors',
                 sun ? 'bg-clay/8' : sat ? 'bg-olive/9' : 'bg-paper',
@@ -53,8 +56,8 @@ export function MoneyCalendar({ month, totals, selected, onSelect }: { month: st
             >
               <span className={cx('grid h-5 min-w-5 place-items-center self-start rounded-full px-0.5 text-xs tabular-nums', d === today ? 'bg-olive font-semibold text-cream' : sun ? 'text-clay' : sat ? 'text-olive' : 'text-ink')}>{n}</span>
               <span className="mt-auto flex flex-col items-end gap-0.5 self-stretch text-[min(0.6875rem,2.9vw)] font-medium tabular-nums tracking-tight">
-                {!!t?.in && <span className="text-leaf">{shortMoney(t.in)}</span>}
-                {!!t?.out && <span className="text-clay">{shortMoney(t.out)}</span>}
+                {!!t?.in && <span className={cx('text-leaf', t.planIn === t.in && 'opacity-55')}>{shortMoney(t.in)}</span>}
+                {!!t?.out && <span className={cx('text-clay', t.planOut === t.out && 'opacity-55')}>{shortMoney(t.out)}</span>}
               </span>
             </button>
           )

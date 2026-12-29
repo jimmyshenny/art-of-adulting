@@ -83,12 +83,14 @@ export interface FixedExpense {
   notes: string | null
   /** 從哪個帳戶扣（phase24） */
   account_id: string | null
+  /** 原本是幾號（phase25）：小月用月底，下個月回到這一天 */
+  due_day?: number | null
   updated_by: string | null
   created_at: string
   updated_at: string
 }
-export const FIXED_COLUMNS =
-  'id, household_id, owner_id, visibility, name, amount, category, cycle, next_due, payer_id, auto_pay, is_active, notes, updated_by, created_at, updated_at'
+/** 全部欄位：比較新的欄位資料庫還沒有也不會出錯 */
+export const FIXED_COLUMNS = '*'
 
 export interface Budget {
   id: string

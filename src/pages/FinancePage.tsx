@@ -1,6 +1,7 @@
 import type { View } from '../components/Layout'
 import { useHit } from '../lib/hit'
 import { totalsOf, type FixedIncome } from '../lib/accounts'
+import { plansIn, type Plan } from '../lib/schedule'
 import { useGoals } from '../features/grow/useGoals'
 import { ProgressBar } from '../features/grow/GoalsTab'
 import { progressOf } from '../lib/goals'
@@ -13,6 +14,7 @@ import { AssetsTab } from '../features/finance/AssetsTab'
 import { EntryForm, hasEntryDraft, type Entry, type EntryStart } from '../features/finance/EntryForm'
 import { EntryRow, byNewest, entryDate } from '../features/finance/EntryRow'
 import { MoneyCalendar, type DayTotal } from '../features/finance/MoneyCalendar'
+import { PlanRow } from '../features/finance/PlanRow'
 import { useMoney } from '../features/finance/useMoney'
 import { useToast } from '../components/Toast'
 import { useAuth } from '../context/AuthContext'
@@ -163,6 +165,12 @@ export function FinancePage({ onNavigate }: { onNavigate?: (v: View) => void }) 
   const fixedMonthly = activeFixed.reduce((t, f) => t + monthlyAverage(f.amount, f.cycle), 0)
 
   const income = wallet.incomes.reduce((t, i) => t + i.amount, 0)
+  // 還沒記帳的固定收支：先排在月曆上，算進收入、支出、總計；餘額等真的記帳才變
+  const allPlans = useMemo(() => plansIn(month, api.fixed, wallet.fixedIncomes), [month, api.fixed, wallet.fixedIncomes])
+  const planSum = (k: Plan['kind']) => allPlans.filter((p) => p.kind === k).reduce((t, p) => t + p.row.amount, 0)
+  const planIn = planSum('income')
+  const planOut = planSum('expense')
+  const plans = useMemo(() => allPlans.filter((p) => filter === 'all' || p.row.visibility === filter), [allPlans, filter])
 
   // 支出、收入、轉帳放在一起；轉帳只在「全部」看得到
   const list = useMemo(() => {
@@ -182,19 +190,36 @@ export function FinancePage({ onNavigate }: { onNavigate?: (v: View) => void }) 
       else t.out += e.row.amount
       m.set(entryDate(e), t)
     }
+    for (const p of plans) {
+      const t = m.get(p.date) ?? { out: 0, in: 0 }
+      if (p.kind === 'income') {
+        t.in += p.row.amount
+        t.planIn = (t.planIn ?? 0) + p.row.amount
+      } else {
+        t.out += p.row.amount
+        t.planOut = (t.planOut ?? 0) + p.row.amount
+      }
+      m.set(p.date, t)
+    }
     return m
-  }, [list])
-  const shownDay = day.startsWith(month) ? day : (list.length ? entryDate(list[0]) : `${month}-01`)
+  }, [list, plans])
+  const shownDay = day.startsWith(month) ? day : (list.length ? entryDate(list[0]) : (plans[0]?.date ?? `${month}-01`))
   const groups = useMemo(() => {
     const m = new Map<string, Entry[]>()
     for (const e of showAll ? list : list.slice(0, FIRST)) m.set(entryDate(e), [...(m.get(entryDate(e)) ?? []), e])
-    return [...m.entries()]
-  }, [list, showAll])
+    for (const p of plans) if (!m.has(p.date)) m.set(p.date, [])
+    return [...m.entries()].sort((a, b) => b[0].localeCompare(a[0]))
+  }, [list, plans, showAll])
   const dayText = (d: string) => {
     const t = totals.get(d)
     return [t?.out ? `支出 ${money(t.out)}` : '', t?.in ? `收入 ${money(t.in)}` : ''].filter(Boolean).join(' · ')
   }
   const rows = (items: Entry[]) => items.map((e) => <EntryRow key={`${e.kind}${e.row.id}`} entry={e} accountOf={wallet.accountOf} nameOf={nameOf} onOpen={() => setEditing(e)} />)
+
+  const planRows = (d: string) =>
+    plans
+      .filter((p) => p.date === d)
+      .map((p) => <PlanRow key={`${p.row.id}${p.date}`} plan={p} accountOf={wallet.accountOf} busy={paying === p.row.id} onOpen={() => (p.kind === 'expense' ? setEditingFixed(p.row) : setEditingIncome(p.row))} onDone={() => void (p.kind === 'expense' ? pay(p.row) : receive(p.row))} />)
 
   const delta = api.prevTotal > 0 ? Math.round(((s.total - api.prevTotal) / api.prevTotal) * 100) : null
   const isCurrent = month === thisMonth()
@@ -262,15 +287,20 @@ export function FinancePage({ onNavigate }: { onNavigate?: (v: View) => void }) 
             </div>
             <div className={cx('mt-2 grid items-start', wallet.ready === false ? 'grid-cols-1' : hasWallet ? 'grid-cols-4' : 'grid-cols-3')}>
               {/* 資料庫還沒更新：先只看支出 */}
-              {wallet.ready !== false && figure('收入', income, 'text-leaf')}
-              {figure('支出', s.total, 'text-clay')}
-              {wallet.ready !== false && figure('總計', income - s.total, '')}
+              {wallet.ready !== false && figure('收入', income + planIn, 'text-leaf')}
+              {figure('支出', s.total + planOut, 'text-clay')}
+              {wallet.ready !== false && figure('總計', income + planIn - s.total - planOut, '')}
               {hasWallet && (
                 <button type="button" onClick={() => setTab('assets')} className="min-w-0 border-l hairline" aria-label={`餘額 ${money(balance)}，看資產庫`}>
                   {figure('餘額', balance, balance < 0 ? 'text-clay' : '', true)}
                 </button>
               )}
             </div>
+            {allPlans.length > 0 && (
+              <p className="mt-2 text-center text-xs text-ink/65">
+                含預定的固定{[planIn ? `收入 ${money(planIn)}` : '', planOut ? `支出 ${money(planOut)}` : ''].filter(Boolean).join('、')}，還沒算進餘額
+              </p>
+            )}
           </section>
 
           <div className="flex items-center gap-3">
@@ -319,6 +349,7 @@ export function FinancePage({ onNavigate }: { onNavigate?: (v: View) => void }) 
               </p>
             )}
           </div>
+          {planOut > 0 && <p className="mt-2 text-sm text-ink/70">這是已經花的。預定的固定支出還有 {money(planOut)}。</p>}
           <div className="mt-4 grid grid-cols-2 gap-4">
             <div>
               <p className="flex items-center gap-1 text-xs text-ink/70">
@@ -391,10 +422,10 @@ export function FinancePage({ onNavigate }: { onNavigate?: (v: View) => void }) 
                       <p className="font-serif text-lg font-semibold">{formatShort(shownDay)}</p>
                       <p className="text-xs tabular-nums text-ink/70">{dayText(shownDay)}</p>
                     </div>
-                    {list.some((e) => entryDate(e) === shownDay) ? <ul className="divide-y divide-ink/10">{rows(list.filter((e) => entryDate(e) === shownDay))}</ul> : <p className="py-4 text-sm text-ink/65">這天沒有紀錄。</p>}
+                    {totals.has(shownDay) || list.some((e) => entryDate(e) === shownDay) ? <ul className="divide-y divide-ink/10">{rows(list.filter((e) => entryDate(e) === shownDay))}{planRows(shownDay)}</ul> : <p className="py-4 text-sm text-ink/65">這天沒有紀錄。</p>}
                   </div>
                 </div>
-              ) : list.length === 0 ? (
+              ) : list.length === 0 && plans.length === 0 ? (
           <EmptyState
             title={filter === 'all' ? (isCurrent ? '這個月還沒有紀錄' : '這個月沒有紀錄') : '這個分類沒有紀錄'}
             en={filter === 'all' ? 'Nothing here yet.' : undefined}
@@ -414,7 +445,7 @@ export function FinancePage({ onNavigate }: { onNavigate?: (v: View) => void }) 
                   <span>{formatShort(date)}</span>
                   <span className="tabular-nums">{dayText(date)}</span>
                 </div>
-                <ul>{rows(items)}</ul>
+                <ul>{rows(items)}{planRows(date)}</ul>
               </div>
             ))}
             {!showAll && list.length > FIRST && (

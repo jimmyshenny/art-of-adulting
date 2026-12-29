@@ -207,7 +207,7 @@ export function FixedExpenseForm({
             <input type="checkbox" checked={d.auto_pay} onChange={(e) => set('auto_pay', e.target.checked)} className="mt-1 size-5 accent-olive" />
             <span>
               <span className="block text-[0.9375rem]">自動扣款</span>
-              <span className="block text-xs text-ink/70">到期後打開 App 時會自動記成一筆支出{d.account ? '，也會從帳戶扣掉' : ''}，不用手動按「已繳」。</span>
+              <span className="block text-xs text-ink/70">先用「預定」排在月曆上，過完那天會自動記成支出{d.account ? '、從帳戶扣掉' : ''}，不用自己按「已繳」。</span>
             </span>
           </label>
 

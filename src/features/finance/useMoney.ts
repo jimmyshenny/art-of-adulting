@@ -31,7 +31,7 @@ export interface TransferInput {
   description: string
 }
 export type AdjustInput = Pick<Transfer, 'from_account' | 'to_account' | 'amount' | 'moved_on' | 'description'>
-export type FixedIncomeInput = Omit<FixedIncome, 'id' | 'household_id' | 'owner_id'>
+export type FixedIncomeInput = Omit<FixedIncome, 'id' | 'household_id' | 'owner_id' | 'due_day'>
 export type TemplateInput = Pick<MoneyTemplate, 'visibility' | 'kind' | 'name' | 'amount' | 'category' | 'account_id'>
 
 /** 資料庫有沒有「誰的帳戶」欄位（比較早執行 phase24 的還沒有） */
@@ -141,7 +141,7 @@ export function useMoney(householdId: string | undefined, month: string | null) 
     removeIncome: (id: string) => remove('incomes', id),
     addFixedIncome: async (x: FixedIncomeInput) => {
       await insert('fixed_incomes', x)
-      if (!x.auto_add || !x.is_active || x.next_due > todayISO()) return
+      if (!x.auto_add || !x.is_active || x.next_due >= todayISO()) return
       await settleNow(householdId)
       await load()
       notifyMoney(me)
