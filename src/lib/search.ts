@@ -11,7 +11,7 @@ export interface SearchHit {
   meta: string
   view: View
   /** 生活頁要打開的分頁 */
-  lifeTab?: 'shopping' | 'tasks' | 'notes'
+  lifeTab?: 'shopping' | 'tasks' | 'notes' | 'info'
   growTab?: 'month' | 'goals' | 'thanks' | 'memories' | 'qualities' | 'resources'
 }
 
@@ -76,6 +76,15 @@ const SOURCES: Source[] = [
     lifeTab: 'notes',
     order: 'updated_at',
     toHit: (r) => ({ title: s(r.title), text: `${s(r.title)} ${s(r.body)}`, meta: s(r.updated_at).slice(0, 10) }),
+  },
+  {
+    table: 'household_info',
+    group: '重要資訊',
+    columns: ['title', 'model', 'store', 'notes'],
+    select: 'id, title, model, store, phone, end_date, notes',
+    view: 'life',
+    lifeTab: 'info',
+    toHit: (r) => ({ title: s(r.title), text: `${s(r.title)} ${s(r.model)} ${s(r.store)} ${s(r.notes)}`, meta: s(r.phone) || s(r.end_date) }),
   },
   {
     table: 'recipes',

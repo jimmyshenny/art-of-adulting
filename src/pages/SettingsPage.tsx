@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
-import { ArrowDown, ArrowUp, Copy, Download, Eye, EyeOff, KeyRound, LogOut, MessageCircle, Pencil, Plus, ShieldCheck, Trash2, Upload } from 'lucide-react'
-import { Avatar, Badge, Button, ConfirmDialog, ErrorState, Field, LoadingBlock, Modal, SectionHeader, Segmented, cx } from '../components/ui'
+import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { ArrowDown, ArrowUp, ChevronDown, Copy, Download, Eye, EyeOff, KeyRound, LogOut, MessageCircle, Pencil, Play, Plus, ShieldCheck, Trash2, Upload } from 'lucide-react'
+import { Avatar, Badge, Button, ConfirmDialog, ErrorState, Field, LoadingBlock, Modal, Segmented, cx } from '../components/ui'
 import { useToast } from '../components/Toast'
 import { useAuth } from '../context/AuthContext'
 import { useHousehold } from '../context/HouseholdContext'
@@ -13,7 +13,7 @@ import { categoryLabel } from '../lib/finance'
 import { allItems, CAT_KINDS, type CatItem, type CatKind } from '../lib/categories'
 import { FONT_SCALES, THEMES, readAppearance, saveAppearance, type Appearance } from '../lib/appearance'
 import { useHomeHero, photoToDataUrl, type HeroLayout, type PhotoFocus } from '../features/home/useHomeHero'
-import { onIntent, takeTabIntent } from '../lib/intent'
+import { onIntent, takeTabIntent, openSetting } from '../lib/intent'
 import { disablePush, enablePush, generateVapidKeys, pushState, sendTestPush, type PushState } from '../lib/push'
 import { planRestore, readBackupFile, runRestore, summarize, type BackupFile, type RestorePlan, type RestoreResult } from '../lib/restore'
 import { todayISO } from '../lib/dates'
@@ -56,7 +56,6 @@ function ProfileCard() {
 
   return (
     <section>
-      <SectionHeader eyebrow="Profile" title="我的資料" />
       <form onSubmit={save} className="space-y-4">
         <Field label="顯示名稱" value={name} onChange={(e) => setName(e.target.value)} maxLength={40} hint="另一半在待辦清單上會看到這個名字。" />
         <Field label="Email" value={user?.email ?? ''} disabled readOnly />
@@ -96,7 +95,6 @@ function HouseholdCard() {
 
   return (
     <section>
-      <SectionHeader eyebrow="Household" title="我們的家" />
       {isOwner ? (
         <form onSubmit={save} className="mb-6 flex items-end gap-2">
           <div className="flex-1">
@@ -203,17 +201,11 @@ function InvitationsCard() {
     : ''
 
   return (
-    <section data-tour="invite">
-      <SectionHeader
-        eyebrow="Invite"
-        title="邀請另一半"
-        action={
-          <Button variant="secondary" className="min-h-9 px-4" onClick={create} loading={creating}>
-            <KeyRound className="size-4" /> 產生邀請碼
-          </Button>
-        }
-      />
+    <section>
       <p className="mb-4 text-sm leading-relaxed text-ink/75">每組邀請碼 7 天內有效、只能使用一次，最多同時 3 組。用不到的邀請碼可以撤銷。</p>
+      <Button variant="secondary" className="mb-5" onClick={create} loading={creating}>
+        <KeyRound className="size-4" /> 產生邀請碼
+      </Button>
       {loading ? (
         <LoadingBlock />
       ) : error ? (
@@ -287,7 +279,7 @@ function InvitationsCard() {
   )
 }
 
-function ExportCard() {
+function ExportCard({ onDone }: { onDone: () => void }) {
   const { household, nameOf } = useHousehold()
   const toast = useToast()
   const [busy, setBusy] = useState<'json' | 'csv' | null>(null)
@@ -306,6 +298,7 @@ function ExportCard() {
         download(`art-of-adulting-backup-${stamp}.json`, JSON.stringify(backup, null, 2), 'application/json')
         markExported()
         setLast(lastExport())
+        onDone()
         toast('已下載完整備份')
       } else {
         download(`art-of-adulting-expenses-${stamp}.csv`, expensesCsv(backup.tables.expenses ?? [], nameOf, categoryLabel), 'text/csv;charset=utf-8')
@@ -320,8 +313,7 @@ function ExportCard() {
   }
 
   return (
-    <section data-tour="backup">
-      <SectionHeader eyebrow="Backup" title="匯出與備份" />
+    <section>
       <p className={cx('mb-4 text-sm', days === null || days > 30 ? 'text-clay' : 'text-ink/75')}>
         {last ? `上次在這台裝置備份：${formatDateTime(last)}（${days} 天前）` : '這台裝置還沒有備份過。'}
         {(days === null || days > 30) && ' 建議每個月備份一次。'}
@@ -335,7 +327,7 @@ function ExportCard() {
         </Button>
       </div>
       <ul className="mt-4 space-y-1.5 text-xs leading-relaxed text-ink/70">
-        <li>· 完整備份是一個 .json 檔，包含待辦、財務、採買、筆記、食譜、菜單、保險、成長計畫、感謝、紀念日、回憶文字、共同目標和研讀紀錄。</li>
+        <li>· 完整備份是一個 .json 檔，包含待辦、財務、採買、筆記、重要資訊、食譜、菜單、營養標準、健康、保險、成長計畫、感謝、紀念日、回憶文字、共同目標和研讀紀錄。</li>
         <li>· 只會包含共同資料和你自己的個人資料，另一半的個人資料請他自己備份。</li>
         <li>· 保單 PDF 和回憶照片不在備份檔裡，請另外保存（保單文件可以在保險頁下載）。</li>
         <li>· 備份檔有保單號碼等個人資料，請存在自己的電腦或私人雲端，不要傳到公開的地方。</li>
@@ -400,8 +392,7 @@ function RestoreCard() {
   const addTotal = rows.reduce((n, r) => n + r.add, 0) + (plan ? Object.values(plan.childCounts).reduce((a, b) => a + b, 0) : 0)
 
   return (
-    <section data-tour="restore">
-      <SectionHeader eyebrow="Restore" title="從備份還原" />
+    <section>
       <p className="mb-4 text-sm text-ink/75">選一個之前下載的備份檔，把目前沒有的資料加回來。不會刪除或覆蓋現有的資料。</p>
       <input ref={fileRef} type="file" accept=".json,application/json" className="hidden" onChange={(e) => void pick(e.target.files?.[0])} />
       <Button variant="secondary" onClick={() => fileRef.current?.click()} loading={reading}>
@@ -512,8 +503,7 @@ function HomeHeroCard() {
 
   if (api.missing)
     return (
-      <section data-tour="home-hero">
-        <SectionHeader eyebrow="Home" title="首頁照片與經文" />
+      <section>
         <p className="text-sm text-ink/70">資料庫還沒更新：請先在 Supabase 執行 phase11_home.sql。</p>
       </section>
     )
@@ -521,8 +511,7 @@ function HomeHeroCard() {
   const h = api.hero
   const dirty = text.trim() !== h.verse_text || ref.trim() !== (h.verse_ref ?? '')
   return (
-    <section data-tour="home-hero">
-      <SectionHeader eyebrow="Home" title="首頁照片與經文" />
+    <section>
       <p className="mb-4 text-sm text-ink/75">首頁最上面的合照和經文，兩個人看到的一樣。</p>
 
       <div className="space-y-5">
@@ -633,8 +622,7 @@ function NotificationsCard() {
       .catch(() => toast('無法複製，請長按選取', 'error'))
 
   return (
-    <section data-tour="notify">
-      <SectionHeader eyebrow="Notifications" title="通知" />
+    <section>
       {state === null ? null : state === 'on' ? (
         <>
           <p className="mb-4 text-sm text-ink/75">這支手機已開啟通知。對方新增、修改或刪除共同的東西時，會通知你。</p>
@@ -713,8 +701,7 @@ function AppearanceCard() {
     saveAppearance(next)
   }
   return (
-    <section data-tour="appearance">
-      <SectionHeader eyebrow="Display" title="外觀" />
+    <section>
       <div className="space-y-4">
         <div>
           <p className="mb-2 text-sm font-medium text-ink/80">字體大小</p>
@@ -724,7 +711,7 @@ function AppearanceCard() {
           <p className="mb-2 text-sm font-medium text-ink/80">顏色</p>
           <Segmented label="顏色" value={a.theme} onChange={(v) => update({ theme: v })} options={THEMES} />
         </div>
-        <p className="text-xs text-ink/60">只會改這支手機，Jimmy 那邊可以自己設定。</p>
+        <p className="text-xs text-ink/60">只會改這支手機，對方的手機可以自己設定。</p>
       </div>
     </section>
   )
@@ -825,8 +812,7 @@ function CategoriesCard() {
   const iconBtn = 'grid size-9 shrink-0 place-items-center rounded-full text-ink/65 hover:bg-ink/5 disabled:opacity-30'
 
   return (
-    <section data-tour="categories">
-      <SectionHeader eyebrow="Categories" title="分類" />
+    <section>
       <p className="mb-4 text-sm text-ink/75">新增、改名、隱藏或調整順序。改了之後兩個人看到的都一樣。</p>
       <Button variant="secondary" onClick={() => setOpen(true)}>
         管理分類
@@ -993,7 +979,6 @@ function AccountCard() {
 
   return (
     <section>
-      <SectionHeader eyebrow="Account & security" title="帳號安全" />
       <ul className="mb-5 space-y-2 text-sm leading-relaxed text-ink/80">
         <li className="flex gap-2">
           <ShieldCheck className="mt-0.5 size-4 shrink-0 text-olive" aria-hidden />
@@ -1036,36 +1021,110 @@ function AccountCard() {
   )
 }
 
+/** 一列一列的設定，點開才看內容 */
+function Fold({ title, summary, warn, tour, defaultOpen = false, children }: { title: string; summary: string; warn?: boolean; tour?: string; defaultOpen?: boolean; children: ReactNode }) {
+  const [open, setOpen] = useState(defaultOpen)
+  // 打開過就留著，收合時不會丟掉打到一半的內容
+  const [opened, setOpened] = useState(defaultOpen)
+  // 從首頁、通知點過來時自動打開
+  useEffect(() => {
+    if (!tour) return
+    const on = (e: Event) => {
+      if ((e as CustomEvent<string>).detail !== tour) return
+      setOpened(true)
+      setOpen(true)
+    }
+    window.addEventListener('aoa:open-setting', on)
+    return () => window.removeEventListener('aoa:open-setting', on)
+  }, [tour])
+  return (
+    <section data-tour={tour} className="scroll-mt-20 border-b hairline">
+      <h2>
+        <button
+          type="button"
+          aria-expanded={open}
+          onClick={() => {
+            setOpened(true)
+            setOpen((v) => !v)
+          }}
+          className="flex min-h-16 w-full items-center gap-3 py-3 text-left"
+        >
+          <span className="min-w-0 flex-1">
+            <span className="block text-[1rem] font-medium">{title}</span>
+            <span className={cx('block truncate text-xs', warn ? 'text-clay' : 'text-ink/60')}>{summary}</span>
+          </span>
+          <ChevronDown className={cx('size-4 shrink-0 text-ink/50 transition-transform', open && 'rotate-180')} aria-hidden />
+        </button>
+      </h2>
+      {opened && (
+        <div hidden={!open} className="pb-7 pt-2">
+          {children}
+        </div>
+      )}
+    </section>
+  )
+}
+
 export function SettingsPage() {
-  // 從首頁點「放一張合照」過來時，捲到首頁照片的設定
+  const { profile, household, members } = useHousehold()
+  const [, refresh] = useState(0)
+  // 從首頁點「放一張合照」「備份一下」過來時，直接打開那一區
   useEffect(() => {
     const go = () => {
-      if (takeTabIntent('settings', ['home-hero'] as const)) window.setTimeout(() => document.querySelector('[data-tour="home-hero"]')?.scrollIntoView({ block: 'start' }), 80)
+      const tab = takeTabIntent('settings', ['home-hero', 'backup'] as const)
+      if (tab) openSetting(tab)
     }
     go()
     return onIntent('settings', go)
   }, [])
+  const joined = members.length >= 2
+  const last = lastExport()
+  const days = last ? Math.floor((Date.now() - new Date(last).getTime()) / 86400000) : null
   return (
     <div>
       <h1 className="sr-only">帳號與家庭</h1>
-      <div className="grid gap-10 lg:grid-cols-2 lg:gap-12">
-        <ProfileCard />
-        <HouseholdCard />
-        <InvitationsCard />
-        <section data-tour="guide">
-          <SectionHeader eyebrow="Guide" title="使用導覽" />
-          <p className="mb-4 text-sm text-ink/75">再看一次各頁面的功能介紹。</p>
-          <Button variant="secondary" onClick={() => window.dispatchEvent(new Event('aoa:tour'))}>
-            打開使用導覽
-          </Button>
+      <div className="mx-auto max-w-2xl border-t hairline">
+        <Fold title="我的資料" summary={profile?.display_name ?? '名字、Email'}>
+          <ProfileCard />
+        </Fold>
+        <Fold title="我們的家" summary={`${household?.name ?? ''} · ${members.length} 人`}>
+          <HouseholdCard />
+        </Fold>
+        <Fold title="邀請另一半" summary={joined ? '兩個人都加入了' : '產生邀請碼，傳給對方'} tour="invite" defaultOpen={!joined}>
+          <InvitationsCard />
+        </Fold>
+        <Fold title="通知" summary="對方更新共同的東西時，這支手機會收到" tour="notify">
+          <NotificationsCard />
+        </Fold>
+        <Fold title="外觀" summary="字體大小、淺色或深色" tour="appearance">
+          <AppearanceCard />
+        </Fold>
+        <Fold title="首頁照片與經文" summary="首頁最上面的合照和經文" tour="home-hero">
+          <HomeHeroCard />
+        </Fold>
+        <Fold title="分類" summary="支出、待辦、採買、筆記、食譜的分類" tour="categories">
+          <CategoriesCard />
+        </Fold>
+        <Fold title="匯出與備份" summary={days === null ? '這台裝置還沒有備份過' : days === 0 ? '今天備份過' : `${days} 天前備份過`} warn={days === null || days > 30} tour="backup">
+          <ExportCard onDone={() => refresh((n) => n + 1)} />
+        </Fold>
+        <Fold title="從備份還原" summary="把缺少的資料補回來" tour="restore">
+          <RestoreCard />
+        </Fold>
+        <Fold title="帳號安全" summary="改密碼、登出">
+          <AccountCard />
+        </Fold>
+        <section data-tour="guide" className="border-b hairline">
+          <button type="button" onClick={() => window.dispatchEvent(new Event('aoa:tour'))} className="flex min-h-16 w-full items-center gap-3 py-3 text-left">
+            <span className="min-w-0 flex-1">
+              <span className="block text-[1rem] font-medium">使用導覽</span>
+              <span className="block text-xs text-ink/60">再看一次各頁面的功能介紹</span>
+            </span>
+            <Play className="size-4 shrink-0 text-ink/50" aria-hidden />
+          </button>
         </section>
-        <HomeHeroCard />
-        <NotificationsCard />
-        <AppearanceCard />
-        <CategoriesCard />
-        <ExportCard />
-        <RestoreCard />
-        <AccountCard />
+      </div>
+      <div className="mt-8">
         <OfflineStatus />
       </div>
     </div>

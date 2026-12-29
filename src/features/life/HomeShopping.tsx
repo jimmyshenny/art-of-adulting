@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { Check, ChevronRight, Plus } from 'lucide-react'
-import { Button, SectionHeader } from '../../components/ui'
+import { Button, SectionHeader, cx, hitArea } from '../../components/ui'
 import { useToast } from '../../components/Toast'
 import { useHousehold } from '../../context/HouseholdContext'
 import { toMessage } from '../../lib/errors'
@@ -8,7 +8,7 @@ import { SHOP_CATEGORIES, splitQuantity, type ShoppingItem } from '../../lib/lif
 import { useShopping } from './useLife'
 import { ShoppingEditModal } from './ShoppingEditModal'
 
-const SHOW = 8
+const SHOW = 5
 
 /** 首頁的購買清單：還沒買的東西、快速新增、打勾買好 */
 export function HomeShopping({ onOpenAll }: { onOpenAll: () => void }) {
@@ -82,7 +82,7 @@ export function HomeShopping({ onOpenAll }: { onOpenAll: () => void }) {
                 type="button"
                 onClick={() => void bought(i)}
                 aria-label={`買好「${i.name}」`}
-                className="grid size-6 shrink-0 place-items-center rounded-md border border-ink/30 hover:border-olive"
+                className={cx(hitArea, 'grid size-6 shrink-0 place-items-center rounded-md border border-ink/30 hover:border-olive')}
               >
                 <Check className="size-3.5 opacity-0" strokeWidth={3} />
               </button>

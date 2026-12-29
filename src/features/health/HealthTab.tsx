@@ -1,6 +1,6 @@
 import { useMemo, useState, type FormEvent, type ReactNode } from 'react'
 import { Check, ChevronDown, Lock, Pencil, Plus, Trash2, Users } from 'lucide-react'
-import { Badge, Button, ConfirmDialog, EmptyState, ErrorState, Field, LoadingBlock, Modal, Segmented, SelectField, TextArea, cx } from '../../components/ui'
+import { Badge, Button, ConfirmDialog, EmptyState, ErrorState, Field, LoadingBlock, Modal, SectionHeader, Segmented, SelectField, TextArea, cx } from '../../components/ui'
 import { useToast } from '../../components/Toast'
 import { useAuth } from '../../context/AuthContext'
 import { useHousehold } from '../../context/HouseholdContext'
@@ -179,13 +179,10 @@ const n = (v: string | boolean | undefined) => {
 
 /* ---------------- 小元件 ---------------- */
 
-function Section({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) {
+function Section({ eyebrow, title, action, children }: { eyebrow: string; title: string; action?: ReactNode; children: ReactNode }) {
   return (
     <section>
-      <div className="mb-2 flex items-center justify-between">
-        <h3 className="text-base font-semibold">{title}</h3>
-        {action}
-      </div>
+      <SectionHeader eyebrow={eyebrow} title={title} action={action} />
       {children}
     </section>
   )
@@ -263,7 +260,8 @@ export function HealthTab({ api }: { api: HealthApi }) {
 
       {/* 健康資料卡 */}
       <Section
-        title="🆘 健康資料卡"
+        eyebrow="Health card"
+        title="健康資料卡"
         action={
           mine ? (
             <Button variant="ghost" onClick={() => setForm({ kind: 'profile' })} className="min-h-9! px-3">
@@ -291,11 +289,11 @@ export function HealthTab({ api }: { api: HealthApi }) {
       </Section>
 
       {/* 用藥 */}
-      <Section title="💊 正在吃的藥" action={addBtn(() => setForm({ kind: 'med', item: null }))}>
+      <Section eyebrow="Medications" title="正在吃的藥" action={addBtn(() => setForm({ kind: 'med', item: null }))}>
         {activeMeds.length === 0 ? (
           <p className="py-2 text-sm text-ink/60">目前沒有。</p>
         ) : (
-          <ul className="divide-y divide-ink/10 border-y hairline">
+          <ul className="-mt-2 divide-y divide-ink/10 border-b hairline">
             {activeMeds.map((m) => (
               <li key={m.id}>
                 <button type="button" disabled={!mine} onClick={() => setForm({ kind: 'med', item: m })} className="block w-full py-2.5 text-left disabled:cursor-default">
@@ -332,11 +330,11 @@ export function HealthTab({ api }: { api: HealthApi }) {
       </Section>
 
       {/* 定期檢查與疫苗 */}
-      <Section title="📅 定期檢查與疫苗" action={addBtn(() => setForm({ kind: 'checkup', item: null }))}>
+      <Section eyebrow="Check-ups" title="定期檢查與疫苗" action={addBtn(() => setForm({ kind: 'checkup', item: null }))}>
         {checkups.length === 0 ? (
           <p className="py-2 text-sm text-ink/60">{mine ? '可以加上洗牙、眼科、年度健檢、疫苗，快到期時首頁會提醒。' : '目前沒有。'}</p>
         ) : (
-          <ul className="divide-y divide-ink/10 border-y hairline">
+          <ul className="-mt-2 divide-y divide-ink/10 border-b hairline">
             {checkups.map((c) => {
               const d = dueLabel(c.next_due, today)
               return (
@@ -366,11 +364,11 @@ export function HealthTab({ api }: { api: HealthApi }) {
       </Section>
 
       {/* 看診紀錄 */}
-      <Section title="🏥 看診紀錄" action={addBtn(() => setForm({ kind: 'visit', item: null }))}>
+      <Section eyebrow="Visits" title="看診紀錄" action={addBtn(() => setForm({ kind: 'visit', item: null }))}>
         {visits.length === 0 ? (
           <p className="py-2 text-sm text-ink/60">目前沒有。</p>
         ) : (
-          <ul className="divide-y divide-ink/10 border-y hairline">
+          <ul className="-mt-2 divide-y divide-ink/10 border-b hairline">
             {visits.map((v) => (
               <li key={v.id}>
                 <button type="button" onClick={() => openVisit(v)} className="block w-full py-2.5 text-left">

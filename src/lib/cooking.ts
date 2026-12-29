@@ -1,8 +1,9 @@
-// 料理模組：型別、常數、週次、食材合併、依預算和家裡食材排菜單（對應 supabase/phase3a_cooking.sql）
+// 料理模組：型別、常數、週次、依預算和家裡食材排菜單（對應 supabase/phase3a_cooking.sql）
 import type { CustomCategory, Visibility } from './types'
 import { labelOf } from './categoryLabels'
 import { addDaysISO, parseISODate, todayISO } from './dates'
 import type { FoodGroup } from './foodGroups'
+import { styleMatch, type Cuisine } from './flavor'
 
 export type RecipeCategory = 'breakfast' | 'lunch' | 'dinner' | 'soup' | 'side' | 'dessert' | 'meal_prep' | 'other' | CustomCategory
 export const RECIPE_CATEGORIES: { value: RecipeCategory; label: string }[] = [
@@ -75,6 +76,9 @@ export interface Recipe {
   wait_note: string | null
   /** 有沒有蛋白質、蔬菜、澱粉（phase16）；null＝從食材自動判斷 */
   food_groups: FoodGroup[] | null
+  /** 料理風格、偏不偏鹹（phase18）；null＝自動判斷 */
+  cuisine: Cuisine | null
+  is_salty: boolean | null
   updated_by: string | null
   created_at: string
   updated_at: string
@@ -132,17 +136,12 @@ export interface MealPlanItem {
 }
 export const MEAL_COLUMNS = 'id, household_id, owner_id, plan_date, meal, recipe_id, custom_title, servings, notes'
 
-/* ---------------- 週次 ---------------- */
+/* ---------------- 日期 ---------------- */
 
-/** 該週星期一 */
-export function weekStart(iso: string = todayISO()): string {
-  const d = parseISODate(iso)
-  const dow = (d.getDay() + 6) % 7 // 一=0
-  return addDaysISO(iso, -dow)
-}
+/** 從 start 開始的 7 天 */
 export const weekDays = (start: string) => Array.from({ length: 7 }, (_, i) => addDaysISO(start, i))
 
-/* ---------------- 份量與食材合併 ---------------- */
+/* ---------------- 時間與份量 ---------------- */
 
 /** 分鐘 → 「45 分鐘」「3 小時」「3 小時 15 分」 */
 export function fmtMinutes(m: number): string {
@@ -157,31 +156,12 @@ export function fmtQty(q: number | null, unit: string | null): string {
   return `${n}${unit ? ` ${unit}` : ''}`
 }
 
-export interface GroceryLine {
-  key: string
-  name: string
-  quantity: number | null
-  unit: string | null
-  extra: string[] // 無法相加的份量
-  from: string[] // 來自哪些菜
-}
-
-/** 把多道菜的食材合併：同名同單位的數量相加 */
-export function mergeIngredients(parts: { recipeTitle: string; scale: number; ingredients: Ingredient[] }[]): GroceryLine[] {
-  const map = new Map<string, GroceryLine>()
-  for (const p of parts) {
-    for (const ing of p.ingredients) {
-      const name = ing.name.trim()
-      const unit = ing.unit?.trim() || null
-      const key = `${name.toLowerCase()}|${unit ?? ''}`
-      const line = map.get(key) ?? { key, name, quantity: null, unit, extra: [], from: [] }
-      if (ing.quantity !== null) line.quantity = (line.quantity ?? 0) + ing.quantity * p.scale
-      if (!line.from.includes(p.recipeTitle)) line.from.push(p.recipeTitle)
-      map.set(key, line)
-    }
-  }
-  return [...map.values()].sort((a, b) => a.name.localeCompare(b.name, 'zh-Hant'))
-}
+/** 準備＋烹調，還沒填就是 0 */
+export const totalMinutes = (r: Recipe) => (r.prep_minutes ?? 0) + (r.cook_minutes ?? 0)
+/** 要前一晚就開始準備（冰一晚、冰兩次…） */
+export const isOvernight = (r: Recipe) => /晚|夜|兩次|凝固/.test(r.wait_note ?? '')
+/** 要提早好幾個小時準備（冰一晚、醃 3 小時…），需要前一天提醒 */
+export const needsAhead = (r: Recipe) => isOvernight(r) || /小時/.test(r.wait_note ?? '')
 
 /* ---------------- 依預算排菜單 ---------------- */
 
@@ -214,15 +194,25 @@ const isMain = (meal: Meal, r: Recipe) =>
 /** 菜單上排在正餐後面的菜 */
 export const isSideDish = (r: Recipe) => isSide(r) && !has(r, 'dinner')
 
+/** 風格和鹹淡，看不出來時的預設：都能搭、不鹹 */
+const PLAIN = { cuisine: 'any' as Cuisine, salty: false }
+
 /** 每道菜換算成 servings 人份的花費 */
 export const costFor = (r: Recipe, servings: number) => ((r.est_cost ?? 0) * servings) / r.servings
 
-const MAX_REPEAT = 2 // 同一道菜一週最多幾次
+const MAX_REPEAT = 2 // 同一道正餐一週最多幾次
+const MAX_SIDE_REPEAT = 3 // 配菜可以多排幾次：同一道青菜配不同主菜，吃起來不一樣，菜也不會剩
+const maxRepeat = (r: Recipe) => (isSideDish(r) ? MAX_SIDE_REPEAT : MAX_REPEAT)
+const SHARE_BONUS = 2 // 跟別道菜用到同樣食材的加分，少買幾樣、也比較不會剩
+export const QUICK_MINUTES = 60 // 平日的菜，一道最多幾分鐘
+const isWeekday = (iso: string) => [1, 2, 3, 4, 5].includes(parseISODate(iso).getDay())
 
 /**
  * 從食譜庫挑菜填滿空位，總花費不超過預算。早餐一道；午餐、晚餐一道正餐＋一道配菜（withSides）。
- * 優先：用得到家裡食材（還沒用過的最優先）、兩人評分高、這週還沒排過、跟前後一天不重複；同一道菜一週最多兩次。
- * 配菜會先補正餐缺的（沒有蔬菜就先找有青菜的）。
+ * 優先：用得到家裡食材（還沒用過的最優先）、兩人評分高、這週還沒排過、跟前後一天不重複；同一道正餐一週最多兩次。
+ * 平日先排 1 小時內的菜（quickWeekdays），真的沒有才放寬；要冰一晚的不排在今天。
+ * 會多挑食材跟別道菜一樣的（同一顆洋蔥換道菜用），少買幾樣。
+ * 配菜會先補正餐缺的（沒有蔬菜就先找有青菜的），風格跟正餐一致、不會兩道都偏鹹；同一道配菜可以重複。
  * 沒有要排配菜時，只有「還沒用到的家裡食材」用得到的配菜會加進來。
  */
 export function planByBudget(
@@ -232,26 +222,30 @@ export function planByBudget(
   budget: number,
   servings: number,
   alreadyPlanned: { date: string; recipe_id: string | null }[],
-  opts: { pantry?: PantryPlan; withSides?: boolean; groupsOf?: (id: string) => Set<FoodGroup> } = {},
+  opts: { pantry?: PantryPlan; withSides?: boolean; groupsOf?: (id: string) => Set<FoodGroup>; foodsOf?: (id: string) => string[]; flavorOf?: (id: string) => { cuisine: Cuisine; salty: boolean }; quickWeekdays?: boolean } = {},
 ): { proposals: PlanProposal[]; total: number; unfilled: PlanSlot[]; noSide: number } {
-  const { pantry = { items: [], usedBy: new Map<string, string[]>() }, withSides = true, groupsOf = () => new Set<FoodGroup>() } = opts
+  const { pantry = { items: [], usedBy: new Map<string, string[]>() }, withSides = true, groupsOf = () => new Set<FoodGroup>(), foodsOf = () => [], flavorOf = () => PLAIN, quickWeekdays = true } = opts
   const usable = recipes.filter((r) => r.visibility === 'shared' && r.est_cost !== null && r.est_cost > 0)
   const used = new Map<string, number>()
   const byDate = new Map<string, Set<string>>()
   const usesOf = (id: string) => pantry.usedBy.get(id) ?? []
   const covered = new Set<string>()
+  /** 這次菜單已經會買的主要食材 */
+  const buying = new Set<string>()
   const today = todayISO()
   for (const a of alreadyPlanned) {
     if (!a.recipe_id) continue
     used.set(a.recipe_id, (used.get(a.recipe_id) ?? 0) + 1)
     byDate.set(a.date, (byDate.get(a.date) ?? new Set()).add(a.recipe_id))
-    if (a.date >= today) usesOf(a.recipe_id).forEach((x) => covered.add(x))
+    if (a.date < today) continue
+    usesOf(a.recipe_id).forEach((x) => covered.add(x))
+    foodsOf(a.recipe_id).forEach((x) => buying.add(x))
   }
   let remaining = budget
   const proposals: PlanProposal[] = []
   const unfilled: PlanSlot[] = []
 
-  /** 排 n 道最少要多少錢（同一道最多排兩次） */
+  /** 排 n 道最少要多少錢 */
   const cheapest = (list: Recipe[], n: number) =>
     list
       .flatMap((r) => Array<number>(MAX_REPEAT).fill(costFor(r, servings)))
@@ -272,18 +266,27 @@ export function planByBudget(
   }
 
   /** 這一天能排的菜，分數最高的那道 */
-  const best = (date: string, limit: number, ok: (r: Recipe) => boolean, need: FoodGroup[] = []) => {
+  const best = (date: string, limit: number, ok: (r: Recipe) => boolean, need: FoodGroup[] = [], main?: Recipe) => {
     const near = [-1, 0, 1].flatMap((d) => [...(byDate.get(addDaysISO(date, d)) ?? [])])
-    return usable
+    const sameDay = byDate.get(date)
+    const flavor = main && flavorOf(main.id)
+    const list = usable
       .filter(ok)
-      .filter((r) => (used.get(r.id) ?? 0) < MAX_REPEAT && !near.includes(r.id))
+      .filter((r) => (used.get(r.id) ?? 0) < maxRepeat(r) && !(isSideDish(r) ? sameDay?.has(r.id) : near.includes(r.id)) && !(date <= today && isOvernight(r)))
       .map((r) => {
         const home = usesOf(r.id).reduce((t, x) => t + (covered.has(x) ? 0.5 : 10), 0)
         const fills = need.filter((g) => groupsOf(r.id).has(g)).length * 6
-        return { r, cost: costFor(r, servings), score: home + fills + (avgRating(r.id) ?? 3.5) - (used.get(r.id) ?? 0) * 1.5 + Math.random() * 0.8 }
+        // 看「要另外買的有幾樣」，不是看共用幾樣，不然材料很多的菜會一直被選到；同一道正餐再排一次不加分
+        const foods = foodsOf(r.id)
+        const shared = foods.length && (isSideDish(r) || !used.get(r.id)) ? (foods.filter((x) => buying.has(x)).length / foods.length) * SHARE_BONUS : 0
+        // 配菜要搭這餐的正餐：風格一致、不要兩道都偏鹹
+        const f = flavorOf(r.id)
+        const match = flavor ? styleMatch(flavor.cuisine, f.cuisine) - (flavor.salty && f.salty ? 8 : 0) : 0
+        return { r, cost: costFor(r, servings), score: home + fills + shared + match + (avgRating(r.id) ?? 3.5) - (used.get(r.id) ?? 0) * 1.5 + Math.random() * 0.8 }
       })
       .filter((c) => c.cost <= limit)
-      .sort((a, b) => b.score - a.score)[0]
+      .sort((a, b) => b.score - a.score)
+    return (quickWeekdays && isWeekday(date) && list.find((c) => totalMinutes(c.r) <= QUICK_MINUTES)) || list[0]
   }
   const take = (slot: PlanSlot, pick: { r: Recipe; cost: number }, side: boolean) => {
     proposals.push({ ...slot, recipe: pick.r, cost: pick.cost, uses: usesOf(pick.r.id), ...(side ? { side } : {}) })
@@ -291,6 +294,7 @@ export function planByBudget(
     used.set(pick.r.id, (used.get(pick.r.id) ?? 0) + 1)
     byDate.set(slot.date, (byDate.get(slot.date) ?? new Set<string>()).add(pick.r.id))
     usesOf(pick.r.id).forEach((x) => covered.add(x))
+    foodsOf(pick.r.id).forEach((x) => buying.add(x))
   }
 
   // 先排每一餐的主角，替後面幾餐和配菜留預算；留不起的時候先顧主角
@@ -314,7 +318,7 @@ export function planByBudget(
   mains.forEach((m, idx) => {
     const slot = { date: m.date, meal: m.meal }
     const ok = (r: Recipe) => isSide(r) && (withSides || usesOf(r.id).some((x) => !covered.has(x)))
-    const pick = best(slot.date, remaining - (withSides ? sidesLater(mains.length - idx - 1) : 0), ok, missing(m)) ?? best(slot.date, remaining, ok, missing(m))
+    const pick = best(slot.date, remaining - (withSides ? sidesLater(mains.length - idx - 1) : 0), ok, missing(m), m.recipe) ?? best(slot.date, remaining, ok, missing(m), m.recipe)
     if (pick) take(slot, pick, true)
     else if (withSides) noSide++
   })

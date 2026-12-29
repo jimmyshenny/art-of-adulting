@@ -28,12 +28,13 @@ export function useRecipes(householdId: string | undefined) {
   const [multiCatReady, setMultiCatReady] = useState(true)
   const [waitReady, setWaitReady] = useState(true)
   const [groupsReady, setGroupsReady] = useState(true)
+  const [styleReady, setStyleReady] = useState(true)
 
   const load = useCallback(async () => {
     if (!householdId) return
     const query = (cols: string) => supabase.from('recipes').select(cols).eq('household_id', householdId).order('title')
     // 比較新的欄位：資料庫還沒有的話就拿掉再讀一次
-    let newer = ['tools', 'extra_categories', 'wait_note', 'food_groups']
+    let newer = ['tools', 'extra_categories', 'wait_note', 'food_groups', 'cuisine', 'is_salty']
     let rRes = await query([RECIPE_COLUMNS, ...newer].join(', '))
     while (rRes.error && newer.some((c) => rRes.error!.message.includes(c))) {
       const msg = rRes.error.message
@@ -44,6 +45,7 @@ export function useRecipes(householdId: string | undefined) {
     setMultiCatReady(newer.includes('extra_categories'))
     setWaitReady(newer.includes('wait_note'))
     setGroupsReady(newer.includes('food_groups'))
+    setStyleReady(newer.includes('cuisine') && newer.includes('is_salty'))
     if (rRes.error) {
       setError(toMessage(rRes.error))
       setLoading(false)
@@ -51,7 +53,7 @@ export function useRecipes(householdId: string | undefined) {
     }
     const list = ((rRes.data ?? []) as unknown as Recipe[]).map((r) => {
       const [first, ...rest] = recipeCategories(r)
-      return { ...r, tools: r.tools ?? [], wait_note: r.wait_note ?? null, food_groups: r.food_groups ?? null, category: first as Recipe['category'], extra_categories: rest }
+      return { ...r, tools: r.tools ?? [], wait_note: r.wait_note ?? null, food_groups: r.food_groups ?? null, cuisine: r.cuisine ?? null, is_salty: r.is_salty ?? null, category: first as Recipe['category'], extra_categories: rest }
     })
     const ids = list.map((r) => r.id)
     const raRes = ids.length
@@ -87,6 +89,10 @@ export function useRecipes(householdId: string | undefined) {
       if (!multiCatReady) delete patch.extra_categories
       if (!waitReady) delete patch.wait_note
       if (!groupsReady) delete patch.food_groups
+      if (!styleReady) {
+        delete patch.cuisine
+        delete patch.is_salty
+      }
       if (rid) {
         if (!isOwner) delete patch.visibility
         const { error } = await supabase.from('recipes').update(patch).eq('id', rid)
@@ -115,7 +121,7 @@ export function useRecipes(householdId: string | undefined) {
       await load()
       return rid!
     },
-    [householdId, load, toolsReady, multiCatReady, waitReady, groupsReady],
+    [householdId, load, toolsReady, multiCatReady, waitReady, groupsReady, styleReady],
   )
 
   const remove = useCallback(
@@ -139,7 +145,7 @@ export function useRecipes(householdId: string | undefined) {
     [ratings, load],
   )
 
-  return { recipes, ratings, loading, error, toolsReady, multiCatReady, waitReady, groupsReady, reload: load, avgRating, save, remove, rate }
+  return { recipes, ratings, loading, error, toolsReady, multiCatReady, waitReady, groupsReady, styleReady, reload: load, avgRating, save, remove, rate }
 }
 
 export type RecipesApi = ReturnType<typeof useRecipes>
@@ -178,7 +184,30 @@ export async function addCookingLog(recipeId: string, cookedOn: string, adjust: 
   if (error) throw error
 }
 
-/** 某一週的菜單 */
+/** 每道食譜的食材名稱（搜尋用）；食譜有改就重新讀 */
+export function useIngredientNames(recipes: Recipe[], enabled: boolean): Map<string, string[]> {
+  const [names, setNames] = useState<Map<string, string[]>>(new Map())
+  const key = enabled ? recipes.map((r) => `${r.id}${r.updated_at}`).join() : ''
+  useEffect(() => {
+    if (!key) return
+    let on = true
+    fetchIngredientsFor(recipes.map((r) => r.id))
+      .then((ings) => {
+        if (!on) return
+        const m = new Map<string, string[]>()
+        for (const g of ings) m.set(g.recipe_id!, [...(m.get(g.recipe_id!) ?? []), g.name])
+        setNames(m)
+      })
+      .catch(() => undefined) // 讀不到就只搜尋菜名
+    return () => {
+      on = false
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key])
+  return names
+}
+
+/** 從 start 開始 7 天的菜單 */
 export function useMealPlan(householdId: string | undefined, start: string) {
   const [items, setItems] = useState<MealPlanItem[]>([])
   const [loading, setLoading] = useState(true)

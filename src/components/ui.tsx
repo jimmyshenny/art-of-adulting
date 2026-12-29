@@ -1,6 +1,9 @@
 import { useEffect, useId, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from 'react'
 import { AlertCircle, Loader2, X } from 'lucide-react'
 
+/** 小小的勾選圈，實際可以點的範圍放大到約 44px */
+export const hitArea = "relative before:absolute before:-inset-2.5 before:content-['']"
+
 export function cx(...c: (string | false | null | undefined)[]): string {
   return c.filter(Boolean).join(' ')
 }

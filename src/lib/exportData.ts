@@ -28,6 +28,7 @@ const HOUSEHOLD_TABLES = [
   'budgets',
   'shopping_items',
   'household_notes',
+  'household_info',
   'recipes',
   'meal_plan_items',
   'insurance_policies',

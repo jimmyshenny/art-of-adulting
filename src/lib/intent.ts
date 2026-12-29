@@ -30,3 +30,11 @@ export function takeTabIntent<T extends string>(view: string, allowed: readonly 
     return null
   }
 }
+
+/** 打開某一區設定並捲過去 */
+export function openSetting(tour: string) {
+  window.setTimeout(() => {
+    window.dispatchEvent(new CustomEvent('aoa:open-setting', { detail: tour }))
+    window.setTimeout(() => document.querySelector(`[data-tour="${tour}"]`)?.scrollIntoView({ block: 'start' }), 60)
+  }, 80)
+}

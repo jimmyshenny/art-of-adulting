@@ -8,6 +8,7 @@ import { toMessage } from '../../lib/errors'
 import { allItems } from '../../lib/categories'
 import { COMMON_TOOLS, DIFFICULTIES, HEATS, MAX_RECIPE_CATEGORIES, MAX_TOOLS, recipeCategories, type Difficulty, type Heat, type Recipe, type RecipeCategory } from '../../lib/cooking'
 import { FOOD_GROUPS, recipeFoodGroups, type FoodGroup } from '../../lib/foodGroups'
+import { CUISINES, cuisineOf, isSalty, type Cuisine } from '../../lib/flavor'
 import type { Visibility } from '../../lib/types'
 import { fetchRecipeDetail, type RecipesApi } from './useCooking'
 
@@ -64,6 +65,8 @@ export function RecipeForm({ open, recipe, api, onClose, onSaved }: { open: bool
   const [newTool, setNewTool] = useState('')
   /** null＝從食材自動判斷 */
   const [groups, setGroups] = useState<FoodGroup[] | null>(null)
+  const [cuisine, setCuisine] = useState<Cuisine | null>(null)
+  const [salty, setSalty] = useState<boolean | null>(null)
   const [loadingDetail, setLoadingDetail] = useState(false)
   const [saving, setSaving] = useState(false)
   const [err, setErr] = useState<string | null>(null)
@@ -87,6 +90,8 @@ export function RecipeForm({ open, recipe, api, onClose, onSaved }: { open: bool
     setUrl(recipe?.source_url ?? '')
     setTools(recipe?.tools ?? [])
     setGroups(recipe?.food_groups ?? null)
+    setCuisine(recipe?.cuisine ?? null)
+    setSalty(recipe?.is_salty ?? null)
     setNewTool('')
     setIngs([emptyIng()])
     setSteps([emptyStep()])
@@ -125,6 +130,11 @@ export function RecipeForm({ open, recipe, api, onClose, onSaved }: { open: bool
 
   const shownGroups = recipeFoodGroups({ title, food_groups: groups }, ings.map((g) => g.name))
   const toggleGroup = (g: FoodGroup) => setGroups(FOOD_GROUPS.map((x) => x.value).filter((x) => (x === g ? !shownGroups.has(x) : shownGroups.has(x))))
+
+  const like = { title, servings: Number(servings) || 2, cuisine, is_salty: salty }
+  const sideOnly = !cats.includes('dinner') && (cats.includes('side') || cats.includes('soup'))
+  const shownCuisine = cuisineOf(like, ings.map((g) => g.name), sideOnly)
+  const shownSalty = isSalty(like, ings.map((g) => ({ name: g.name, quantity: g.quantity.trim() ? Number(g.quantity) || null : null, unit: g.unit })))
 
   const isOwner = !recipe || recipe.owner_id === user?.id
 
@@ -175,6 +185,8 @@ export function RecipeForm({ open, recipe, api, onClose, onSaved }: { open: bool
           source_url: url.trim() || null,
           tools: toolList,
           food_groups: groups,
+          cuisine,
+          is_salty: salty,
         },
         ingredients,
         stepList,
@@ -361,6 +373,42 @@ export function RecipeForm({ open, recipe, api, onClose, onSaved }: { open: bool
                     </>
                   ) : (
                     '會從食材自動判斷，不對的話點一下就能改。排菜單時會用來看每餐有沒有吃到。'
+                  )}
+                </p>
+              </div>
+            )}
+
+            {/* 風格和鹹淡：排菜單時搭配菜用 */}
+            {api.styleReady && (
+              <div>
+                <p className="mb-2 text-sm font-medium text-ink/80">風格和口味</p>
+                <div className="flex flex-wrap gap-1.5" role="group" aria-label="料理風格">
+                  {CUISINES.map(({ value, label }) => (
+                    <button
+                      key={value}
+                      type="button"
+                      onClick={() => setCuisine(value)}
+                      aria-pressed={shownCuisine === value}
+                      className={cx('min-h-9 rounded-full border px-3.5 text-[0.8125rem]', shownCuisine === value ? 'border-olive bg-olive text-cream' : 'border-ink/15 bg-paper text-ink/75')}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+                <label className="mt-1.5 flex min-h-10 w-fit cursor-pointer items-center gap-2">
+                  <input type="checkbox" className="size-4 accent-olive" checked={shownSalty} onChange={(e) => setSalty(e.target.checked)} />
+                  <span className="text-sm">偏鹹（醬油、滷、醬燒）</span>
+                </label>
+                <p className="text-xs text-ink/65">
+                  {cuisine !== null || salty !== null ? (
+                    <>
+                      這是自己選的。
+                      <button type="button" onClick={() => (setCuisine(null), setSalty(null))} className="text-olive underline underline-offset-2">
+                        改回自動判斷
+                      </button>
+                    </>
+                  ) : (
+                    '會自動判斷，不對的話點一下就能改。排菜單時，配菜會挑風格一樣的，而且一餐只排一道偏鹹的。'
                   )}
                 </p>
               </div>

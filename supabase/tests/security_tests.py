@@ -528,6 +528,43 @@ if has16 == "1":
     code, _, err = run("select count(*) from public.nutrition_targets", None, "anon")
     check("191i. 沒登入讀不到", code != 0 and "permission denied" in err, err)
 
+# ---------- Phase 17 ----------
+code, has17, _ = run("select count(*) from information_schema.tables where table_schema='public' and table_name='household_info'", None, None)
+if has17 == "1":
+    print("\n== Phase 17 家庭重要資訊 ==")
+    HI = "public.household_info (household_id, kind, title, start_date, end_date)"
+    _, HA, hierr = run(f"insert into {HI} values ('{HID}','appliance','客廳冷氣','2026-07-01','2029-06-30') returning id", S)
+    check("200. 可以新增家電保固", len(HA) == 36, hierr)
+    expect_value("200b. 建立的人自動帶入", f"select owner_id from public.household_info where id='{HA}'", S, S)
+    expect_value("200c. 另一半看得到", f"select title from public.household_info where id='{HA}'", J, "客廳冷氣")
+    run(f"update public.household_info set phone='0800-000-000' where id='{HA}'", J)
+    expect_value("200d. 另一半可以改", f"select phone || ':' || (updated_by='{J}') from public.household_info where id='{HA}'", S, "0800-000-000:true")
+    expect_value("200e. 別人家看不到", "select count(*) from public.household_info", X, 0)
+    run(f"update public.household_info set title='駭客' where id='{HA}'", X)
+    run(f"delete from public.household_info where id='{HA}'", X)
+    expect_value("200f. 別人家改不到、刪不掉", f"select title from public.household_info where id='{HA}'", S, "客廳冷氣")
+    expect_error("200g. 不能新增到別人家", f"insert into {HI} values ('{HID}','contact','假的',null,null)", X, "row-level security")
+    expect_error("200h. 不能假冒別人新增", f"insert into public.household_info (household_id, owner_id, kind, title) values ('{HID}','{J}','contact','房東')", S, "permission denied")
+    expect_error("200i. 不能改擁有者", f"update public.household_info set owner_id='{J}' where id='{HA}'", S, "permission denied")
+    expect_error("200j. 不能改種類", f"update public.household_info set kind='contact' where id='{HA}'", S, "permission denied")
+    expect_error("200k. 保固到期日不能早於購買日", f"update public.household_info set end_date='2026-01-01' where id='{HA}'", S, "check constraint")
+    expect_error("200l. 重要日期一定要有日期", f"insert into {HI} values ('{HID}','date','租約到期',null,null)", S, "check constraint")
+    code, _, err = run("select count(*) from public.household_info", None, "anon")
+    check("200m. 沒登入讀不到", code != 0 and "permission denied" in err, err)
+    run(f"delete from public.household_info where id='{HA}'", J)
+    expect_value("200n. 另一半可以刪除", f"select count(*) from public.household_info where id='{HA}'", S, 0)
+
+# ---------- Phase 18 ----------
+code, has18, _ = run("select count(*) from information_schema.columns where table_name='recipes' and column_name='is_salty'", None, None)
+if has18 == "1":
+    print("\n== Phase 18 料理風格 ==")
+    _, RS, rserr = run(f"insert into public.recipes (household_id, title, visibility, cuisine, is_salty) values ('{HID}','風格測試','personal','jp',true) returning id", S)
+    check("210. 可以自己改風格和鹹淡", len(RS) == 36, rserr)
+    run(f"update public.recipes set cuisine='zh', is_salty=false where id='{RS}'", J)
+    expect_value("210b. 別人不能改個人食譜的風格", f"select cuisine || ':' || is_salty from public.recipes where id='{RS}'", S, "jp:true")
+    expect_error("210c. 不能亂填風格", f"update public.recipes set cuisine='hacker' where id='{RS}'", S, "check constraint")
+    run(f"delete from public.recipes where id='{RS}'", S)
+
 passed = sum(1 for _, ok in results if ok)
 print(f"\n{passed}/{len(results)} PASS")
 sys.exit(0 if passed == len(results) else 1)

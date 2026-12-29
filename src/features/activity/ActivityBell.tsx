@@ -5,7 +5,7 @@ import { Avatar, cx } from '../../components/ui'
 import type { View } from '../../components/Layout'
 import { useAuth } from '../../context/AuthContext'
 import { useHousehold } from '../../context/HouseholdContext'
-import { setTabIntent } from '../../lib/intent'
+import { openSetting, setTabIntent } from '../../lib/intent'
 import { activityTarget, describe, timeAgo, useActivity, type Activity } from './useActivity'
 
 /** 小鈴鐺：對方動了共同資料時出現紅點，點開看最近的動態 */
@@ -47,7 +47,7 @@ export function ActivityBell({ onNavigate, className }: { onNavigate: (v: View) 
     if (a.action !== 'delete' && a.action !== 'unshare') {
       onNavigate(t.view)
       // 公告：帶到設定頁的通知區塊
-      if (a.entity === 'notice') window.setTimeout(() => document.querySelector('[data-tour="notify"]')?.scrollIntoView({ block: 'start' }), 80)
+      if (a.entity === 'notice') openSetting('notify')
     }
   }
 

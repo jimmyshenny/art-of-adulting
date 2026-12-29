@@ -1,3 +1,5 @@
+import { useEffect, useState } from 'react'
+
 const WEEKDAYS = ['日', '一', '二', '三', '四', '五', '六']
 
 const pad = (n: number) => String(n).padStart(2, '0')
@@ -5,6 +7,21 @@ const pad = (n: number) => String(n).padStart(2, '0')
 /** 裝置當地日期 YYYY-MM-DD */
 export function todayISO(d: Date = new Date()): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+}
+
+/** 和 todayISO 一樣，但 App 一直開著、跨過午夜再打開時會自動更新 */
+export function useToday(): string {
+  const [t, setT] = useState(() => todayISO())
+  useEffect(() => {
+    const update = () => setT(todayISO())
+    document.addEventListener('visibilitychange', update)
+    window.addEventListener('focus', update)
+    return () => {
+      document.removeEventListener('visibilitychange', update)
+      window.removeEventListener('focus', update)
+    }
+  }, [])
+  return t
 }
 
 export function parseISODate(iso: string): Date {

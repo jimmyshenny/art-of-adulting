@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Check, ChevronDown, Lock, Pin, Plus, Trash2, Users, X } from 'lucide-react'
-import { Badge, Button, ConfirmDialog, EmptyState, ErrorState, LoadingBlock, Segmented, cx } from '../components/ui'
+import { Badge, Button, ConfirmDialog, EmptyState, ErrorState, LoadingBlock, Segmented, cx, hitArea } from '../components/ui'
 import { useToast } from '../components/Toast'
 import { useHousehold } from '../context/HouseholdContext'
 import { toMessage } from '../lib/errors'
@@ -12,10 +12,11 @@ import { useNotes, useShopping } from '../features/life/useLife'
 import { ShoppingEditModal } from '../features/life/ShoppingEditModal'
 import { onIntent, takeTabIntent } from '../lib/intent'
 import { NoteForm } from '../features/life/NoteForm'
+import { InfoTab } from '../features/life/InfoTab'
 import { TaskSection } from '../features/tasks/TaskList'
 import { useTasks } from '../features/tasks/useTasks'
 
-type Tab = 'shopping' | 'tasks' | 'notes'
+type Tab = 'shopping' | 'tasks' | 'notes' | 'info'
 
 /* ---------------- 採買清單 ---------------- */
 
@@ -95,6 +96,7 @@ function ShoppingSection({ focus }: { focus: number }) {
         onClick={() => void toggle(i)}
         aria-label={i.is_bought ? `把「${i.name}」改回還沒買` : `買好「${i.name}」`}
         className={cx(
+          hitArea,
           'grid size-6 shrink-0 place-items-center rounded-md border transition-colors',
           i.is_bought ? 'border-olive bg-olive text-cream' : 'border-ink/30 hover:border-olive',
         )}
@@ -307,7 +309,7 @@ function TasksTab() {
 }
 
 export function LifePage() {
-  const [first] = useState(() => ({ life: takeLifeIntent(), tab: takeTabIntent<Tab>('life', ['shopping', 'tasks', 'notes']) }))
+  const [first] = useState(() => ({ life: takeLifeIntent(), tab: takeTabIntent<Tab>('life', ['shopping', 'tasks', 'notes', 'info']) }))
   const [tab, setTab] = useState<Tab>(first.tab ?? (first.life === 'note' ? 'notes' : 'shopping'))
   const [focusShop, setFocusShop] = useState(first.life === 'grocery' ? 1 : 0)
   const [newNote, setNewNote] = useState(first.life === 'note' ? 1 : 0)
@@ -320,7 +322,7 @@ export function LifePage() {
     () =>
       onIntent('life', () => {
         const life = takeLifeIntent()
-        const t = takeTabIntent<Tab>('life', ['shopping', 'tasks', 'notes'])
+        const t = takeTabIntent<Tab>('life', ['shopping', 'tasks', 'notes', 'info'])
         if (t) setTab(t)
         if (life === 'grocery') {
           setTab('shopping')
@@ -337,7 +339,7 @@ export function LifePage() {
   return (
     <div>
       <h1 className="sr-only">共同生活</h1>
-      <div className="mb-6">
+      <div className="-mx-5 mb-6 overflow-x-auto px-5 sm:mx-0 sm:px-0">
         <Segmented<Tab>
           label="生活"
           value={tab}
@@ -346,6 +348,7 @@ export function LifePage() {
             { value: 'shopping', label: '採買清單' },
             { value: 'tasks', label: '家庭任務' },
             { value: 'notes', label: '筆記' },
+            { value: 'info', label: '重要資訊' },
           ]}
         />
       </div>
@@ -364,7 +367,11 @@ export function LifePage() {
           <NotesSection openNew={newNote} />
         </div>
       )}
-      <p className="mt-10 text-xs text-ink/55">家庭重要資訊（聯絡人、重要日期、家電保固）會在之後的階段加入。</p>
+      {seen.has('info') && (
+        <div hidden={tab !== 'info'}>
+          <InfoTab />
+        </div>
+      )}
     </div>
   )
 }

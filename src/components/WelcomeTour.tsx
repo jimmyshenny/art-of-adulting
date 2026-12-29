@@ -66,7 +66,7 @@ function buildSteps(me: string, partner: string | undefined, householdName: stri
         </div>
       ),
     },
-    { view: 'home', target: '[data-tour="nav-home"]', title: '首頁', body: '每天打開先看這裡：待辦、接下來兩週要繳的費用、紀念日倒數、本月預算和目標。' },
+    { view: 'home', target: '[data-tour="nav-home"]', title: '首頁', body: '每天打開先看這裡：今日料理、待辦、購買清單、接下來要繳的帳單和回診，還有紀念日倒數。' },
     {
       view: 'home',
       target: '[aria-label="快速新增待辦"]',
@@ -91,13 +91,13 @@ function buildSteps(me: string, partner: string | undefined, householdName: stri
       body: '每個月都要繳的放這裡。快到期會出現在首頁；勾「自動扣款」的，到期會自動記帳。',
       example: '手機費 499 · 每月 15 號 · 自動扣款',
     },
-    { view: 'life', target: '[role="radiogroup"][aria-label="生活"]', title: '生活', body: '三個分頁：採買清單、家庭任務（家務待辦，可以設重複、指定負責人）、筆記（要討論的事、計畫、決定）。' },
+    { view: 'life', target: '[role="radiogroup"][aria-label="生活"]', title: '生活', body: '四個分頁：採買清單、家庭任務（家務待辦，可以設重複、指定負責人）、筆記，還有重要資訊（家電保固、聯絡人、到期日）。' },
     { view: 'life', target: '[aria-label="新增採買項目"]', title: '採買清單', body: '輸入要買的東西，誰去買都可以，買好就打勾。', example: '牛奶 x2' },
     {
       view: 'cooking',
       target: '[data-tour="meal-plan"]',
       title: '依預算排菜單',
-      body: '先在「食譜庫」存幾道會煮的菜，再輸入這週的預算，就會自動排菜單。也可以填家裡有的食材，會先把它們用掉。缺的食材可以一鍵加進採買清單。',
+      body: '先在「食譜庫」存幾道會煮的菜，再輸入預算、選排幾天，就會自動排菜單，配菜會挑風格搭、不會太鹹的。也可以填家裡有的食材，會先把它們用掉。缺的食材可以一鍵加進採買清單。',
       example: '這週食物預算 3,000',
     },
     {

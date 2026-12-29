@@ -1,5 +1,6 @@
 // 家裡有的食材：記在這支手機、比對食譜食材名稱（「蔥」＝「青蔥」、「豬肉」包含「五花肉」…）
 import { addDaysISO, todayISO } from './dates'
+import { isStaple } from './grocery'
 
 const KEY = 'aoa.pantry'
 export const MAX_PANTRY = 30
@@ -125,6 +126,14 @@ export function pantryMatches(item: string, ingredient: string): boolean {
     const inKind = (s: Set<string>) => [...s].some((n) => !(kind === '豬肉' && /^[牛雞羊]/.test(n)) && subs.some((x) => ends(n, x)))
     return (a.has(kind) && inKind(b)) || (b.has(kind) && inKind(a)) || (kind === '菇' && ((b.has('鮮菇') && inKind(a)) || (a.has('鮮菇') && inKind(b))))
   })
+}
+
+/** 搜尋食譜：菜名符合，或用得到這樣食材。回傳用到的食材；不符合回傳 null */
+export function searchRecipe(q: string, title: string, ingredients: string[]): string[] | null {
+  const k = q.trim()
+  if (!k || title.includes(k)) return []
+  const hit = ingredients.filter((n) => pantryMatches(k, n) || (n.includes(k) && !isStaple(n)))
+  return hit.length ? [...new Set(hit)] : null
 }
 
 /** 還沒填食材的食譜，改看菜名（「鮭魚」→ 鮭魚炊飯） */

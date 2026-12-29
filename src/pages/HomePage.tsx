@@ -9,12 +9,14 @@ import { supabase } from '../lib/supabase'
 import { setTabIntent } from '../lib/intent'
 import { ANNIVERSARY_COLUMNS, sortUpcoming, type Anniversary, type Upcoming } from '../lib/memories'
 import { useEffect, useMemo, useState } from 'react'
-import { CalendarClock, ChevronRight, HeartPulse, CookingPot, NotebookPen, Plus, Receipt, ShoppingBasket, Sprout, Wallet } from 'lucide-react'
-import { SectionHeader, cx } from '../components/ui'
+import { CalendarClock, ChevronRight, HeartPulse, NotebookPen, Receipt, Timer, Wallet } from 'lucide-react'
+import { Button, SectionHeader, cx } from '../components/ui'
 import type { View } from '../components/Layout'
 import { useHousehold } from '../context/HouseholdContext'
 import { useAuth } from '../context/AuthContext'
-import { addDaysISO, formatLong, formatShort, relativeDue, todayISO } from '../lib/dates'
+import { addDaysISO, formatLong, formatShort, relativeDue, useToday } from '../lib/dates'
+import { infoDueSoon } from '../lib/householdInfo'
+import { useHouseholdInfo } from '../features/life/InfoTab'
 import { TaskSection } from '../features/tasks/TaskList'
 import { useTasks } from '../features/tasks/useTasks'
 import { useFinance } from '../features/finance/useFinance'
@@ -22,7 +24,7 @@ import { ExpenseForm } from '../features/finance/ExpenseForm'
 import { money, thisMonth } from '../lib/finance'
 import { setLifeIntent } from '../lib/life'
 import { lastExport } from '../lib/exportData'
-import { MEALS, weekStart } from '../lib/cooking'
+import { MEALS, fmtMinutes, isSideDish, needsAhead, totalMinutes, type MealPlanItem } from '../lib/cooking'
 import { useMealPlan, useRecipes } from '../features/cooking/useCooking'
 
 /** 首頁紀念日倒數：前 30 天開始顯示 */
@@ -51,7 +53,8 @@ export function HomePage({ setView }: { setView: (v: View) => void }) {
   const { user } = useAuth()
   const api = useTasks(household?.id)
   const fin = useFinance(household?.id, thisMonth())
-  const mealPlan = useMealPlan(household?.id, weekStart())
+  const today = useToday()
+  const mealPlan = useMealPlan(household?.id, today)
   const recipes = useRecipes(household?.id)
   const soon = useSoonAnniversaries(household?.id)
   const heroApi = useHomeHero(household?.id)
@@ -70,22 +73,12 @@ export function HomePage({ setView }: { setView: (v: View) => void }) {
   )
   const [formOpen, setFormOpen] = useState(false)
   const [expenseOpen, setExpenseOpen] = useState(false)
-  const now = new Date()
-  const today = todayISO(now)
+  const [allUpcoming, setAllUpcoming] = useState(false)
+  const info = useHouseholdInfo(household?.id)
 
-  // 接下來兩週：待辦 + 固定支出
+  // 接下來：帳單、回診、定期檢查、快到期的東西（待辦上面已經有了，不重複列）
   const upcoming = useMemo(() => {
     const until = addDaysISO(today, 14)
-    const tasks = api.open
-      .filter((t) => (t.due_date && t.due_date <= until) || (t.remind_on && t.remind_on >= today && t.remind_on <= until))
-      .map((t) => ({
-        id: `t-${t.id}`,
-        date: (t.due_date ?? t.remind_on)!,
-        title: t.title,
-        sub: `${t.due_date ? '截止' : '提醒'}${t.visibility === 'personal' ? ' · 只有我' : ''}`,
-        overdue: t.due_date !== null && t.due_date < today,
-        bill: false,
-      }))
     const bills = fin.fixed
       .filter((f) => f.is_active && f.next_due <= until)
       .map((f) => ({
@@ -94,9 +87,11 @@ export function HomePage({ setView }: { setView: (v: View) => void }) {
         title: f.name,
         sub: `${money(f.amount)}${f.auto_pay ? ' · 自動扣款' : ' · 要繳費'}${f.visibility === 'personal' ? ' · 只有我' : ''}`,
         overdue: f.next_due < today,
-        bill: true,
+        go: () => setView('finances'),
+        icon: Receipt,
       }))
     // 健康：回診日、定期檢查到期（自己的，加上對方共同的）
+    const openHealth = () => (setTabIntent('insurance', 'health'), setView('insurance'))
     const who = (id: string) => (id === user?.id ? '' : `${nameOf(id)} · `)
     const revisits = health.visits
       .filter((v) => v.next_visit && v.next_visit >= today && v.next_visit <= until)
@@ -106,8 +101,8 @@ export function HomePage({ setView }: { setView: (v: View) => void }) {
         title: `回診：${v.reason}`,
         sub: `${who(v.owner_id)}${[v.clinic, v.department].filter(Boolean).join(' ') || '看診'}`,
         overdue: false,
-        bill: false,
-        health: true,
+        go: openHealth,
+        icon: HeartPulse,
       }))
     const checks = health.checkups
       .filter((c) => c.next_due && c.next_due <= until)
@@ -117,38 +112,49 @@ export function HomePage({ setView }: { setView: (v: View) => void }) {
         title: c.title,
         sub: `${who(c.owner_id)}定期檢查`,
         overdue: c.next_due! < today,
-        bill: false,
-        health: true,
+        go: openHealth,
+        icon: HeartPulse,
       }))
-    return [...tasks, ...bills, ...revisits, ...checks].sort((a, b) => a.date.localeCompare(b.date)).slice(0, 8)
-  }, [api.open, fin.fixed, health.visits, health.checkups, today, user?.id, nameOf])
+    const expiring = info.items.filter(infoDueSoon).map((i) => ({
+      id: `i-${i.id}`,
+      date: i.end_date!,
+      title: i.title,
+      sub: i.kind === 'appliance' ? '保固到期' : '重要日期',
+      overdue: i.end_date! < today,
+      go: () => (setTabIntent('life', 'info'), setView('life')),
+      icon: CalendarClock,
+    }))
+    return [...bills, ...revisits, ...checks, ...expiring].sort((a, b) => a.date.localeCompare(b.date))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fin.fixed, health.visits, health.checkups, info.items, today, user?.id, nameOf])
 
   // 超過 30 天沒備份（或用了一個月還沒備份過）就提醒
   const last = lastExport()
   const since = last ?? household?.created_at ?? null
   const needBackup = since ? Date.now() - new Date(since).getTime() > 30 * 86400000 : false
 
+  const recipeOf = (m: MealPlanItem) => recipes.recipes.find((r) => r.id === m.recipe_id)
   const mealOrder = { breakfast: 0, lunch: 1, dinner: 2 } as const
-  const todayMeals = mealPlan.items.filter((m) => m.plan_date === today).sort((a, b) => mealOrder[a.meal] - mealOrder[b.meal])
+  const sideLast = (m: MealPlanItem) => {
+    const r = recipeOf(m)
+    return Number(!!r && isSideDish(r))
+  }
+  const todayMeals = mealPlan.items.filter((m) => m.plan_date === today).sort((a, b) => mealOrder[a.meal] - mealOrder[b.meal] || sideLast(a) - sideLast(b))
+  // 明天要煮、今天就要先準備的（冰一晚、醃好幾個小時…）
+  const tomorrow = addDaysISO(today, 1)
+  const prepTonight = mealPlan.items.filter((m) => m.plan_date === tomorrow).flatMap((m) => {
+    const r = recipeOf(m)
+    return r && needsAhead(r) ? [{ id: m.id, meal: MEALS.find((x) => x.value === m.meal)?.label ?? '', r }] : []
+  })
 
   const sharedSpent = fin.expenses.filter((e) => e.visibility === 'shared').reduce((t, e) => t + e.amount, 0)
   const sharedBudget = fin.budgets.find((b) => b.visibility === 'shared' && b.category === null)
 
-  const quick = [
-    { label: 'Add Task', zh: '新增待辦', icon: Plus, onClick: () => setFormOpen(true) },
-    { label: 'Add Expense', zh: '記一筆支出', icon: Wallet, onClick: () => setExpenseOpen(true) },
-    { label: 'Add Grocery', zh: '加入採買', icon: ShoppingBasket, onClick: () => (setLifeIntent('grocery'), setView('life')) },
-    { label: 'Add Meal', zh: '安排料理', icon: CookingPot, onClick: () => setView('cooking') },
-    { label: 'Add Note', zh: '寫筆記', icon: NotebookPen, onClick: () => (setLifeIntent('note'), setView('life')) },
-  ]
-
-
   return (
     <div className="space-y-10">
-      <p className="eyebrow mb-4">{formatLong(now)} · Today</p>
-      {/* 今日數字：一進來先看到 */}
+      <p className="eyebrow mb-4">{formatLong()} · Today</p>
       {needBackup && (
-        <button type="button" onClick={() => setView('settings')} className="flex w-full items-center justify-between rounded-xl border border-clay/30 bg-clay/5 px-4 py-3 text-left text-sm text-clay">
+        <button type="button" onClick={() => (setTabIntent('settings', 'backup'), setView('settings'))} className="flex w-full items-center justify-between rounded-xl border border-clay/30 bg-clay/5 px-4 py-3 text-left text-sm text-clay">
           <span>{last ? '已經超過一個月沒有備份資料了' : '還沒有備份過資料'}，花 10 秒下載一份吧</span>
           <ChevronRight className="size-4 shrink-0" />
         </button>
@@ -161,38 +167,79 @@ export function HomePage({ setView }: { setView: (v: View) => void }) {
         onOpenMemories={() => (setTabIntent('grow', 'memories'), setView('grow'))}
       />
 
+      {/* 今日料理 */}
+      <section aria-label="今日料理">
+        <button type="button" onClick={() => setView('cooking')} className="block w-full rounded-xl border border-ink/10 bg-paper px-4 py-3.5 text-left">
+          <div className="flex items-center justify-between">
+            <p className="eyebrow">Today’s meals · 今日料理</p>
+            <ChevronRight className="size-4 text-ink/55" />
+          </div>
+          {todayMeals.length === 0 ? (
+            <p className="mt-1.5 text-sm text-ink/65">今天還沒排菜，去排一下 →</p>
+          ) : (
+            <ul className="mt-2 space-y-1">
+              {todayMeals.map((m, n) => {
+                const r = recipeOf(m)
+                const time = r ? [totalMinutes(r) ? fmtMinutes(totalMinutes(r)) : '', r.wait_note ?? ''].filter(Boolean).join('＋') : ''
+                return (
+                  <li key={m.id} className="flex gap-3 text-[0.9375rem]">
+                    <span className="w-8 shrink-0 text-xs leading-6 text-ink/65">{todayMeals[n - 1]?.meal === m.meal ? '' : MEALS.find((x) => x.value === m.meal)?.label}</span>
+                    <span className="min-w-0 flex-1">{r?.title ?? m.custom_title}</span>
+                    {time && <span className="shrink-0 text-xs leading-6 text-ink/60">{time}</span>}
+                  </li>
+                )
+              })}
+            </ul>
+          )}
+          {prepTonight.length > 0 && (
+            <div className="mt-3 space-y-1 border-t hairline pt-2.5">
+              {prepTonight.map((p) => (
+                <p key={p.id} className="flex gap-1.5 text-sm text-ink/80">
+                  <Timer className="mt-0.5 size-4 shrink-0 text-olive" aria-hidden />
+                  <span>
+                    今天先準備：明天{p.meal}的<span className="font-medium">{p.r.title}</span>（{p.r.wait_note}）
+                  </span>
+                </p>
+              ))}
+            </div>
+          )}
+        </button>
+        <div className="mt-2.5 grid grid-cols-2 gap-2.5">
+          <Button variant="secondary" onClick={() => setExpenseOpen(true)}>
+            <Wallet className="size-4" /> 記一筆支出
+          </Button>
+          <Button variant="secondary" onClick={() => (setLifeIntent('note'), setView('life'))}>
+            <NotebookPen className="size-4" /> 寫筆記
+          </Button>
+        </div>
+      </section>
 
       <div className="grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] lg:gap-12">
         <div className="min-w-0 space-y-10">
           {/* 待辦清單 */}
-          <TaskSection api={api} formOpen={formOpen} setFormOpen={setFormOpen} />
+          <TaskSection api={api} formOpen={formOpen} setFormOpen={setFormOpen} limit={5} onMore={() => (setTabIntent('life', 'tasks'), setView('life'))} />
           {/* 購買清單 */}
           <HomeShopping onOpenAll={() => (setTabIntent('life', 'shopping'), setView('life'))} />
         </div>
 
         <div className="min-w-0 space-y-10">
-          {/* 接下來兩週 */}
-          <section aria-label="接下來兩週">
-            <SectionHeader eyebrow="Upcoming" title="接下來兩週" />
+          {/* 接下來：帳單、回診看兩週內，保固和重要日期看 30 天內 */}
+          <section aria-label="接下來">
+            <SectionHeader eyebrow="Upcoming" title="接下來" />
             {upcoming.length === 0 ? (
-              <p className="py-2 text-sm text-ink/65">兩週內沒有到期或提醒的事項。</p>
+              <p className="text-sm text-ink/65">最近沒有要繳的帳單、回診或到期的東西。</p>
             ) : (
               <ol>
-                {upcoming.map((u) => (
+                {upcoming.slice(0, allUpcoming ? undefined : 5).map((u) => (
                   <li key={u.id} className="flex gap-4 border-b hairline py-3 last:border-b-0">
                     <div className="w-16 shrink-0">
                       <p className={cx('font-sans font-semibold tabular-nums text-xl leading-none', u.overdue && 'text-clay')}>{formatShort(u.date).split('（')[0]}</p>
                       <p className="mt-1 text-[0.6875rem] text-ink/60">{relativeDue(u.date)}</p>
                     </div>
-                    <button
-                      type="button"
-                      disabled={!u.bill && !('health' in u)}
-                      onClick={() => ('health' in u ? (setTabIntent('insurance', 'health'), setView('insurance')) : setView('finances'))}
-                      className="min-w-0 text-left disabled:cursor-default"
-                    >
+                    <button type="button" onClick={u.go} className="min-w-0 flex-1 text-left">
                       <p className="truncate text-[0.9375rem]">{u.title}</p>
                       <p className="mt-0.5 flex items-center gap-1 text-xs text-ink/65">
-                        {'health' in u ? <HeartPulse className="size-3" aria-hidden /> : u.bill ? <Receipt className="size-3" aria-hidden /> : <CalendarClock className="size-3" aria-hidden />}
+                        <u.icon className="size-3" aria-hidden />
                         {u.sub}
                       </p>
                     </button>
@@ -200,27 +247,11 @@ export function HomePage({ setView }: { setView: (v: View) => void }) {
                 ))}
               </ol>
             )}
-          </section>
-
-          {/* 快速新增 */}
-          <section aria-label="快速新增">
-            <SectionHeader eyebrow="Quick actions" title="快速新增" />
-            <div className="-mx-5 flex gap-2 overflow-x-auto px-5 pb-1 sm:mx-0 sm:flex-wrap sm:px-0">
-              {quick.map(({ label, zh, icon: Icon, onClick }) => (
-                <button
-                  key={label}
-                  type="button"
-                  onClick={onClick}
-                  className="flex min-w-[104px] shrink-0 flex-col items-start gap-3 rounded-xl border border-olive/50 bg-paper px-3.5 py-3 text-left transition-colors hover:border-olive"
-                >
-                  <Icon className="size-5 text-olive" aria-hidden />
-                  <span>
-                    <span className="block text-[0.9375rem] font-medium leading-tight">{zh}</span>
-                    <span className="mt-0.5 block font-serif text-[0.8125rem] italic">{label}</span>
-                  </span>
-                </button>
-              ))}
-            </div>
+            {upcoming.length > 5 && !allUpcoming && (
+              <button type="button" onClick={() => setAllUpcoming(true)} className="mt-1 inline-flex min-h-10 items-center text-sm text-olive">
+                還有 {upcoming.length - 5} 件，全部顯示
+              </button>
+            )}
           </section>
 
           {/* 本月預算 */}
@@ -247,28 +278,6 @@ export function HomePage({ setView }: { setView: (v: View) => void }) {
             </button>
           </section>
 
-          {/* 今日料理 */}
-          <section aria-label="今日料理">
-            <button type="button" onClick={() => setView('cooking')} className="block w-full border-b hairline pb-4 text-left">
-              <div className="flex items-center justify-between">
-                <p className="eyebrow">Today’s meals · 今日料理</p>
-                <ChevronRight className="size-4 text-ink/55" />
-              </div>
-              {todayMeals.length === 0 ? (
-                <p className="mt-1.5 text-sm text-ink/65">今天還沒排菜，去排一下 →</p>
-              ) : (
-                <ul className="mt-1.5 space-y-1">
-                  {todayMeals.map((m) => (
-                    <li key={m.id} className="flex gap-3 text-[0.9375rem]">
-                      <span className="w-9 shrink-0 text-xs leading-6 text-ink/65">{MEALS.find((x) => x.value === m.meal)?.label}</span>
-                      <span>{recipes.recipes.find((r) => r.id === m.recipe_id)?.title ?? m.custom_title}</span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </button>
-          </section>
-
           {/* 我們的目標 */}
           {homeGoals.length > 0 && (
             <section aria-label="我們的目標">
@@ -288,16 +297,6 @@ export function HomePage({ setView }: { setView: (v: View) => void }) {
               </ul>
             </section>
           )}
-
-          {/* 一起成長 */}
-          <section aria-label="一起成長">
-            <button type="button" onClick={() => setView('grow')} className="flex w-full items-center gap-3 border-b hairline pb-4 text-left">
-              <Sprout className="size-4 text-wood" aria-hidden />
-              <span className="text-[0.9375rem]">一起成長</span>
-              <span className="font-serif text-sm italic text-olive/80">Grow Together</span>
-              <ChevronRight className="ml-auto size-4 text-ink/55" />
-            </button>
-          </section>
         </div>
       </div>
       <ExpenseForm

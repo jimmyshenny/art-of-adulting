@@ -5,7 +5,7 @@ import { NOTE_COLUMNS, SHOP_COLUMNS, type Note, type NoteCategory, type ShopCate
 import type { Visibility } from '../../lib/types'
 
 /** 即時同步的通用小工具 */
-function useRealtime(table: string, householdId: string | undefined, onChange: () => void) {
+export function useRealtime(table: string, householdId: string | undefined, onChange: () => void) {
   const timer = useRef<number | undefined>(undefined)
   useEffect(() => {
     if (!householdId) return

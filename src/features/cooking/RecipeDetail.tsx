@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Clock, CookingPot, Flame, Lightbulb, Pencil, Star } from 'lucide-react'
+import { Clock, CookingPot, Flame, Lightbulb, Pencil, Search, Star } from 'lucide-react'
 import { Button, ErrorState, Field, LoadingBlock, Modal, cx } from '../../components/ui'
 import { useToast } from '../../components/Toast'
 import { useAuth } from '../../context/AuthContext'
@@ -8,7 +8,8 @@ import { toMessage } from '../../lib/errors'
 import { formatShort, todayISO } from '../../lib/dates'
 import { money } from '../../lib/finance'
 import { FOOD_GROUPS, recipeFoodGroups } from '../../lib/foodGroups'
-import { DIFFICULTIES, HEATS, fmtMinutes, fmtQty, recipeCategoryLabel, type CookingLog, type Ingredient, type Recipe, type Step } from '../../lib/cooking'
+import { cuisineLabel, cuisineOf, isSalty } from '../../lib/flavor'
+import { DIFFICULTIES, HEATS, fmtMinutes, fmtQty, isSideDish, recipeCategories, recipeCategoryLabel, type CookingLog, type Ingredient, type Recipe, type Step } from '../../lib/cooking'
 import { addCookingLog, fetchRecipeDetail, type RecipesApi } from './useCooking'
 
 function Stars({ value, onChange, label }: { value: number; onChange?: (n: number) => void; label: string }) {
@@ -88,6 +89,10 @@ export function RecipeDetail({ recipe, api, onClose, onEdit }: { recipe: Recipe 
 
   const groups = detail ? recipeFoodGroups(recipe, detail.ingredients.map((g) => g.name)) : null
   const groupText = groups ? FOOD_GROUPS.filter((g) => groups.has(g.value)).map((g) => g.label).join('、') : ''
+  // 甜點和早餐不用配菜，不顯示風格
+  const forMeal = recipeCategories(recipe).some((c) => c === 'dinner' || c === 'side' || c === 'soup')
+  const cuisine = detail && forMeal ? cuisineOf(recipe, detail.ingredients.map((g) => g.name), isSideDish(recipe)) : null
+  const styleText = cuisine ? [cuisine === 'any' ? '什麼風格都能搭' : cuisineLabel(cuisine), isSalty(recipe, detail!.ingredients) ? '偏鹹' : ''].filter(Boolean).join('・') : ''
   const minutes = (recipe.prep_minutes ?? 0) + (recipe.cook_minutes ?? 0)
 
   return (
@@ -128,6 +133,7 @@ export function RecipeDetail({ recipe, api, onClose, onEdit }: { recipe: Recipe 
             </p>
           )}
           {groupText && <p className="w-full text-[0.8125rem] text-ink/65">吃得到：{groupText}</p>}
+          {styleText && <p className="w-full text-[0.8125rem] text-ink/65">風格：{styleText}</p>}
         </div>
 
         {err ? (
@@ -207,10 +213,22 @@ export function RecipeDetail({ recipe, api, onClose, onEdit }: { recipe: Recipe 
               </section>
             )}
             {recipe.notes && <p className="whitespace-pre-line text-sm text-ink/72">{recipe.notes}</p>}
-            {recipe.source_url && (
+            {recipe.source_url ? (
               <a href={recipe.source_url} target="_blank" rel="noopener noreferrer" className="block truncate text-sm text-olive underline-offset-2 hover:underline">
                 參考來源
               </a>
+            ) : (
+              <div className="text-sm">
+                <a
+                  href={`https://www.youtube.com/results?search_query=${encodeURIComponent(`${recipe.title} 做法`)}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-ink/15 bg-paper px-4 text-olive"
+                >
+                  <Search className="size-4" aria-hidden /> 找做法影片
+                </a>
+                <p className="mt-1.5 text-xs text-ink/60">到 YouTube 搜尋。看到喜歡的，把網址貼到「編輯」的「參考來源網址」就會存起來。</p>
+              </div>
             )}
 
             <section>

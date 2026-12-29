@@ -1,6 +1,6 @@
 import { useMemo, useState, type FormEvent } from 'react'
 import { Archive, Check, Lock, PartyPopper, Pencil, Plus, RotateCcw, Trash2, Users, X } from 'lucide-react'
-import { Badge, Button, ConfirmDialog, EmptyState, ErrorState, Field, LoadingBlock, Modal, Segmented, TextArea, cx } from '../../components/ui'
+import { Badge, Button, ConfirmDialog, EmptyState, ErrorState, Field, LoadingBlock, Modal, Segmented, TextArea, cx, hitArea } from '../../components/ui'
 import { useToast } from '../../components/Toast'
 import { useAuth } from '../../context/AuthContext'
 import { useHousehold } from '../../context/HouseholdContext'
@@ -324,7 +324,7 @@ function GoalDetail({ goal, api, onClose, onEdit, onRecord }: { goal: Goal | nul
                     <button
                       type="button"
                       onClick={() => void act(() => api.toggleStep(s))}
-                      className={cx('grid size-7 shrink-0 place-items-center rounded-md border', s.is_done ? 'border-olive bg-olive text-cream' : 'border-ink/30')}
+                      className={cx(hitArea, 'grid size-7 shrink-0 place-items-center rounded-md border', s.is_done ? 'border-olive bg-olive text-cream' : 'border-ink/30')}
                       aria-label={s.is_done ? `取消完成「${s.title}」` : `完成「${s.title}」`}
                     >
                       {s.is_done && <Check className="size-4" />}

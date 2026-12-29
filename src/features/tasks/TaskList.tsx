@@ -1,6 +1,6 @@
 import { useMemo, useState, type FormEvent } from 'react'
 import { Check, ChevronDown, Lock, Plus, Repeat, SlidersHorizontal, Users } from 'lucide-react'
-import { Badge, Button, EmptyState, ErrorState, LoadingBlock, Segmented, SectionHeader, cx } from '../../components/ui'
+import { Badge, Button, EmptyState, ErrorState, LoadingBlock, Segmented, SectionHeader, cx, hitArea } from '../../components/ui'
 import { useToast } from '../../components/Toast'
 import { useHousehold } from '../../context/HouseholdContext'
 import { toMessage } from '../../lib/errors'
@@ -38,6 +38,7 @@ function TaskRow({ task, api, onOpen }: { task: Task; api: TasksApi; onOpen: (t:
         disabled={busy}
         aria-label={task.is_done ? `把「${task.title}」改回未完成` : `完成「${task.title}」`}
         className={cx(
+          hitArea,
           'mt-0.5 grid size-6 shrink-0 place-items-center rounded-full border transition-colors',
           task.is_done ? 'border-olive bg-olive text-cream' : 'border-ink/30 hover:border-olive hover:bg-olive/10',
           busy && 'opacity-50',
@@ -90,12 +91,17 @@ export function TaskSection({
   formOpen,
   setFormOpen,
   withCategories = false,
+  limit,
+  onMore,
 }: {
   api: TasksApi
   formOpen: boolean
   setFormOpen: (v: boolean) => void
   /** 生活頁：顯示分類篩選 */
   withCategories?: boolean
+  /** 首頁：最多顯示幾件，其他的到「家庭任務」看 */
+  limit?: number
+  onMore?: () => void
 }) {
   const { household } = useHousehold()
   const toast = useToast()
@@ -221,13 +227,18 @@ export function TaskSection({
         />
       ) : (
         <ul>
-          {openList.map((t) => (
+          {openList.slice(0, limit).map((t) => (
             <TaskRow key={t.id} task={t} api={api} onOpen={setEditing} />
           ))}
         </ul>
       )}
+      {limit && openList.length > limit && (
+        <button type="button" onClick={onMore} className="mt-1 inline-flex min-h-10 items-center text-sm text-olive">
+          還有 {openList.length - limit} 件，看全部 →
+        </button>
+      )}
 
-      {doneList.length > 0 && (
+      {!limit && doneList.length > 0 && (
         <div className="mt-4">
           <button
             type="button"
