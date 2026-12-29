@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Clock, Flame, Lightbulb, Pencil, Star } from 'lucide-react'
+import { Clock, CookingPot, Flame, Lightbulb, Pencil, Star } from 'lucide-react'
 import { Button, ErrorState, Field, LoadingBlock, Modal, cx } from '../../components/ui'
 import { useToast } from '../../components/Toast'
 import { useAuth } from '../../context/AuthContext'
@@ -90,6 +90,18 @@ export function RecipeDetail({ recipe, api, onClose, onEdit }: { recipe: Recipe 
   return (
     <Modal open={!!recipe} onClose={onClose} eyebrow={`${recipeCategoryLabel(recipe.category)} · ${DIFFICULTIES.find((d) => d.value === recipe.difficulty)?.label}`} title={recipe.title}>
       <div className="space-y-7">
+        {recipe.tools.length > 0 && (
+          <div className="mb-4 flex items-start gap-2">
+            <CookingPot className="mt-1.5 size-4 shrink-0 text-ink/60" aria-hidden />
+            <ul aria-label="使用器具" className="flex flex-wrap gap-1.5">
+              {recipe.tools.map((t) => (
+                <li key={t} className="rounded-full border border-ink/15 bg-paper px-2.5 py-1 text-[0.8125rem] text-ink/80">
+                  {t}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-ink/75">
           <span>{recipe.servings} 人份</span>
           {minutes > 0 && (

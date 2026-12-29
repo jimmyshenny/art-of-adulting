@@ -39,7 +39,7 @@ const SPECS: Spec[] = [
   { table: 'household_tasks', label: '待辦', cols: ['visibility', 'title', 'notes', 'assignee_id', 'due_date', 'remind_on', 'priority', 'is_done', 'category', 'repeat', 'repeat_days'], key: ['visibility', 'title', 'due_date', 'is_done'], userCols: ['assignee_id'] },
   { table: 'shopping_items', label: '採買', cols: ['name', 'category', 'quantity', 'notes', 'is_bought'], key: ['name', 'quantity', 'is_bought'] },
   { table: 'household_notes', label: '筆記', cols: ['visibility', 'title', 'body', 'category', 'pinned'], key: ['visibility', 'title', 'body'] },
-  { table: 'recipes', label: '食譜', cols: ['visibility', 'title', 'category', 'difficulty', 'prep_minutes', 'cook_minutes', 'servings', 'est_cost', 'tips', 'notes', 'source_url'], key: ['visibility', 'title'], mapIds: true },
+  { table: 'recipes', label: '食譜', cols: ['visibility', 'title', 'category', 'difficulty', 'prep_minutes', 'cook_minutes', 'servings', 'est_cost', 'tips', 'notes', 'source_url', 'tools'], key: ['visibility', 'title'], mapIds: true },
   { table: 'meal_plan_items', label: '菜單', cols: ['plan_date', 'meal', 'recipe_id', 'custom_title', 'servings', 'notes'], key: ['plan_date', 'meal', 'recipe_id', 'custom_title'], fk: { recipe_id: 'recipes' } },
   { table: 'qualities', label: '特質', cols: ['title', 'en_title', 'intro', 'scriptures', 'examples', 'questions', 'practice', 'position'], key: ['title'], mapIds: true },
   { table: 'study_resources', label: '研讀資料', cols: ['quality_id', 'kind', 'title', 'url', 'source', 'note'], key: ['title', 'url'], fk: { quality_id: 'qualities' } },

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { ChevronLeft, ChevronRight, Clock, Plus, Search, ShoppingBasket, Sparkles, Star, X } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Clock, CookingPot, Plus, Search, ShoppingBasket, Sparkles, Star, X } from 'lucide-react'
 import { Button, EmptyState, ErrorState, Field, LoadingBlock, Modal, Segmented, cx } from '../components/ui'
 import { useToast } from '../components/Toast'
 import { useHousehold } from '../context/HouseholdContext'
@@ -537,6 +537,12 @@ function RecipeLibrary({ api }: { api: RecipesApi }) {
                 <button type="button" onClick={() => setViewing(r)} className="block h-full w-full rounded-xl border border-ink/10 bg-paper p-4 text-left hover:border-olive/40">
                   <p className="text-xs text-ink/65">{recipeCategoryLabel(r.category)}</p>
                   <p className="mt-0.5 text-[1.0625rem] font-medium">{r.title}</p>
+                  {r.tools.length > 0 && (
+                    <p className="mt-1 flex gap-1 text-[0.8125rem] text-ink/75">
+                      <CookingPot className="mt-0.5 size-3.5 shrink-0" aria-label="使用器具" />
+                      <span>{r.tools.join('、')}</span>
+                    </p>
+                  )}
                   <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink/70">
                     {avg !== null && (
                       <span className="inline-flex items-center gap-0.5">

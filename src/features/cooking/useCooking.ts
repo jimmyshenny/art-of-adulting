@@ -22,16 +22,23 @@ export function useRecipes(householdId: string | undefined) {
   const [ratings, setRatings] = useState<Rating[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  /** phase13 跑過了沒（食譜有沒有「使用器具」欄位） */
+  const [toolsReady, setToolsReady] = useState(true)
 
   const load = useCallback(async () => {
     if (!householdId) return
-    const rRes = await supabase.from('recipes').select(RECIPE_COLUMNS).eq('household_id', householdId).order('title')
+    const query = (cols: string) => supabase.from('recipes').select(cols).eq('household_id', householdId).order('title')
+    let rRes = await query(`${RECIPE_COLUMNS}, tools`)
+    // 還沒跑 phase13：沒有 tools 欄位，改用舊的欄位讀
+    const noTools = !!rRes.error && /tools/.test(rRes.error.message)
+    if (noTools) rRes = await query(RECIPE_COLUMNS)
+    setToolsReady(!noTools)
     if (rRes.error) {
       setError(toMessage(rRes.error))
       setLoading(false)
       return
     }
-    const list = (rRes.data ?? []) as Recipe[]
+    const list = ((rRes.data ?? []) as unknown as Recipe[]).map((r) => ({ ...r, tools: r.tools ?? [] }))
     const ids = list.map((r) => r.id)
     const raRes = ids.length
       ? await supabase.from('recipe_ratings').select('recipe_id, user_id, rating, comment, updated_at').in('recipe_id', ids)
@@ -61,8 +68,9 @@ export function useRecipes(householdId: string | undefined) {
   const save = useCallback(
     async (id: string | null, input: RecipeInput, ingredients: Ingredient[], steps: Step[], isOwner: boolean) => {
       let rid = id
+      const patch: Partial<RecipeInput> = { ...input }
+      if (!toolsReady) delete patch.tools
       if (rid) {
-        const patch: Partial<RecipeInput> = { ...input }
         if (!isOwner) delete patch.visibility
         const { error } = await supabase.from('recipes').update(patch).eq('id', rid)
         if (error) throw error
@@ -71,7 +79,7 @@ export function useRecipes(householdId: string | undefined) {
         const d2 = await supabase.from('recipe_steps').delete().eq('recipe_id', rid)
         if (d2.error) throw d2.error
       } else {
-        const { data, error } = await supabase.from('recipes').insert({ ...input, household_id: householdId }).select('id').single()
+        const { data, error } = await supabase.from('recipes').insert({ ...patch, household_id: householdId }).select('id').single()
         if (error) throw error
         rid = (data as { id: string }).id
       }
@@ -90,7 +98,7 @@ export function useRecipes(householdId: string | undefined) {
       await load()
       return rid!
     },
-    [householdId, load],
+    [householdId, load, toolsReady],
   )
 
   const remove = useCallback(
@@ -114,7 +122,7 @@ export function useRecipes(householdId: string | undefined) {
     [ratings, load],
   )
 
-  return { recipes, ratings, loading, error, reload: load, avgRating, save, remove, rate }
+  return { recipes, ratings, loading, error, toolsReady, reload: load, avgRating, save, remove, rate }
 }
 
 export type RecipesApi = ReturnType<typeof useRecipes>

@@ -463,6 +463,18 @@ if has12b == "1":
     run(f"delete from public.health_checkups where id='{CK}'", S)
     expect_value("150c. 刪除定期檢查時紀錄保留", f"select count(*) from public.health_visits where id='{VR}' and checkup_id is null", S, 1)
 
+# ---------- Phase 13 ----------
+code, has13, _ = run("select count(*) from information_schema.columns where table_name='recipes' and column_name='tools'", None, None)
+if has13 == "1":
+    print("\n== Phase 13 食譜器具 ==")
+    _, RT, rterr = run(f"insert into public.recipes (household_id, title, visibility, tools) values ('{HID}','器具測試','personal',array['平底鍋','氣炸鍋']) returning id", S)
+    check("160. 可以幫食譜填使用器具", len(RT) == 36, rterr)
+    expect_value("160b. 別人看不到個人食譜的器具", f"select count(*) from public.recipes where id='{RT}'", J, 0)
+    run(f"update public.recipes set tools=array['駭客'] where id='{RT}'", J)
+    expect_value("160c. 別人不能改個人食譜的器具", f"select array_to_string(tools, ',') from public.recipes where id='{RT}'", S, "平底鍋,氣炸鍋")
+    expect_error("160d. 器具數量有上限", f"update public.recipes set tools=array_fill('鍋'::text, array[13]) where id='{RT}'", S, "check constraint")
+    run(f"delete from public.recipes where id='{RT}'", S)
+
 passed = sum(1 for _, ok in results if ok)
 print(f"\n{passed}/{len(results)} PASS")
 sys.exit(0 if passed == len(results) else 1)

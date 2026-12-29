@@ -51,12 +51,18 @@ export interface Recipe {
   tips: string | null
   notes: string | null
   source_url: string | null
+  /** 使用器具（phase13） */
+  tools: string[]
   updated_by: string | null
   created_at: string
   updated_at: string
 }
 export const RECIPE_COLUMNS =
   'id, household_id, owner_id, visibility, title, category, difficulty, prep_minutes, cook_minutes, servings, est_cost, tips, notes, source_url, updated_by, created_at, updated_at'
+
+/** 常用器具：編輯食譜時可以直接點選，也可以自己加 */
+export const COMMON_TOOLS = ['平底鍋', '炒鍋', '湯鍋', '燉鍋', '鍋蓋', '電鍋', '氣炸鍋', '烤箱', '微波爐', '6 吋烤模', '電動打蛋器', '均質機', '調理機', '濾網']
+export const MAX_TOOLS = 12
 
 export interface Ingredient {
   id?: string

@@ -1,12 +1,12 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { ArrowDown, ArrowUp, Lock, Plus, Trash2, Users, X } from 'lucide-react'
-import { Button, ConfirmDialog, Field, LoadingBlock, Modal, Segmented, SelectField, TextArea } from '../../components/ui'
+import { Button, ConfirmDialog, Field, LoadingBlock, Modal, Segmented, SelectField, TextArea, cx } from '../../components/ui'
 import { useToast } from '../../components/Toast'
 import { useAuth } from '../../context/AuthContext'
 import { useHousehold } from '../../context/HouseholdContext'
 import { toMessage } from '../../lib/errors'
 import { optionsWith } from '../../lib/categories'
-import { DIFFICULTIES, HEATS, type Difficulty, type Heat, type Recipe, type RecipeCategory } from '../../lib/cooking'
+import { COMMON_TOOLS, DIFFICULTIES, HEATS, MAX_TOOLS, type Difficulty, type Heat, type Recipe, type RecipeCategory } from '../../lib/cooking'
 import type { Visibility } from '../../lib/types'
 import { fetchRecipeDetail, type RecipesApi } from './useCooking'
 
@@ -58,6 +58,8 @@ export function RecipeForm({ open, recipe, api, onClose, onSaved }: { open: bool
   const [tips, setTips] = useState('')
   const [notes, setNotes] = useState('')
   const [url, setUrl] = useState('')
+  const [tools, setTools] = useState<string[]>([])
+  const [newTool, setNewTool] = useState('')
   const [loadingDetail, setLoadingDetail] = useState(false)
   const [saving, setSaving] = useState(false)
   const [err, setErr] = useState<string | null>(null)
@@ -78,6 +80,8 @@ export function RecipeForm({ open, recipe, api, onClose, onSaved }: { open: bool
     setTips(recipe?.tips ?? '')
     setNotes(recipe?.notes ?? '')
     setUrl(recipe?.source_url ?? '')
+    setTools(recipe?.tools ?? [])
+    setNewTool('')
     setIngs([emptyIng()])
     setSteps([emptyStep()])
     if (recipe) {
@@ -91,6 +95,18 @@ export function RecipeForm({ open, recipe, api, onClose, onSaved }: { open: bool
         .finally(() => setLoadingDetail(false))
     }
   }, [open, recipe])
+
+  const toggleTool = (t: string) => {
+    if (tools.includes(t)) return setTools(tools.filter((x) => x !== t))
+    if (tools.length >= MAX_TOOLS) return toast(`最多選 ${MAX_TOOLS} 種器具`, 'error')
+    setTools([...tools, t])
+  }
+  const addTool = () => {
+    const t = newTool.trim().slice(0, 15)
+    if (!t) return
+    if (!tools.includes(t)) toggleTool(t)
+    setNewTool('')
+  }
 
   const isOwner = !recipe || recipe.owner_id === user?.id
 
@@ -115,6 +131,10 @@ export function RecipeForm({ open, recipe, api, onClose, onSaved }: { open: bool
       .map((s, i) => ({ position: i, body: s.body.trim().slice(0, 600), heat: (s.heat || null) as Heat | null, minutes: s.minutes.trim() ? Math.round(Number(s.minutes)) : null, tip: s.tip.trim().slice(0, 200) || null }))
     if (stepList.some((s) => s.minutes !== null && (!Number.isFinite(s.minutes) || s.minutes < 0))) return setErr('步驟的時間要是數字（分鐘）。')
 
+    // 打了字但忘記按「加入」的器具也一起存
+    const typed = newTool.trim().slice(0, 15)
+    const toolList = typed && !tools.includes(typed) && tools.length < MAX_TOOLS ? [...tools, typed] : tools
+
     setSaving(true)
     setErr(null)
     try {
@@ -132,6 +152,7 @@ export function RecipeForm({ open, recipe, api, onClose, onSaved }: { open: bool
           tips: tips.trim() || null,
           notes: notes.trim() || null,
           source_url: url.trim() || null,
+          tools: toolList,
         },
         ingredients,
         stepList,
@@ -194,6 +215,42 @@ export function RecipeForm({ open, recipe, api, onClose, onSaved }: { open: bool
         ) : (
           <form id="recipe-form" onSubmit={submit} className="space-y-6" noValidate>
             <Field label="料理名稱" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={80} autoFocus={!recipe} placeholder="例如：番茄炒蛋" />
+            {api.toolsReady && (
+              <div>
+                <p className="mb-2 text-sm font-medium text-ink/80">使用器具</p>
+                <div className="flex flex-wrap gap-1.5" role="group" aria-label="使用器具">
+                  {[...COMMON_TOOLS, ...tools.filter((t) => !COMMON_TOOLS.includes(t))].map((t) => (
+                    <button
+                      key={t}
+                      type="button"
+                      onClick={() => toggleTool(t)}
+                      aria-pressed={tools.includes(t)}
+                      className={cx('min-h-9 rounded-full border px-3 text-[0.8125rem]', tools.includes(t) ? 'border-olive bg-olive text-cream' : 'border-ink/15 bg-paper text-ink/75')}
+                    >
+                      {t}
+                    </button>
+                  ))}
+                </div>
+                <div className="mt-2 flex gap-2">
+                  <input
+                    className={small}
+                    value={newTool}
+                    onChange={(e) => setNewTool(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key !== 'Enter' || e.nativeEvent.isComposing) return
+                      e.preventDefault()
+                      addTool()
+                    }}
+                    placeholder="其他器具，例如 鑄鐵鍋"
+                    maxLength={15}
+                    aria-label="其他器具"
+                  />
+                  <Button variant="secondary" className="shrink-0 px-4" onClick={addTool} disabled={!newTool.trim()}>
+                    加入
+                  </Button>
+                </div>
+              </div>
+            )}
             <div className="grid grid-cols-2 gap-3">
               <SelectField label="分類" value={category} onChange={(v) => setCategory(v as RecipeCategory)} options={optionsWith('recipe', category)} />
               <SelectField label="難度" value={difficulty} onChange={(v) => setDifficulty(v as Difficulty)} options={DIFFICULTIES} />
