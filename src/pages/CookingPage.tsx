@@ -13,6 +13,7 @@ import {
   fmtQty,
   mergeIngredients,
   planByBudget,
+  recipeCategories,
   recipeCategoryLabel,
   weekDays,
   weekStart,
@@ -91,7 +92,7 @@ function SlotPicker({ date, recipes, plan, onClose }: { date: string | null; rec
               <li key={r.id}>
                 <button type="button" disabled={busy} onClick={() => void add(r.id, null)} className="flex w-full items-center gap-3 py-3 text-left hover:bg-ink/3">
                   <span className="flex-1">{r.title}</span>
-                  <span className="text-xs text-ink/65">{recipeCategoryLabel(r.category)}</span>
+                  <span className="text-xs text-ink/65">{recipeCategoryLabel(r)}</span>
                   {r.est_cost != null && <span className="text-xs tabular-nums text-ink/65">{money(r.est_cost)}</span>}
                 </button>
               </li>
@@ -484,7 +485,7 @@ function RecipeLibrary({ api }: { api: RecipesApi }) {
   const [editing, setEditing] = useState<Recipe | null>(null)
   const [creating, setCreating] = useState(false)
 
-  const list = api.recipes.filter((r) => (cat === 'all' || r.category === cat) && (!q.trim() || r.title.includes(q.trim())))
+  const list = api.recipes.filter((r) => (cat === 'all' || recipeCategories(r).includes(cat)) && (!q.trim() || r.title.includes(q.trim())))
 
   return (
     <section aria-label="食譜庫">
@@ -535,7 +536,7 @@ function RecipeLibrary({ api }: { api: RecipesApi }) {
             return (
               <li key={r.id}>
                 <button type="button" onClick={() => setViewing(r)} className="block h-full w-full rounded-xl border border-ink/10 bg-paper p-4 text-left hover:border-olive/40">
-                  <p className="text-xs text-ink/65">{recipeCategoryLabel(r.category)}</p>
+                  <p className="text-xs text-ink/65">{recipeCategoryLabel(r)}</p>
                   <p className="mt-0.5 text-[1.0625rem] font-medium">{r.title}</p>
                   {r.tools.length > 0 && (
                     <p className="mt-1 flex gap-1 text-[0.8125rem] text-ink/75">

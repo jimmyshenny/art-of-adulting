@@ -475,6 +475,22 @@ if has13 == "1":
     expect_error("160d. 器具數量有上限", f"update public.recipes set tools=array_fill('鍋'::text, array[13]) where id='{RT}'", S, "check constraint")
     run(f"delete from public.recipes where id='{RT}'", S)
 
+# ---------- Phase 14 ----------
+code, has14, _ = run("select count(*) from information_schema.columns where table_name='recipes' and column_name='extra_categories'", None, None)
+if has14 == "1":
+    print("\n== Phase 14 食譜分類複選 ==")
+    _, C1, _ = run(f"insert into public.category_settings (household_id, kind, label) values ('{HID}','recipe','下酒菜') returning id", S)
+    _, CX, _ = run(f"insert into public.category_settings (household_id, kind, label) values ('{HID}','note','別種分類') returning id", S)
+    _, RC, rcerr = run(f"insert into public.recipes (household_id, title, visibility, category, extra_categories) values ('{HID}','分類測試','shared','lunch',array['meal_prep','dinner','c:{C1}','meal_prep']) returning id", S)
+    check("170. 可以複選分類", len(RC) == 36, rcerr)
+    expect_value("170b. 午餐變正餐、重複的自動去掉", f"select category || ':' || array_to_string(extra_categories, ',') from public.recipes where id='{RC}'", S, f"dinner:meal_prep,c:{C1}")
+    expect_error("170c. 不能用別種資料的自訂分類", f"update public.recipes set extra_categories=array['c:{CX}'] where id='{RC}'", S, "找不到這個分類")
+    expect_error("170d. 不能亂填分類", f"update public.recipes set extra_categories=array['hacker'] where id='{RC}'", J, "找不到這個分類")
+    run(f"update public.recipes set category='c:{C1}', extra_categories=array['side'] where id='{RC}'", S)
+    run(f"delete from public.category_settings where id='{C1}'", J)
+    expect_value("170e. 刪除自訂分類時由下一個分類遞補", f"select category || ':' || cardinality(extra_categories) from public.recipes where id='{RC}'", S, "side:0")
+    run(f"delete from public.recipes where id='{RC}'", S); run(f"delete from public.category_settings where id='{CX}'", S)
+
 passed = sum(1 for _, ok in results if ok)
 print(f"\n{passed}/{len(results)} PASS")
 sys.exit(0 if passed == len(results) else 1)

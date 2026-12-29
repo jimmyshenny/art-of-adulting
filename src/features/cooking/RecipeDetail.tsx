@@ -88,7 +88,7 @@ export function RecipeDetail({ recipe, api, onClose, onEdit }: { recipe: Recipe 
   const minutes = (recipe.prep_minutes ?? 0) + (recipe.cook_minutes ?? 0)
 
   return (
-    <Modal open={!!recipe} onClose={onClose} eyebrow={`${recipeCategoryLabel(recipe.category)} · ${DIFFICULTIES.find((d) => d.value === recipe.difficulty)?.label}`} title={recipe.title}>
+    <Modal open={!!recipe} onClose={onClose} eyebrow={`${recipeCategoryLabel(recipe)} · ${DIFFICULTIES.find((d) => d.value === recipe.difficulty)?.label}`} title={recipe.title}>
       <div className="space-y-7">
         {recipe.tools.length > 0 && (
           <div className="mb-4 flex items-start gap-2">

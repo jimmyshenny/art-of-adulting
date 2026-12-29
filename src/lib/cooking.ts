@@ -6,15 +6,30 @@ import { addDaysISO, parseISODate, todayISO } from './dates'
 export type RecipeCategory = 'breakfast' | 'lunch' | 'dinner' | 'soup' | 'side' | 'dessert' | 'meal_prep' | 'other' | CustomCategory
 export const RECIPE_CATEGORIES: { value: RecipeCategory; label: string }[] = [
   { value: 'breakfast', label: '早餐' },
-  { value: 'lunch', label: '午餐' },
-  { value: 'dinner', label: '晚餐' },
+  // 午餐和晚餐合併成「正餐」（phase14），資料值沿用 dinner
+  { value: 'dinner', label: '正餐' },
   { value: 'soup', label: '湯品' },
   { value: 'side', label: '配菜' },
   { value: 'dessert', label: '甜點' },
   { value: 'meal_prep', label: '備餐' },
   { value: 'other', label: '其他' },
 ]
-export const recipeCategoryLabel = (c: string) => labelOf('recipe', c)
+export const MAX_RECIPE_CATEGORIES = 6
+
+/** 一道菜的所有分類：第一個分類＋加選的；舊資料的午餐算正餐 */
+export function recipeCategories(r: { category: string; extra_categories?: string[] | null }): string[] {
+  return [...new Set([r.category, ...(r.extra_categories ?? [])].map((c) => (c === 'lunch' ? 'dinner' : c)))]
+}
+/** 分類名稱，照分類清單的順序排，例如「正餐、備餐」 */
+export function recipeCategoryLabel(r: { category: string; extra_categories?: string[] | null }): string {
+  const order = RECIPE_CATEGORIES.map((c) => c.value as string)
+  const rank = (c: string) => (order.includes(c) ? order.indexOf(c) : 99)
+  return recipeCategories(r)
+    .sort((a, b) => rank(a) - rank(b))
+    .map((c) => labelOf('recipe', c))
+    .filter(Boolean)
+    .join('、')
+}
 
 export type Difficulty = 'easy' | 'medium' | 'hard'
 export const DIFFICULTIES: { value: Difficulty; label: string }[] = [
@@ -43,6 +58,8 @@ export interface Recipe {
   visibility: Visibility
   title: string
   category: RecipeCategory
+  /** 加選的分類（phase14） */
+  extra_categories: string[]
   difficulty: Difficulty
   prep_minutes: number | null
   cook_minutes: number | null
@@ -167,11 +184,12 @@ export interface PlanProposal extends PlanSlot {
 
 const FITS_BASE: Record<Meal, RecipeCategory[]> = {
   breakfast: ['breakfast'],
-  lunch: ['lunch', 'dinner', 'meal_prep', 'soup'],
+  lunch: ['dinner', 'meal_prep', 'soup'],
   dinner: ['dinner', 'meal_prep', 'soup'],
 }
 // 自訂分類和「其他」可以排進午餐、晚餐
-const fits = (meal: Meal, c: RecipeCategory) => FITS_BASE[meal].includes(c) || (meal !== 'breakfast' && (c === 'other' || c.startsWith('c:')))
+const fits = (meal: Meal, r: Recipe) =>
+  (recipeCategories(r) as RecipeCategory[]).some((c) => FITS_BASE[meal].includes(c) || (meal !== 'breakfast' && (c === 'other' || c.startsWith('c:'))))
 
 /** 每道菜換算成 servings 人份的花費 */
 export const costFor = (r: Recipe, servings: number) => ((r.est_cost ?? 0) * servings) / r.servings
@@ -201,7 +219,7 @@ export function planByBudget(
   const unfilled: PlanSlot[] = []
 
   const minCost = (meal: Meal) => {
-    const c = usable.filter((r) => fits(meal, r.category)).map((r) => costFor(r, servings))
+    const c = usable.filter((r) => fits(meal, r)).map((r) => costFor(r, servings))
     return c.length ? Math.min(...c) : 0
   }
 
@@ -210,7 +228,7 @@ export function planByBudget(
     const prevDay = byDate.get(addDaysISO(slot.date, -1)) ?? new Set<string>()
     const sameDay = byDate.get(slot.date) ?? new Set<string>()
     const candidates = usable
-      .filter((r) => fits(slot.meal, r.category))
+      .filter((r) => fits(slot.meal, r))
       .filter((r) => (used.get(r.id) ?? 0) < 2 && !prevDay.has(r.id) && !sameDay.has(r.id))
       .map((r) => {
         const cost = costFor(r, servings)

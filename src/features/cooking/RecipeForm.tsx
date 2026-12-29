@@ -5,8 +5,8 @@ import { useToast } from '../../components/Toast'
 import { useAuth } from '../../context/AuthContext'
 import { useHousehold } from '../../context/HouseholdContext'
 import { toMessage } from '../../lib/errors'
-import { optionsWith } from '../../lib/categories'
-import { COMMON_TOOLS, DIFFICULTIES, HEATS, MAX_TOOLS, type Difficulty, type Heat, type Recipe, type RecipeCategory } from '../../lib/cooking'
+import { allItems } from '../../lib/categories'
+import { COMMON_TOOLS, DIFFICULTIES, HEATS, MAX_RECIPE_CATEGORIES, MAX_TOOLS, recipeCategories, type Difficulty, type Heat, type Recipe, type RecipeCategory } from '../../lib/cooking'
 import type { Visibility } from '../../lib/types'
 import { fetchRecipeDetail, type RecipesApi } from './useCooking'
 
@@ -46,7 +46,7 @@ export function RecipeForm({ open, recipe, api, onClose, onSaved }: { open: bool
   const { nameOf } = useHousehold()
   const toast = useToast()
   const [title, setTitle] = useState('')
-  const [category, setCategory] = useState<RecipeCategory>('dinner')
+  const [cats, setCats] = useState<string[]>(['dinner'])
   const [difficulty, setDifficulty] = useState<Difficulty>('medium')
   const [servings, setServings] = useState('2')
   const [prep, setPrep] = useState('')
@@ -70,7 +70,7 @@ export function RecipeForm({ open, recipe, api, onClose, onSaved }: { open: bool
     if (!open) return
     setErr(null)
     setTitle(recipe?.title ?? '')
-    setCategory(recipe?.category ?? 'dinner')
+    setCats(recipe ? recipeCategories(recipe) : ['dinner'])
     setDifficulty(recipe?.difficulty ?? 'medium')
     setServings(String(recipe?.servings ?? 2))
     setPrep(recipe?.prep_minutes != null ? String(recipe.prep_minutes) : '')
@@ -95,6 +95,15 @@ export function RecipeForm({ open, recipe, api, onClose, onSaved }: { open: bool
         .finally(() => setLoadingDetail(false))
     }
   }, [open, recipe])
+
+  // 分類選項：沒隱藏的，加上這道菜正在用的
+  const catOptions = allItems('recipe').filter((c) => !c.hidden || cats.includes(c.value))
+  const toggleCat = (c: string) => {
+    if (!api.multiCatReady) return setCats([c]) // 還沒跑 phase14：維持單選
+    if (cats.includes(c)) return cats.length === 1 ? toast('至少要選一個分類', 'error') : setCats(cats.filter((x) => x !== c))
+    if (cats.length >= MAX_RECIPE_CATEGORIES) return toast(`最多選 ${MAX_RECIPE_CATEGORIES} 個分類`, 'error')
+    setCats([...cats, c])
+  }
 
   const toggleTool = (t: string) => {
     if (tools.includes(t)) return setTools(tools.filter((x) => x !== t))
@@ -131,6 +140,7 @@ export function RecipeForm({ open, recipe, api, onClose, onSaved }: { open: bool
       .map((s, i) => ({ position: i, body: s.body.trim().slice(0, 600), heat: (s.heat || null) as Heat | null, minutes: s.minutes.trim() ? Math.round(Number(s.minutes)) : null, tip: s.tip.trim().slice(0, 200) || null }))
     if (stepList.some((s) => s.minutes !== null && (!Number.isFinite(s.minutes) || s.minutes < 0))) return setErr('步驟的時間要是數字（分鐘）。')
 
+    const orderedCats = [...cats].sort((a, b) => catOptions.findIndex((c) => c.value === a) - catOptions.findIndex((c) => c.value === b))
     // 打了字但忘記按「加入」的器具也一起存
     const typed = newTool.trim().slice(0, 15)
     const toolList = typed && !tools.includes(typed) && tools.length < MAX_TOOLS ? [...tools, typed] : tools
@@ -143,7 +153,8 @@ export function RecipeForm({ open, recipe, api, onClose, onSaved }: { open: bool
         {
           visibility,
           title: t,
-          category,
+          category: orderedCats[0] as RecipeCategory,
+          extra_categories: orderedCats.slice(1),
           difficulty,
           servings: sv,
           prep_minutes: pm,
@@ -215,6 +226,22 @@ export function RecipeForm({ open, recipe, api, onClose, onSaved }: { open: bool
         ) : (
           <form id="recipe-form" onSubmit={submit} className="space-y-6" noValidate>
             <Field label="料理名稱" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={80} autoFocus={!recipe} placeholder="例如：番茄炒蛋" />
+            <div>
+              <p className="mb-2 text-sm font-medium text-ink/80">分類{api.multiCatReady && <span className="ml-1.5 text-xs font-normal text-ink/60">可以選多個</span>}</p>
+              <div className="flex flex-wrap gap-1.5" role="group" aria-label="分類">
+                {catOptions.map((c) => (
+                  <button
+                    key={c.value}
+                    type="button"
+                    onClick={() => toggleCat(c.value)}
+                    aria-pressed={cats.includes(c.value)}
+                    className={cx('min-h-9 rounded-full border px-3 text-[0.8125rem]', cats.includes(c.value) ? 'border-olive bg-olive text-cream' : 'border-ink/15 bg-paper text-ink/75')}
+                  >
+                    {c.label}
+                  </button>
+                ))}
+              </div>
+            </div>
             {api.toolsReady && (
               <div>
                 <p className="mb-2 text-sm font-medium text-ink/80">使用器具</p>
@@ -252,10 +279,7 @@ export function RecipeForm({ open, recipe, api, onClose, onSaved }: { open: bool
               </div>
             )}
             <div className="grid grid-cols-2 gap-3">
-              <SelectField label="分類" value={category} onChange={(v) => setCategory(v as RecipeCategory)} options={optionsWith('recipe', category)} />
               <SelectField label="難度" value={difficulty} onChange={(v) => setDifficulty(v as Difficulty)} options={DIFFICULTIES} />
-            </div>
-            <div className="grid grid-cols-3 gap-3">
               <Field label="份量（人）" inputMode="numeric" value={servings} onChange={(e) => setServings(e.target.value.replace(/\D/g, ''))} />
               <Field label="準備（分）" inputMode="numeric" value={prep} onChange={(e) => setPrep(e.target.value.replace(/\D/g, ''))} />
               <Field label="烹調（分）" inputMode="numeric" value={cook} onChange={(e) => setCook(e.target.value.replace(/\D/g, ''))} />

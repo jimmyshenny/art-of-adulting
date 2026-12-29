@@ -5,6 +5,7 @@ import { addDaysISO } from '../../lib/dates'
 import {
   MEAL_COLUMNS,
   RECIPE_COLUMNS,
+  recipeCategories,
   type CookingLog,
   type Ingredient,
   type Meal,
@@ -22,23 +23,32 @@ export function useRecipes(householdId: string | undefined) {
   const [ratings, setRatings] = useState<Rating[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
-  /** phase13 跑過了沒（食譜有沒有「使用器具」欄位） */
+  /** phase13、phase14 跑過了沒（食譜有沒有「使用器具」「加選分類」欄位） */
   const [toolsReady, setToolsReady] = useState(true)
+  const [multiCatReady, setMultiCatReady] = useState(true)
 
   const load = useCallback(async () => {
     if (!householdId) return
     const query = (cols: string) => supabase.from('recipes').select(cols).eq('household_id', householdId).order('title')
-    let rRes = await query(`${RECIPE_COLUMNS}, tools`)
-    // 還沒跑 phase13：沒有 tools 欄位，改用舊的欄位讀
-    const noTools = !!rRes.error && /tools/.test(rRes.error.message)
-    if (noTools) rRes = await query(RECIPE_COLUMNS)
-    setToolsReady(!noTools)
+    // 比較新的欄位：資料庫還沒有的話就拿掉再讀一次
+    let newer = ['tools', 'extra_categories']
+    let rRes = await query([RECIPE_COLUMNS, ...newer].join(', '))
+    while (rRes.error && newer.some((c) => rRes.error!.message.includes(c))) {
+      const msg = rRes.error.message
+      newer = newer.filter((c) => !msg.includes(c))
+      rRes = await query([RECIPE_COLUMNS, ...newer].join(', '))
+    }
+    setToolsReady(newer.includes('tools'))
+    setMultiCatReady(newer.includes('extra_categories'))
     if (rRes.error) {
       setError(toMessage(rRes.error))
       setLoading(false)
       return
     }
-    const list = ((rRes.data ?? []) as unknown as Recipe[]).map((r) => ({ ...r, tools: r.tools ?? [] }))
+    const list = ((rRes.data ?? []) as unknown as Recipe[]).map((r) => {
+      const [first, ...rest] = recipeCategories(r)
+      return { ...r, tools: r.tools ?? [], category: first as Recipe['category'], extra_categories: rest }
+    })
     const ids = list.map((r) => r.id)
     const raRes = ids.length
       ? await supabase.from('recipe_ratings').select('recipe_id, user_id, rating, comment, updated_at').in('recipe_id', ids)
@@ -70,6 +80,7 @@ export function useRecipes(householdId: string | undefined) {
       let rid = id
       const patch: Partial<RecipeInput> = { ...input }
       if (!toolsReady) delete patch.tools
+      if (!multiCatReady) delete patch.extra_categories
       if (rid) {
         if (!isOwner) delete patch.visibility
         const { error } = await supabase.from('recipes').update(patch).eq('id', rid)
@@ -98,7 +109,7 @@ export function useRecipes(householdId: string | undefined) {
       await load()
       return rid!
     },
-    [householdId, load, toolsReady],
+    [householdId, load, toolsReady, multiCatReady],
   )
 
   const remove = useCallback(
@@ -122,7 +133,7 @@ export function useRecipes(householdId: string | undefined) {
     [ratings, load],
   )
 
-  return { recipes, ratings, loading, error, toolsReady, reload: load, avgRating, save, remove, rate }
+  return { recipes, ratings, loading, error, toolsReady, multiCatReady, reload: load, avgRating, save, remove, rate }
 }
 
 export type RecipesApi = ReturnType<typeof useRecipes>
