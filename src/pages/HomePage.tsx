@@ -9,8 +9,8 @@ import { supabase } from '../lib/supabase'
 import { setTabIntent } from '../lib/intent'
 import { ANNIVERSARY_COLUMNS, sortUpcoming, type Anniversary, type Upcoming } from '../lib/memories'
 import { useEffect, useMemo, useState } from 'react'
-import { CalendarClock, ChevronRight, HeartPulse, NotebookPen, Receipt, Timer, Wallet } from 'lucide-react'
-import { Button, SectionHeader, cx } from '../components/ui'
+import { CalendarClock, ChevronRight, HeartPulse, Receipt, Timer, Wallet } from 'lucide-react'
+import { SectionHeader, cx } from '../components/ui'
 import type { View } from '../components/Layout'
 import { useHousehold } from '../context/HouseholdContext'
 import { useAuth } from '../context/AuthContext'
@@ -29,7 +29,6 @@ import { useTasks } from '../features/tasks/useTasks'
 import { useFinance } from '../features/finance/useFinance'
 import { EntryForm, hasEntryDraft, type EntryStart } from '../features/finance/EntryForm'
 import { money, thisMonth } from '../lib/finance'
-import { setLifeIntent } from '../lib/life'
 import { lastExport } from '../lib/exportData'
 import { MEALS, fmtMinutes, isAgain, needsAhead, totalMinutes, type MealPlanItem } from '../lib/cooking'
 import { useMealPlan, useRecipes } from '../features/cooking/useCooking'
@@ -182,7 +181,21 @@ export function HomePage({ setView }: { setView: (v: View) => void }) {
 
   return (
     <div className="space-y-10">
-      <p className="eyebrow mb-4">{formatLong()} · Today</p>
+      {/* 記一筆放在日期旁邊，菜單再長也不會被擠下去 */}
+      <div className="mb-4 flex items-center justify-between gap-3">
+        {/* 字調很大放不下時，「Today」會掉到第二行被藏起來，按鈕維持在同一排 */}
+        <p className="eyebrow flex h-4 min-w-0 flex-wrap overflow-hidden leading-4">
+          <span className="whitespace-nowrap">{formatLong()}</span>
+          <span className="whitespace-nowrap pl-1.5">· Today</span>
+        </p>
+        <button
+          type="button"
+          onClick={() => setExpenseOpen(true)}
+          className="relative inline-flex min-h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-ink/15 bg-paper px-3 text-xs font-medium text-ink/85 before:absolute before:-inset-x-1 before:-inset-y-1.5 before:content-['']"
+        >
+          <Wallet className="size-3.5" aria-hidden /> 記一筆
+        </button>
+      </div>
       {needBackup && (
         <button type="button" onClick={() => (setTabIntent('settings', 'backup'), setView('settings'))} className="flex w-full items-center justify-between rounded-xl border border-clay/30 bg-clay/5 px-4 py-3 text-left text-sm text-clay">
           <span>{last ? '已經超過一個月沒有備份資料了' : '還沒有備份過資料'}，花 10 秒下載一份吧</span>
@@ -247,14 +260,6 @@ export function HomePage({ setView }: { setView: (v: View) => void }) {
               </div>
             )}
           </button>
-        </div>
-        <div className="mt-2.5 grid grid-cols-2 gap-2.5">
-          <Button variant="secondary" onClick={() => setExpenseOpen(true)}>
-            <Wallet className="size-4" /> 記一筆支出
-          </Button>
-          <Button variant="secondary" onClick={() => (setLifeIntent('note'), setView('life'))}>
-            <NotebookPen className="size-4" /> 寫筆記
-          </Button>
         </div>
       </section>
 
