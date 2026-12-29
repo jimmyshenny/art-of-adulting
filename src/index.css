@@ -139,6 +139,22 @@
 
 .kiwi-bubble { position: absolute; top: 14px; left: 50%; max-width: calc(100% - 32px); transform: translateX(-50%); border-radius: 20px; background: #FFFDF8; color: #2A241E; padding: 7px 16px; font-size: 0.9375rem; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; box-shadow: 0 2px 10px rgb(60 50 40 / 0.12); }
 .kiwi-bubble:empty { display: none; }
+/* 貓咪頭上的想法泡泡：雲朵和兩顆小圓。走路時收起來，停下來再一顆一顆冒出來 */
+.note-bubble { background: color-mix(in srgb, var(--color-sage) 17%, var(--color-cream)); }
+.note-cloud { min-width: 6.5rem; color: var(--color-ink); }
+.note-cloud path { fill: var(--color-cream); stroke: currentColor; stroke-width: 1.6; stroke-linejoin: round; }
+.note-dot { position: absolute; border: 1.6px solid var(--color-ink); border-radius: 50%; background: var(--color-cream); }
+.note-dot-1 { left: 54%; bottom: 65px; width: 6px; height: 6px; }
+.note-dot-2 { left: 60%; bottom: 72px; width: 10px; height: 10px; }
+/* 對準貓咪的頭，但不超出畫面左右（12px、76px 是舞台兩邊的空間） */
+.note-follow { position: absolute; bottom: 82px; left: 0; width: max-content; transform-origin: 40% 110%;
+  --at: calc(12px + (100cqw - var(--cw)) * var(--x, 0.5));
+  translate: clamp(-1 * var(--at), 58px - 50%, 100cqw + 88px - var(--at) - 100%) 0; }
+.note-dot, .note-follow { transition: opacity 0.25s, scale 0.4s cubic-bezier(0.2, 1.6, 0.4, 1), translate 0s 0.2s; }
+.note-dot-1 { transition-delay: 0.1s, 0.1s, 0s; }
+.note-dot-2 { transition-delay: 0.25s, 0.25s, 0s; }
+.note-follow { transition-delay: 0.4s, 0.4s, 0.2s; }
+[data-pose='walk'] ~ .note-dot, [data-pose='walk'] ~ .note-follow { opacity: 0; scale: 0.4; transition-duration: 0.15s, 0.15s, 0s; transition-delay: 0s, 0s, 0.2s; }
 .kiwi-ball { position: absolute; bottom: 14px; left: calc((100% - 36px) * 0.86); width: 36px; height: 36px; transition: left 0.9s cubic-bezier(0.2, 0.7, 0.4, 1); }
 /* 首頁：玩的時候球才出現 */
 .kiwi-out .kiwi-ball { bottom: 3px; width: 22px; height: 22px; opacity: 0; transition: left 0.9s cubic-bezier(0.2, 0.7, 0.4, 1), opacity 0.25s; }
@@ -183,6 +199,8 @@
   /* 睡覺時飄 z */
   .kiwi[data-mood='sleep'] .kiwi-walker::after { content: 'z'; position: absolute; top: 6%; right: 16%; color: #6F8790; font-size: calc(var(--cw) * 0.13); font-weight: 600; animation: kiwi-z 2.8s ease-in-out infinite; pointer-events: none; }
   .kiwi-pop { animation: kiwi-pop-in 0.45s cubic-bezier(0.2, 1.5, 0.4, 1), kiwi-pop-out 0.3s 2.3s ease-in forwards; }
+  .note-puff { animation: note-puff 0.45s cubic-bezier(0.2, 1.6, 0.4, 1); }
+  .note-pop { animation: kiwi-pop-in 0.45s cubic-bezier(0.2, 1.5, 0.4, 1), kiwi-pop-out 0.3s 5.7s ease-in forwards; }
   .kiwi-pop-face { animation: kiwi-pop-up 0.4s 0.22s cubic-bezier(0.2, 1.6, 0.4, 1) backwards; }
 
   @keyframes kiwi-breathe { 50% { transform: scale(1.012, 0.985); } }
@@ -207,6 +225,7 @@
   @keyframes kiwi-gone { to { opacity: 0; transform: scale(0.3); } }
   @keyframes kiwi-puff { 0%, 100% { transform: none; } 7%, 21% { transform: translateX(-3px); } 14%, 28% { transform: translateX(3px); } 48% { transform: translateY(-14px) scale(1.14, 1.1); } 72% { transform: scale(1.05, 0.95); } }
   @keyframes kiwi-z { 0% { opacity: 0; transform: translate(0, 8px) scale(0.7); } 35% { opacity: 0.9; } 100% { opacity: 0; transform: translate(14px, -20px) scale(1.25); } }
+  @keyframes note-puff { from { opacity: 0; transform: scale(0.6); } }
   @keyframes kiwi-pop-in { from { opacity: 0; transform: translateY(-24px) scale(0.9); } }
   @keyframes kiwi-pop-out { to { opacity: 0; transform: translateY(-14px); } }
   @keyframes kiwi-pop-up { from { transform: translateY(34px); } }

@@ -3,7 +3,6 @@ import { useAuth } from '../../context/AuthContext'
 import { useHousehold } from '../../context/HouseholdContext'
 import { supabase } from '../../lib/supabase'
 import { useRealtime } from '../life/useLife'
-import { KiwiRoom } from './KiwiRoom'
 import { SnackPop } from './SnackPop'
 
 export interface Pet {
@@ -48,6 +47,7 @@ interface PetApi {
   hints: string[]
   setHints: (h: string[]) => void
   openRoom: () => void
+  closeRoom: () => void
   roomOpen: boolean
   feed: () => Promise<boolean>
   rename: (name: string) => Promise<void>
@@ -145,16 +145,16 @@ export function PetProvider({ children }: { children: ReactNode }) {
       hints,
       setHints,
       openRoom,
+      closeRoom,
       roomOpen,
       feed,
       rename,
     }),
-    [pet, missing, show, setShow, hints, openRoom, roomOpen, feed, rename],
+    [pet, missing, show, setShow, hints, openRoom, closeRoom, roomOpen, feed, rename],
   )
   return (
     <Ctx.Provider value={api}>
       {children}
-      {roomOpen && <KiwiRoom onClose={closeRoom} />}
       {pop && show !== 'off' && !roomOpen && <SnackPop key={pop.at} n={pop.n} onDone={() => setPop(null)} onOpen={() => (setPop(null), openRoom())} />}
     </Ctx.Provider>
   )

@@ -19,7 +19,9 @@ import { ResetPasswordPage } from './pages/ResetPasswordPage'
 import { SettingsPage } from './pages/SettingsPage'
 import { WelcomeTour, hasSeenTour } from './components/WelcomeTour'
 import { setTabIntent } from './lib/intent'
-import { PetProvider } from './features/pet/PetProvider'
+import { MessagesProvider } from './features/messages/MessagesProvider'
+import { KiwiRoom } from './features/pet/KiwiRoom'
+import { PetProvider, usePet } from './features/pet/PetProvider'
 
 function FullScreenLoading() {
   return (
@@ -30,6 +32,12 @@ function FullScreenLoading() {
       </div>
     </div>
   )
+}
+
+/** 貓咪的家：點貓咪打開，每一頁都可以 */
+function CatHome() {
+  const { roomOpen, closeRoom } = usePet()
+  return roomOpen ? <KiwiRoom onClose={closeRoom} /> : null
 }
 
 const ALL_VIEWS: View[] = ['home', 'finances', 'life', 'cooking', 'insurance', 'grow', 'settings']
@@ -101,31 +109,40 @@ function SignedInApp() {
     )
   if (status === 'none') return <OnboardingPage />
 
+  // 點貓咪傳來的話：回首頁看泡泡
+  const openBoard = () => {
+    navigate('home')
+    window.setTimeout(() => document.querySelector('[data-tour="notes"]')?.scrollIntoView({ block: 'center' }), 80)
+  }
+
   return (
-    <Layout view={view} setView={setView} onNavigate={navigate}>
-      {ALL_VIEWS.map((v) =>
-        opened.has(v) ? (
-          <div key={v} hidden={view !== v}>
-            {v === 'home' ? (
-              <HomePage setView={setView} />
-            ) : v === 'settings' ? (
-              <SettingsPage />
-            ) : v === 'finances' ? (
-              <FinancePage onNavigate={navigate} />
-            ) : v === 'life' ? (
-              <LifePage />
-            ) : v === 'cooking' ? (
-              <CookingPage />
-            ) : v === 'insurance' ? (
-              <InsurancePage />
-            ) : (
-              <GrowPage />
-            )}
-          </div>
-        ) : null,
-      )}
-      <WelcomeTour open={tourOpen} onClose={() => setTourOpen(false)} view={view} navigate={navigate} />
-    </Layout>
+    <MessagesProvider onOpen={openBoard}>
+      <Layout view={view} setView={setView} onNavigate={navigate}>
+        {ALL_VIEWS.map((v) =>
+          opened.has(v) ? (
+            <div key={v} hidden={view !== v}>
+              {v === 'home' ? (
+                <HomePage setView={setView} />
+              ) : v === 'settings' ? (
+                <SettingsPage />
+              ) : v === 'finances' ? (
+                <FinancePage onNavigate={navigate} />
+              ) : v === 'life' ? (
+                <LifePage />
+              ) : v === 'cooking' ? (
+                <CookingPage />
+              ) : v === 'insurance' ? (
+                <InsurancePage />
+              ) : (
+                <GrowPage />
+              )}
+            </div>
+          ) : null,
+        )}
+        <WelcomeTour open={tourOpen} onClose={() => setTourOpen(false)} view={view} navigate={navigate} />
+      </Layout>
+      <CatHome />
+    </MessagesProvider>
   )
 }
 

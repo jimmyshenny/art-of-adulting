@@ -79,6 +79,7 @@ export function startCat(stage: HTMLElement, opt: CatOptions): CatLife {
   const put = (x: number, ms = 0) => {
     walker.style.transition = ms ? `left ${ms}ms linear` : 'none'
     walker.style.left = `calc((100% - var(--cw)) * ${x})`
+    walker.style.setProperty('--x', String(x)) // 頭上的泡泡靠這個避免超出畫面
   }
   const visible = () => !document.hidden && stage.offsetParent !== null
   const free = () => visible() && !busy && wandX === null && !calm?.matches

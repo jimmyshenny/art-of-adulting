@@ -19,6 +19,9 @@ import { dishOrder } from '../lib/dayCheck'
 import { seasonFruits } from '../lib/season'
 import { infoDueSoon } from '../lib/householdInfo'
 import { useHouseholdInfo } from '../features/life/InfoTab'
+import { NoteCloud, NoteSpace, useNote } from '../features/messages/NoteCloud'
+import { NoteSheet } from '../features/messages/NoteSheet'
+import { useMessages } from '../features/messages/MessagesProvider'
 import { HomeCat } from '../features/pet/HomeCat'
 import { usePet } from '../features/pet/PetProvider'
 import { TaskSection } from '../features/tasks/TaskList'
@@ -151,6 +154,11 @@ export function HomePage({ setView }: { setView: (v: View) => void }) {
 
   // 讓 Kiwi 知道家裡今天的事，牠會拿來聊天
   const pet = usePet()
+  const messages = useMessages()
+  const note = useNote()
+  const [noteOpen, setNoteOpen] = useState(false)
+  const lastNote = messages.items.filter((m) => m.author_id !== messages.me).at(-1)
+  const noteHint = lastNote && Date.now() - new Date(lastNote.created_at).getTime() < 12 * 3600000 ? `${nameOf(lastNote.author_id)}叫我跟你說：${lastNote.body.replace(/[\n|]+/g, ' ').slice(0, 30)}` : ''
   const dinner = todayMeals.find((m) => m.meal === 'dinner')
   const dinnerName = dinner ? (recipeOf(dinner)?.title ?? dinner.custom_title) : null
   const coming = soon[0]
@@ -158,6 +166,7 @@ export function HomePage({ setView }: { setView: (v: View) => void }) {
     .filter((p) => p.months.length < 12)
     .map((p) => p.name)
   const petHints = [
+    noteHint,
     dinnerName ? `晚餐是${dinnerName}嗎？好香喔` : '今天晚餐吃什麼呀？',
     coming ? (coming.u.days === 0 ? `今天是${coming.a.title}耶！` : `再 ${coming.u.days} 天就是${coming.a.title}`) : '',
     api.loading ? '' : api.open.length === 0 ? '待辦都做完了，好厲害' : `還有 ${api.open.length} 件待辦，慢慢來`,
@@ -188,10 +197,21 @@ export function HomePage({ setView }: { setView: (v: View) => void }) {
         onOpenMemories={() => (setTabIntent('grow', 'memories'), setView('grow'))}
       />
 
-      {/* 今日料理 */}
-      <section aria-label="今日料理" className={cx(pet.show !== 'off' && 'pt-8')}>
+      {/* 今日料理：貓咪在卡片上走，頭上的泡泡是對方說的話 */}
+      <section aria-label="今日料理" className={cx(pet.show !== 'off' && (note ? '-mt-7' : 'pt-8'))}>
+        {note && pet.show !== 'off' && (
+          <div className="pb-[78px]">
+            <NoteSpace text={note.text} />
+          </div>
+        )}
+        {note && pet.show === 'off' && (
+          <div className="mb-3">
+            <NoteCloud note={note} onOpen={() => setNoteOpen(true)} />
+          </div>
+        )}
+        {noteOpen && <NoteSheet onClose={() => setNoteOpen(false)} />}
         <div className="relative">
-          <HomeCat />
+          <HomeCat pulse={messages.pulse} bubble={note && <NoteCloud follow note={note} onOpen={() => setNoteOpen(true)} />} />
           <button type="button" onClick={() => setView('cooking')} className="block w-full rounded-xl border border-ink/10 bg-paper px-4 py-3.5 text-left">
             <div className="flex items-center justify-between">
               <p className="eyebrow">Today’s meals · 今日料理</p>

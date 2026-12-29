@@ -1,7 +1,7 @@
 // 被 iPhone 關掉再打開時，盡量接回原本的樣子：
 // 1. 家庭名稱和成員先用上次的，不用等網路才看得到畫面（背景再更新）
 // 2. 30 分鐘內回到原本那一頁
-// 3. 記一筆記到一半的，再打開還在
+// 3. 記一筆、留言打到一半的，再打開還在
 // 都只存在這台裝置，登出就清掉。
 import type { CategorySetting } from './categories'
 import type { Household, Member, MemberRole, Profile } from './types'
@@ -10,6 +10,7 @@ const FRESH = 30 * 60 * 1000
 const BOOT = 'aoa.resume.boot'
 const VIEW = 'aoa.resume.view'
 const DRAFT = 'aoa.resume.entry'
+const NOTE = 'aoa.resume.note'
 
 function read<T>(key: string): T | null {
   try {
@@ -65,8 +66,16 @@ export function readEntryDraft<T>(uid: string | undefined, where: DraftPlace): T
 }
 export const clearEntryDraft = () => drop(DRAFT)
 
+/** 留言打到一半的字 */
+export const saveNoteDraft = (uid: string, text: string) => (text ? write(NOTE, { uid, text, at: Date.now() }) : drop(NOTE))
+export function readNoteDraft(uid: string | undefined): string {
+  const x = read<{ uid: string; text: string; at: number }>(NOTE)
+  return fresh(x) && x!.uid === uid ? x!.text : ''
+}
+
 export function clearResume() {
   drop(BOOT)
   drop(VIEW)
   drop(DRAFT)
+  drop(NOTE)
 }

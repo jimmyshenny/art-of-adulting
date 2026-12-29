@@ -4,6 +4,9 @@ import { Button, Modal, cx } from '../../components/ui'
 import { useToast } from '../../components/Toast'
 import { useAuth } from '../../context/AuthContext'
 import { useHousehold } from '../../context/HouseholdContext'
+import { MessageInput } from '../messages/MessageInput'
+import { useMessages } from '../messages/MessagesProvider'
+import { NoteSheet } from '../messages/NoteSheet'
 import { toMessage } from '../../lib/errors'
 import { timeAgo } from '../activity/useActivity'
 import { startCat, type CatLife } from './catLife'
@@ -26,6 +29,9 @@ export function KiwiRoom({ onClose }: { onClose: () => void }) {
   const life = useRef<CatLife | null>(null)
   const [bubble, setBubble] = useState('')
   const spokeAt = useRef(0)
+  const holdUntil = useRef(0) // 剛答應幫忙傳話，先別急著聊別的
+  const { ready, partner, items } = useMessages()
+  const [notesOpen, setNotesOpen] = useState(false)
   const [wand, setWand] = useState(false)
   const [feeding, setFeeding] = useState(false)
   const meals = useRef({ n: 0, at: 0 })
@@ -37,6 +43,7 @@ export function KiwiRoom({ onClose }: { onClose: () => void }) {
   const talk = useRef({ snacks, hints: [] as string[] })
   talk.current = { snacks, hints: [...hints, ...(fedBy && !fedBy.mine && Date.now() - fedBy.at < 12 * 3600000 ? [`${fedBy.who} ${fedBy.ago}餵過我了`] : [])] }
   const speak = useCallback((kind: LineKind | null) => {
+    if (Date.now() < holdUntil.current) return
     spokeAt.current = Date.now()
     setBubble(kind ? say(kind) : chat({ ...talk.current, hour: new Date().getHours() }))
   }, [])
@@ -158,6 +165,12 @@ export function KiwiRoom({ onClose }: { onClose: () => void }) {
       setFeeding(false)
     }
   }
+  function passOn() {
+    life.current?.cheer()
+    holdUntil.current = Date.now() + 4000
+    spokeAt.current = Date.now()
+    setBubble(spaced(`好，我去跟${partner}說！`))
+  }
   async function saveName(e: FormEvent) {
     e.preventDefault()
     const n = draft.trim()
@@ -220,6 +233,21 @@ export function KiwiRoom({ onClose }: { onClose: () => void }) {
         </Toy>
       </div>
       <p className="mt-3 text-center text-sm text-ink/70">{wand ? '手指在房間裡滑動，牠會追過去' : '點一下摸摸牠，順著毛滑、按住不放也可以'}</p>
+
+      {partner && ready && (
+        <section aria-label="請貓咪傳話" className="mt-5 border-t hairline pt-4">
+          <div className="mb-2 flex items-center justify-between gap-3 text-sm">
+            <p className="font-medium">{spaced(`請${name}跟${partner}說`)}</p>
+            {items.length > 0 && (
+              <button type="button" onClick={() => setNotesOpen(true)} className="-my-3 min-h-11 shrink-0 text-xs text-olive">
+                之前說過的
+              </button>
+            )}
+          </div>
+          <MessageInput onSent={passOn} />
+          {notesOpen && <NoteSheet onClose={() => setNotesOpen(false)} />}
+        </section>
+      )}
 
       <div className="mt-5 border-t hairline pt-4 text-sm">
         {missing ? (

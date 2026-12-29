@@ -12,6 +12,7 @@ import { openHit } from '../lib/hit'
 import { setTabIntent } from '../lib/intent'
 import { onOfflineServed } from '../lib/offlineCache'
 import { NavCat } from '../features/pet/NavCat'
+import { useMessages } from '../features/messages/MessagesProvider'
 
 export type View = 'home' | 'finances' | 'life' | 'cooking' | 'insurance' | 'grow' | 'settings'
 
@@ -89,6 +90,9 @@ function useOnline(): boolean {
 export function Layout({ view, setView, onNavigate, children }: { view: View; setView: (v: View) => void; onNavigate: (v: View) => void; children: ReactNode }) {
   const { profile, household } = useHousehold()
   const online = useOnline()
+  const { unseen } = useMessages()
+  // 在別頁時，首頁的圖示點一個小點：有留言還沒看
+  const dot = (v: View) => v === 'home' && view !== 'home' && unseen > 0 && <span className="absolute -right-1.5 -top-1 size-2.5 rounded-full bg-clay ring-2 ring-paper" aria-label="有新留言" />
   const [searching, setSearching] = useState(false)
   const toast = useToast()
   // 鈴鐺只放一個：桌面在側邊欄、手機在上方列
@@ -134,7 +138,10 @@ export function Layout({ view, setView, onNavigate, children }: { view: View; se
                 )}
               >
                 <span className="w-5 font-sans font-semibold tabular-nums text-sm text-wood/80">{String(i + 1).padStart(2, '0')}</span>
-                <Icon className={cx('size-4', active ? 'text-olive' : 'text-ink/55')} aria-hidden />
+                <span className="relative">
+                  <Icon className={cx('size-4', active ? 'text-olive' : 'text-ink/55')} aria-hidden />
+                  {dot(v)}
+                </span>
                 <span className="whitespace-nowrap text-[0.9375rem] font-medium">{zh}</span>
                 <span className="ml-auto whitespace-nowrap pr-1 font-serif text-[0.8125rem] italic text-ink/50">{label}</span>
               </button>
@@ -209,7 +216,10 @@ export function Layout({ view, setView, onNavigate, children }: { view: View; se
                   aria-current={active ? 'page' : undefined}
                   className={cx('flex h-16 flex-col items-center justify-center gap-1 text-[0.6875rem] transition-colors', active ? 'text-olive' : 'text-ink/60')}
                 >
-                  <Icon className="size-[22px]" strokeWidth={active ? 2 : 1.6} aria-hidden />
+                  <span className="relative">
+                    <Icon className="size-[22px]" strokeWidth={active ? 2 : 1.6} aria-hidden />
+                    {dot(v)}
+                  </span>
                   <span className={cx(active && 'font-medium')}>{zh}</span>
                 </button>
               )
