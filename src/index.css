@@ -139,11 +139,11 @@
 
 .kiwi-bubble { position: absolute; top: 14px; left: 50%; max-width: calc(100% - 32px); transform: translateX(-50%); border-radius: 20px; background: #FFFDF8; color: #2A241E; padding: 7px 16px; font-size: 0.9375rem; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; box-shadow: 0 2px 10px rgb(60 50 40 / 0.12); }
 .kiwi-bubble:empty { display: none; }
-/* 貓咪頭上的想法泡泡：雲朵和兩顆小圓。走路時收起來，停下來再一顆一顆冒出來 */
-.note-bubble { background: color-mix(in srgb, var(--color-sage) 17%, var(--color-cream)); }
+/* 貓咪頭上的想法泡泡：雲朵和兩顆小圓，底色和邊線跟旁邊的卡片一樣。走路時收起來，停下來再一顆一顆冒出來 */
+.note-bubble { background: var(--color-paper); border: 1px solid color-mix(in srgb, var(--color-ink) 14%, var(--color-paper)); }
 .note-cloud { min-width: 6.5rem; color: var(--color-ink); }
-.note-cloud path { fill: var(--color-cream); stroke: currentColor; stroke-width: 1.6; stroke-linejoin: round; }
-.note-dot { position: absolute; border: 1.6px solid var(--color-ink); border-radius: 50%; background: var(--color-cream); }
+.note-cloud path { fill: var(--color-paper); stroke: color-mix(in srgb, var(--color-ink) 14%, var(--color-paper)); stroke-width: 1; stroke-linejoin: round; }
+.note-dot { position: absolute; border: 1px solid color-mix(in srgb, var(--color-ink) 14%, var(--color-paper)); border-radius: 50%; background: var(--color-paper); }
 .note-dot-1 { left: 54%; bottom: 65px; width: 6px; height: 6px; }
 .note-dot-2 { left: 60%; bottom: 72px; width: 10px; height: 10px; }
 /* 對準貓咪的頭，但不超出畫面左右（12px、76px 是舞台兩邊的空間） */
