@@ -55,7 +55,7 @@ interface Draft {
 const KIND_TEXT: Record<EntryKind, string> = { expense: '支出', income: '收入', transfer: '轉帳' }
 
 /** 記一筆：支出、收入、轉帳共用。選了帳戶，餘額會自動加減 */
-export function EntryForm({ open, entry, start, fin, where, onClose: close }: { where: DraftPlace; open: boolean; entry: Entry | null; start?: EntryStart; fin: Pick<FinanceApi, 'addExpense' | 'updateExpense' | 'removeExpense'>; onClose: () => void }) {
+export function EntryForm({ open, entry, start, fin, where, onClose: close }: { where: DraftPlace; open: boolean; entry: Entry | null; start?: EntryStart; fin: Pick<FinanceApi, 'addExpense' | 'updateExpense' | 'removeExpense' | 'removeFixed'>; onClose: () => void }) {
   const { user } = useAuth()
   const { household, members, nameOf } = useHousehold()
   const toast = useToast()
@@ -263,14 +263,18 @@ export function EntryForm({ open, entry, start, fin, where, onClose: close }: { 
     }
   }
 
-  async function doDelete() {
+  /** 由固定收支產生的：刪除時可以選之後的也不要 */
+  const fixedId = entry?.kind === 'expense' ? entry.row.fixed_expense_id : entry?.kind === 'income' ? entry.row.fixed_income_id : null
+
+  async function doDelete(after = false) {
     if (!entry) return
     setDeleting(true)
     try {
       if (entry.kind === 'expense') await fin.removeExpense(entry.row.id)
       else if (entry.kind === 'income') await api.removeIncome(entry.row.id)
       else await api.removeTransfer(entry.row.id)
-      toast('已刪除')
+      if (after && fixedId) await (entry.kind === 'expense' ? fin.removeFixed(fixedId) : api.removeFixedIncome(fixedId))
+      toast(after ? '這筆和之後的都刪了' : '已刪除')
       setConfirmDel(false)
       onClose()
     } catch (e2) {
@@ -539,12 +543,18 @@ export function EntryForm({ open, entry, start, fin, where, onClose: close }: { 
             {entry && `${money(entry.row.amount)}「${entry.row.description || '未填說明'}」`}刪除後無法復原。
             {(entry?.kind === 'transfer' || d.account) && ` 帳戶餘額會跟著改回來${entry?.kind === 'transfer' && d.fee ? '，手續費也會一起刪掉' : ''}。`}
             {entry && entry.kind !== 'transfer' && entry.row.visibility === 'shared' && ` 這是共同${KIND_TEXT[entry.kind]}，另一半也會看不到。`}
+            {fixedId && (
+              <button type="button" disabled={deleting} onClick={() => void doDelete(true)} className="mt-4 block w-full rounded-xl border border-clay/35 px-4 py-3 text-left hover:bg-clay/5 disabled:opacity-60">
+                <span className="block font-medium text-clay">這筆和之後的都刪</span>
+                <span className="mt-0.5 block text-xs text-ink/70">「固定收支」裡的這一項也會移除，其他已經記下的會保留。</span>
+              </button>
+            )}
           </>
         }
-        confirmLabel="刪除"
+        confirmLabel={fixedId ? '只刪這筆' : '刪除'}
         danger
         loading={deleting}
-        onConfirm={doDelete}
+        onConfirm={() => void doDelete()}
         onCancel={() => setConfirmDel(false)}
       />
     </>

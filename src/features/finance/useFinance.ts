@@ -40,7 +40,7 @@ export interface ExpenseInput {
 export type FixedInput = Pick<
   FixedExpense,
   'visibility' | 'name' | 'amount' | 'category' | 'cycle' | 'next_due' | 'payer_id' | 'auto_pay' | 'is_active' | 'notes'
-> & { account_id?: string | null }
+> & { account_id?: string | null; skipped?: string[]; ends_before?: string | null }
 
 /**
  * 讀取某個月份的財務資料。RLS 會自動過濾：

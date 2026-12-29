@@ -57,10 +57,12 @@ export interface Income {
   account_id: string | null
   description: string
   notes: string | null
+  /** 由哪個固定收入產生 */
+  fixed_income_id: string | null
   created_at: string
   updated_at: string
 }
-export const INCOME_COLUMNS = 'id, household_id, owner_id, visibility, amount, received_on, category, account_id, description, notes, created_at, updated_at'
+export const INCOME_COLUMNS = 'id, household_id, owner_id, visibility, amount, received_on, category, account_id, description, notes, fixed_income_id, created_at, updated_at'
 
 /** 固定收入：薪水這種每個月固定進來的 */
 export interface FixedIncome {
@@ -80,6 +82,10 @@ export interface FixedIncome {
   notes: string | null
   /** 原本是幾號（phase25） */
   due_day?: number | null
+  /** 只刪掉某一次：這些日期跳過（phase25） */
+  skipped?: string[]
+  /** 從這天（含）開始就沒有了（phase25） */
+  ends_before?: string | null
 }
 export const FIXED_INCOME_COLUMNS = '*'
 

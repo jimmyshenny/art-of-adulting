@@ -85,6 +85,10 @@ export interface FixedExpense {
   account_id: string | null
   /** 原本是幾號（phase25）：小月用月底，下個月回到這一天 */
   due_day?: number | null
+  /** 只刪掉某一次：這些日期跳過（phase25） */
+  skipped?: string[]
+  /** 從這天（含）開始就沒有了（phase25） */
+  ends_before?: string | null
   updated_by: string | null
   created_at: string
   updated_at: string

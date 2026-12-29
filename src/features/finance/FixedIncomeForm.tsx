@@ -11,6 +11,7 @@ import { CYCLES, money, parseAmount, type Cycle } from '../../lib/finance'
 import { accountsFor, defaultAccount, type FixedIncome, type IncomeCategory } from '../../lib/accounts'
 import type { Visibility } from '../../lib/types'
 import { AccountPicker } from './AccountPicker'
+import { ScheduleNote } from './ScheduleNote'
 import type { FixedIncomeInput, MoneyApi } from './useMoney'
 
 type Draft = Omit<FixedIncomeInput, 'amount' | 'account_id' | 'notes'> & { amount: string; account: string; notes: string }
@@ -33,6 +34,8 @@ export function FixedIncomeForm({ open, item, api, onClose }: { open: boolean; i
     notes: item?.notes ?? '',
   })
   const [d, setD] = useState<Draft>(fresh)
+  /** 恢復刪掉的那幾次、取消結束日期 */
+  const [later, setLater] = useState<{ skipped?: string[]; ends_before?: string | null }>({})
   const [saving, setSaving] = useState(false)
   const [err, setErr] = useState<string | null>(null)
   const [confirmDel, setConfirmDel] = useState(false)
@@ -40,6 +43,7 @@ export function FixedIncomeForm({ open, item, api, onClose }: { open: boolean; i
     if (!open) return
     setD(fresh())
     setErr(null)
+    setLater({})
   }, [open, item]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setD((x) => ({ ...x, [k]: v }))
@@ -59,8 +63,11 @@ export function FixedIncomeForm({ open, item, api, onClose }: { open: boolean; i
     setErr(null)
     try {
       if (item) {
-        const patch: Partial<FixedIncomeInput> = { ...input }
+        const patch: Partial<FixedIncomeInput> = { ...input, ...later }
         if (!isOwner) delete patch.visibility
+        // 已經結束的重新啟用：結束日期也要拿掉，不然馬上又停
+        if (d.is_active && !item.is_active && item.ends_before) patch.ends_before = null
+        if (later.ends_before === null && !item.is_active) patch.is_active = true
         await api.updateFixedIncome(item.id, patch)
         toast('已儲存變更')
       } else {
@@ -155,6 +162,8 @@ export function FixedIncomeForm({ open, item, api, onClose }: { open: boolean; i
           {(api.accounts.length > 0 || foreign) && <AccountPicker label="存到哪個帳戶" accounts={accountsFor(api.accounts, d.visibility, d.account)} value={d.account} onChange={(v) => set('account', v)} hidden={foreign ? '另一半的帳戶' : undefined} none="不指定" />}
           {check('自動記帳', `先用「預定」排在月曆上，過完那天會自動記成收入${d.account ? '、加進帳戶' : ''}。金額每次不一樣的，可以不勾，自己按「收到了」。`, d.auto_add, (v) => set('auto_add', v))}
           {item && check('暫停', '暫時沒有這筆收入，保留設定但不再記。', !d.is_active, (v) => set('is_active', !v))}
+          {item && <ScheduleNote item={{ ...item, ...later }} onChange={(x) => setLater((v) => ({ ...v, ...x }))} />}
+
           <TextArea label="備註" value={d.notes} onChange={(e) => set('notes', e.target.value)} maxLength={500} placeholder="選填" />
           {err && (
             <p className="rounded-lg bg-clay/5 px-3 py-2 text-sm text-clay" role="alert">

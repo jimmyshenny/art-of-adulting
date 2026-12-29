@@ -12,6 +12,7 @@ import type { Visibility } from '../../lib/types'
 import { accountsFor, payerOf, type Account } from '../../lib/accounts'
 import type { FixedInput } from './useFinance'
 import { AccountPicker } from './AccountPicker'
+import { ScheduleNote } from './ScheduleNote'
 
 interface Draft {
   name: string
@@ -64,6 +65,8 @@ export function FixedExpenseForm({
     notes: item?.notes ?? '',
   })
   const [d, setD] = useState<Draft>(fresh)
+  /** 恢復刪掉的那幾次、取消結束日期 */
+  const [later, setLater] = useState<{ skipped?: string[]; ends_before?: string | null }>({})
   const [saving, setSaving] = useState(false)
   const [err, setErr] = useState<string | null>(null)
   const [confirmDel, setConfirmDel] = useState(false)
@@ -73,6 +76,7 @@ export function FixedExpenseForm({
     if (open) {
       setD(fresh())
       setErr(null)
+      setLater({})
     }
   }, [open, item]) // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -107,8 +111,11 @@ export function FixedExpenseForm({
     setErr(null)
     try {
       if (item) {
-        const patch: Partial<FixedInput> = { ...input }
+        const patch: Partial<FixedInput> = { ...input, ...later }
         if (!isOwner) delete patch.visibility
+        // 已經結束的重新啟用：結束日期也要拿掉，不然馬上又停
+        if (d.is_active && !item.is_active && item.ends_before) patch.ends_before = null
+        if (later.ends_before === null && !item.is_active) patch.is_active = true
         await onUpdate(item.id, patch)
         toast('已儲存變更')
       } else {
@@ -220,6 +227,8 @@ export function FixedExpenseForm({
               </span>
             </label>
           )}
+
+          {item && <ScheduleNote item={{ ...item, ...later }} onChange={(x) => setLater((v) => ({ ...v, ...x }))} />}
 
           <TextArea label="備註" value={d.notes} onChange={(e) => set('notes', e.target.value)} maxLength={500} placeholder="選填，例如：中華電信 4G 方案" />
 

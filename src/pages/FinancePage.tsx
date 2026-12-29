@@ -1,7 +1,7 @@
 import type { View } from '../components/Layout'
 import { useHit } from '../lib/hit'
 import { totalsOf, type FixedIncome } from '../lib/accounts'
-import { plansIn, type Plan } from '../lib/schedule'
+import { endPatch, lastDate, plansIn, skipPatch, type Plan } from '../lib/schedule'
 import { useGoals } from '../features/grow/useGoals'
 import { ProgressBar } from '../features/grow/GoalsTab'
 import { progressOf } from '../lib/goals'
@@ -15,6 +15,7 @@ import { EntryForm, hasEntryDraft, type Entry, type EntryStart } from '../featur
 import { EntryRow, byNewest, entryDate } from '../features/finance/EntryRow'
 import { MoneyCalendar, type DayTotal } from '../features/finance/MoneyCalendar'
 import { PlanRow } from '../features/finance/PlanRow'
+import { PlanSheet } from '../features/finance/PlanSheet'
 import { useMoney } from '../features/finance/useMoney'
 import { useToast } from '../components/Toast'
 import { useAuth } from '../context/AuthContext'
@@ -136,6 +137,7 @@ export function FinancePage({ onNavigate }: { onNavigate?: (v: View) => void }) 
   const [editingFixed, setEditingFixed] = useState<FixedExpense | null>(null)
   const [incomeOpen, setIncomeOpen] = useState(false)
   const [editingIncome, setEditingIncome] = useState<FixedIncome | null>(null)
+  const [planOpen, setPlanOpen] = useState<Plan | null>(null)
   const [budgetOpen, setBudgetOpen] = useState(false)
   const [paying, setPaying] = useState<string | null>(null)
 
@@ -219,7 +221,7 @@ export function FinancePage({ onNavigate }: { onNavigate?: (v: View) => void }) 
   const planRows = (d: string) =>
     plans
       .filter((p) => p.date === d)
-      .map((p) => <PlanRow key={`${p.row.id}${p.date}`} plan={p} accountOf={wallet.accountOf} busy={paying === p.row.id} onOpen={() => (p.kind === 'expense' ? setEditingFixed(p.row) : setEditingIncome(p.row))} onDone={() => void (p.kind === 'expense' ? pay(p.row) : receive(p.row))} />)
+      .map((p) => <PlanRow key={`${p.row.id}${p.date}`} plan={p} accountOf={wallet.accountOf} busy={paying === p.row.id} onOpen={() => setPlanOpen(p)} onDone={() => void (p.kind === 'expense' ? pay(p.row) : receive(p.row))} />)
 
   const delta = api.prevTotal > 0 ? Math.round(((s.total - api.prevTotal) / api.prevTotal) * 100) : null
   const isCurrent = month === thisMonth()
@@ -245,6 +247,19 @@ export function FinancePage({ onNavigate }: { onNavigate?: (v: View) => void }) 
       toast(toMessage(e), 'error')
     } finally {
       setPaying(null)
+    }
+  }
+
+  /** 預定的固定收支：只刪這次，或這次和之後都刪 */
+  async function dropPlan(p: Plan, after: boolean) {
+    const patch = after ? endPatch(p.row, p.date) : skipPatch(p.row, p.date)
+    try {
+      if (p.kind === 'expense') await (patch ? api.updateFixed(p.row.id, patch) : api.removeFixed(p.row.id))
+      else await (patch ? wallet.updateFixedIncome(p.row.id, patch) : wallet.removeFixedIncome(p.row.id))
+      toast(after ? `「${p.row.name}」${formatShort(p.date)}和之後的都刪了` : `「${p.row.name}」${formatShort(p.date)}這次刪掉了`)
+      setPlanOpen(null)
+    } catch (e) {
+      toast(toMessage(e), 'error')
     }
   }
 
@@ -537,6 +552,7 @@ export function FinancePage({ onNavigate }: { onNavigate?: (v: View) => void }) 
                         <p className="mt-0.5 text-xs text-ink/70">
                           {money(f.amount)} · {cycleLabel(f.cycle)} · {formatShort(f.next_due)}
                           {Math.abs(daysFromToday(f.next_due)) <= 7 && ` ${relativeDue(f.next_due)}`}
+                          {lastDate(f) && ` · 到 ${formatShort(lastDate(f)!)} 為止`}
                           {wallet.accountOf(f.account_id) && ` · ${wallet.accountOf(f.account_id)!.name}`}
                         </p>
                       </button>
@@ -598,6 +614,7 @@ export function FinancePage({ onNavigate }: { onNavigate?: (v: View) => void }) 
                             {formatShort(f.next_due)}
                             {daysFromToday(f.next_due) <= 7 && ` ${relativeDue(f.next_due)}`}
                           </span>
+                          {lastDate(f) && ` · 到 ${formatShort(lastDate(f)!)} 為止`}
                           {wallet.accountOf(f.account_id) ? ` · ${wallet.accountOf(f.account_id)!.name}` : f.visibility === 'shared' && f.payer_id && ` · ${nameOf(f.payer_id)}`}
                         </p>
                       </button>
@@ -654,6 +671,17 @@ export function FinancePage({ onNavigate }: { onNavigate?: (v: View) => void }) 
         onCreate={api.addFixed}
         onUpdate={api.updateFixed}
         onDelete={api.removeFixed}
+      />
+      <PlanSheet
+        plan={planOpen}
+        onClose={() => setPlanOpen(null)}
+        onEdit={() => {
+          if (planOpen?.kind === 'expense') setEditingFixed(planOpen.row)
+          else if (planOpen) setEditingIncome(planOpen.row)
+          setPlanOpen(null)
+        }}
+        onSkip={() => dropPlan(planOpen!, false)}
+        onEnd={() => dropPlan(planOpen!, true)}
       />
       <FixedIncomeForm
         open={incomeOpen || !!editingIncome}
