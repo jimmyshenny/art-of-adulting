@@ -12,6 +12,7 @@
   --color-olive-dark: #314955; /* 主色按下 */
   --color-ink: #2A241E;        /* 文字（深咖，接近黑） */
   --color-clay: #A43E2B;       /* 警示、逾期、刪除 */
+  --color-leaf: #3F7350;       /* 收入 */
 
   --font-serif: "Cormorant Garamond", "Noto Serif TC", Georgia, serif;
   --font-sans: "DM Sans", "Noto Sans TC", -apple-system, "PingFang TC", system-ui, sans-serif;
@@ -29,6 +30,7 @@
   --color-olive-dark: #B8D0DB;
   --color-ink: #EEE7DB;
   --color-clay: #E38A74;
+  --color-leaf: #97C9A3;
 }
 
 @layer base {

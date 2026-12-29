@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useState, type SyntheticEvent } from 'react'
 import { ArrowDown, ChevronDown, Lock, Plus, Trash2, Users, X } from 'lucide-react'
 import { Button, ConfirmDialog, Field, Modal, Segmented, SelectField, TextArea, cx } from '../../components/ui'
 import { useToast } from '../../components/Toast'
@@ -7,13 +7,16 @@ import { useHousehold } from '../../context/HouseholdContext'
 import { toMessage } from '../../lib/errors'
 import { todayISO, formatDateTime } from '../../lib/dates'
 import { optionsWith } from '../../lib/categories'
-import { calc, cleanExpr, hasOp } from '../../lib/calc'
+import { calc } from '../../lib/calc'
+import { supabase } from '../../lib/supabase'
 import { PAYMENT_METHODS, money, parseAmount, type Category, type Expense, type PaymentMethod } from '../../lib/finance'
 import { MAX_TEMPLATES, accountsFor, defaultAccount, payOf, rememberAccount, type Income, type IncomeCategory, type MoneyTemplate, type Transfer } from '../../lib/accounts'
 import type { Visibility } from '../../lib/types'
 import type { ExpenseInput, FinanceApi } from './useFinance'
 import { useMoney } from './useMoney'
 import { AccountPicker } from './AccountPicker'
+import { AmountField } from './AmountField'
+import { DateChip } from './DateChip'
 import { Keypad } from './Keypad'
 
 export type EntryKind = 'expense' | 'income' | 'transfer'
@@ -29,6 +32,8 @@ export interface EntryStart {
 interface Draft {
   kind: EntryKind
   amount: string
+  /** 轉帳手續費 */
+  fee: string
   category: Category
   income: IncomeCategory
   account: string
@@ -55,6 +60,7 @@ export function EntryForm({ open, entry, start, fin, onClose }: { open: boolean;
     const base: Draft = {
       kind: entry?.kind ?? start?.kind ?? 'expense',
       amount: entry ? String(entry.row.amount) : '',
+      fee: '',
       category: 'food',
       income: 'salary',
       account: start?.account ?? '',
@@ -84,7 +90,8 @@ export function EntryForm({ open, entry, start, fin, onClose }: { open: boolean;
   const [d, setD] = useState<Draft>(fresh)
   /** 帳戶自己選過了沒；沒有就自動帶入上次用的 */
   const [picked, setPicked] = useState(false)
-  const [pad, setPad] = useState(true)
+  /** 計算機鍵盤現在在填哪一格；null＝收起來 */
+  const [pad, setPad] = useState<'amount' | 'fee' | null>('amount')
   const [more, setMore] = useState(false)
   const [saving, setSaving] = useState(false)
   const [err, setErr] = useState<string | null>(null)
@@ -97,13 +104,33 @@ export function EntryForm({ open, entry, start, fin, onClose }: { open: boolean;
     if (!open) return
     setD(fresh())
     setPicked(!!entry || !!start?.account)
-    setPad(!entry)
+    setPad(entry ? null : 'amount')
     setMore(!!entry)
     setErr(null)
     setManaging(false)
     setNaming(null)
   }, [open, entry]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  // 編輯轉帳：讀出原本的手續費（另外存成一筆支出）
+  const transferId = open && entry?.kind === 'transfer' ? entry.row.id : null
+  useEffect(() => {
+    if (!transferId) return
+    let on = true
+    void supabase
+      .from('expenses')
+      .select('amount')
+      .eq('transfer_id', transferId)
+      .then(({ data }) => {
+        const fee = ((data ?? []) as { amount: number }[]).reduce((t, x) => t + x.amount, 0)
+        if (on && fee) setD((x) => ({ ...x, fee: String(fee) }))
+      })
+    return () => {
+      on = false
+    }
+  }, [transferId])
+
+  /** 「調整餘額」的紀錄：只能改金額、日期、說明 */
+  const adjust = entry?.kind === 'transfer' && entry.row.kind === 'adjust'
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setD((x) => ({ ...x, [k]: v }))
   const isOwner = !entry || entry.row.owner_id === me
   const mine = api.accounts
@@ -155,17 +182,19 @@ export function EntryForm({ open, entry, start, fin, onClose }: { open: boolean;
     }
   }
 
-  async function submit(e: FormEvent) {
+  async function submit(e: SyntheticEvent, again = false) {
     e.preventDefault()
     const amount = result === null ? null : parseAmount(String(result))
     if (amount === null) {
-      setPad(true)
+      setPad('amount')
       return setErr('請輸入正確的金額（1 到 10,000,000 元）。')
     }
     if (!d.date) return setErr('請選擇日期。')
     const description = d.description.trim()
-    if (d.kind === 'transfer' && (!d.account || !d.to)) return setErr('請選擇從哪個帳戶轉到哪個帳戶。')
-    if (d.kind === 'transfer' && d.account === d.to) return setErr('轉出和轉入要是不同的帳戶。')
+    const fee = d.kind === 'transfer' && d.fee ? calc(d.fee) : 0
+    if (fee === null || fee < 0 || fee > 100000) return setErr('手續費請填 0 到 100,000 元。')
+    if (d.kind === 'transfer' && !adjust && (!d.account || !d.to)) return setErr('請選擇從哪個帳戶轉到哪個帳戶。')
+    if (d.kind === 'transfer' && !adjust && d.account === d.to) return setErr('轉出和轉入要是不同的帳戶。')
     const acct = api.ready ? { account_id: d.account || null } : {}
     let done = `已記下 ${money(amount)}`
     if (!entry && account && d.kind !== 'transfer') done += `，${account.name}${account.kind === 'card' ? `未繳 ${money(amount - account.balance)}` : `剩 ${money(account.balance + (d.kind === 'income' ? amount : -amount))}`}`
@@ -195,13 +224,17 @@ export function EntryForm({ open, entry, start, fin, onClose }: { open: boolean;
         if (entry) await api.updateIncome(entry.row.id, isOwner ? input : { ...input, visibility: entry.kind === 'income' ? entry.row.visibility : input.visibility })
         else await api.addIncome(input)
       } else {
-        const input = { from_account: d.account, to_account: d.to, amount, moved_on: d.date, description: description.slice(0, 60) }
-        if (entry) await api.updateTransfer(entry.row.id, input)
-        else await api.addTransfer(input)
+        if (adjust) await api.updateAdjust(entry.row.id, { amount, moved_on: d.date, description: description.slice(0, 60) })
+        else await api.saveTransfer(entry?.row.id ?? null, { from: d.account, to: d.to, amount, fee, date: d.date, description: description.slice(0, 60) })
+        if (fee) done += `，手續費 ${money(fee)}`
       }
       if (!entry && picked && d.kind !== 'transfer') rememberAccount(d.kind, d.visibility, d.account)
       toast(entry ? '已儲存變更' : done)
-      onClose()
+      if (!again) return onClose()
+      // 接著記下一筆：日期、帳戶、類別都留著
+      setPicked(true)
+      setD((x) => ({ ...x, amount: '', fee: '', description: '', notes: '' }))
+      setPad('amount')
     } catch (e2) {
       setErr(toMessage(e2))
     } finally {
@@ -236,7 +269,7 @@ export function EntryForm({ open, entry, start, fin, onClose }: { open: boolean;
         open={open && !confirmDel}
         onClose={onClose}
         eyebrow={entry ? 'Edit' : 'New entry'}
-        title={entry ? `編輯${KIND_TEXT[entry.kind]}` : '記一筆'}
+        title={adjust ? '編輯餘額調整' : entry ? `編輯${KIND_TEXT[entry.kind]}` : '記一筆'}
         footer={
           <>
             {err && (
@@ -244,36 +277,44 @@ export function EntryForm({ open, entry, start, fin, onClose }: { open: boolean;
                 {err}
               </p>
             )}
-            {pad && <Keypad value={d.amount} onChange={(v) => set('amount', v)} onHide={() => setPad(false)} />}
-            <div className="flex items-center justify-between gap-2">
-              {entry ? (
+            {pad && <Keypad value={d[pad]} onChange={(v) => set(pad, v)} onHide={() => setPad(null)} />}
+            {entry ? (
+              <div className="flex items-center justify-between gap-2">
                 <Button variant="ghost" className="px-3 text-clay hover:bg-clay/10" onClick={() => setConfirmDel(true)}>
                   <Trash2 className="size-4" /> 刪除
                 </Button>
-              ) : (
-                <span />
-              )}
-              <div className="flex gap-2">
-                <Button variant="secondary" onClick={onClose} disabled={saving}>
-                  取消
+                <div className="flex gap-2">
+                  <Button variant="secondary" onClick={onClose} disabled={saving}>
+                    取消
+                  </Button>
+                  <Button type="submit" form="entry-form" loading={saving}>
+                    儲存
+                  </Button>
+                </div>
+              </div>
+            ) : (
+              <div className="grid grid-cols-2 gap-2">
+                <Button variant="secondary" disabled={saving} onClick={(e) => void submit(e, true)}>
+                  儲存並再記一筆
                 </Button>
                 <Button type="submit" form="entry-form" loading={saving}>
                   儲存
                 </Button>
               </div>
-            </div>
+            )}
           </>
         }
       >
         <form
           id="entry-form"
-          onSubmit={submit}
+          onSubmit={(e) => void submit(e)}
           className="space-y-5"
           noValidate
           // 要打字的欄位：收起數字鍵盤，讓位給手機鍵盤
-          onFocusCapture={(e) => (e.target as HTMLElement).matches('input:not(#amount):not([type=checkbox]), textarea, select') && setPad(false)}
+          onFocusCapture={(e) => (e.target as HTMLElement).matches('input:not([data-pad]):not([type=checkbox]):not([type=date]), textarea, select') && setPad(null)}
         >
-          {!entry && api.ready && (
+          <div className="flex flex-wrap items-center justify-between gap-2">
+          {!entry && api.ready ? (
             <Segmented<EntryKind>
               label="要記什麼"
               value={d.kind}
@@ -289,37 +330,14 @@ export function EntryForm({ open, entry, start, fin, onClose }: { open: boolean;
                 { value: 'transfer', label: '轉帳' },
               ]}
             />
+          ) : (
+            <span className="text-sm text-ink/70">日期</span>
           )}
-
-          <div>
-            <label htmlFor="amount" className="mb-1.5 block text-sm font-medium text-ink/80">
-              金額
-            </label>
-            <div className={cx('flex items-baseline gap-2 border-b-2 pb-1', pad ? 'border-olive' : 'border-ink/20 focus-within:border-olive')}>
-              <span className="font-sans text-xl font-semibold text-ink/65">NT$</span>
-              <input
-                id="amount"
-                // 用下面的計算機鍵盤，不跳出手機鍵盤；電腦可以直接打字
-                inputMode="none"
-                autoComplete="off"
-                autoFocus={!entry}
-                value={d.amount}
-                onFocus={() => setPad(true)}
-                onClick={() => setPad(true)}
-                onChange={(e) => set('amount', cleanExpr(e.target.value))}
-                onKeyDown={(e) => {
-                  if (e.key !== 'Enter' && e.key !== '=') return
-                  if (e.key === '=' || hasOp(d.amount)) {
-                    e.preventDefault()
-                    if (result && result > 0) set('amount', String(result))
-                  }
-                }}
-                placeholder="0"
-                className={cx('w-full min-w-0 bg-transparent font-sans font-semibold leading-tight tabular-nums text-ink placeholder:text-ink/25 focus:outline-none', d.amount.length > 9 ? 'text-2xl' : 'text-[2.5rem]')}
-              />
-              {hasOp(d.amount) && result !== null && <span className="shrink-0 whitespace-nowrap font-sans text-lg font-semibold tabular-nums text-olive">= {result.toLocaleString('zh-TW')}</span>}
-            </div>
+            <DateChip value={d.date} onChange={(v) => set('date', v)} />
           </div>
+
+          <AmountField id="amount" label="金額" value={d.amount} onChange={(v) => set('amount', v)} active={pad === 'amount'} onActive={() => setPad('amount')} autoFocus={!entry} />
+          {d.kind === 'transfer' && !adjust && <AmountField id="fee" label="手續費" small value={d.fee} onChange={(v) => set('fee', v)} active={pad === 'fee'} onActive={() => setPad('fee')} />}
 
           {/* 常用範本 */}
           {!entry && api.ready && d.kind !== 'transfer' && (
@@ -378,7 +396,7 @@ export function EntryForm({ open, entry, start, fin, onClose }: { open: boolean;
             </div>
           )}
 
-          {d.kind === 'transfer' ? (
+          {adjust ? null : d.kind === 'transfer' ? (
             <>
               {active.length < 2 && <p className="rounded-lg bg-cream px-3 py-2 text-sm text-ink/75">要有兩個帳戶才能轉帳，先到「資產庫」新增。</p>}
               <AccountPicker label="從哪裡轉出" accounts={active.filter((a) => a.id !== d.to)} value={d.account} onChange={(v) => set('account', v)} hidden={foreign ? '另一半的帳戶' : undefined} />
@@ -389,7 +407,7 @@ export function EntryForm({ open, entry, start, fin, onClose }: { open: boolean;
                   全部繳清 {money(-target.balance)}
                 </button>
               )}
-              <p className="text-xs text-ink/65">提款、繳卡費、把錢存進共同帳戶都用這個，不會算成支出或收入。</p>
+              <p className="text-xs text-ink/65">提款、繳卡費、把錢存進共同帳戶都用這個，不會算成支出或收入。有手續費的話，會從轉出的帳戶扣，記成一筆支出。</p>
             </>
           ) : (
             <>
@@ -454,18 +472,16 @@ export function EntryForm({ open, entry, start, fin, onClose }: { open: boolean;
             </div>
           )}
 
-          <button type="button" onClick={() => setMore((v) => !v)} className="flex min-h-10 items-center gap-1 text-sm text-olive" aria-expanded={more}>
-            <ChevronDown className={cx('size-4 transition-transform', more && 'rotate-180')} />
-            {d.kind === 'expense' && !d.account ? '日期、付款人、付款方式' : d.kind === 'transfer' ? '日期' : '日期、備註'}
-            {!more && d.date !== todayISO() && <span className="text-ink/60">（{d.date.replace(/-/g, '/')}）</span>}
-          </button>
+          {d.kind !== 'transfer' && (
+            <button type="button" onClick={() => setMore((v) => !v)} className="flex min-h-10 items-center gap-1 text-sm text-olive" aria-expanded={more}>
+              <ChevronDown className={cx('size-4 transition-transform', more && 'rotate-180')} />
+              {d.kind === 'expense' && !d.account ? '付款人、付款方式、備註' : '備註'}
+            </button>
+          )}
 
-          {more && (
+          {more && d.kind !== 'transfer' && (
             <div className="space-y-4">
-              <div className="grid grid-cols-2 gap-3">
-                <Field label="日期" type="date" value={d.date} onChange={(e) => set('date', e.target.value)} />
-                {d.kind === 'expense' && !d.account && <SelectField label="付款方式" value={d.payment_method} onChange={(v) => set('payment_method', v as PaymentMethod)} options={PAYMENT_METHODS} />}
-              </div>
+              {d.kind === 'expense' && !d.account && <SelectField label="付款方式" value={d.payment_method} onChange={(v) => set('payment_method', v as PaymentMethod)} options={PAYMENT_METHODS} />}
               {d.kind === 'expense' && !d.account && d.visibility === 'shared' && (
                 <SelectField
                   label="誰付的"
@@ -474,7 +490,7 @@ export function EntryForm({ open, entry, start, fin, onClose }: { open: boolean;
                   options={[...members.map((m) => ({ value: m.user_id, label: m.display_name })), { value: '', label: api.ready ? '不指定' : '共同帳戶／不指定' }]}
                 />
               )}
-              {d.kind !== 'transfer' && <TextArea label="備註" value={d.notes} onChange={(e) => set('notes', e.target.value)} maxLength={500} placeholder="選填" />}
+              <TextArea label="備註" value={d.notes} onChange={(e) => set('notes', e.target.value)} maxLength={500} placeholder="選填" />
             </div>
           )}
 
@@ -500,7 +516,7 @@ export function EntryForm({ open, entry, start, fin, onClose }: { open: boolean;
         message={
           <>
             {entry && `${money(entry.row.amount)}「${entry.row.description || '未填說明'}」`}刪除後無法復原。
-            {(entry?.kind === 'transfer' || d.account) && ' 帳戶餘額會跟著改回來。'}
+            {(entry?.kind === 'transfer' || d.account) && ` 帳戶餘額會跟著改回來${entry?.kind === 'transfer' && d.fee ? '，手續費也會一起刪掉' : ''}。`}
             {entry && entry.kind !== 'transfer' && entry.row.visibility === 'shared' && ` 這是共同${KIND_TEXT[entry.kind]}，另一半也會看不到。`}
           </>
         }

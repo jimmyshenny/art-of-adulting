@@ -88,13 +88,13 @@ function buildSteps(me: string, partner: string | undefined, householdName: stri
       body: '花了錢、有收入、帳戶之間轉帳都按這裡。金額可以直接用加減乘除算；常記的可以存成「常用」，下次點一下就填好。',
       example: '120+65 · 外食 · 共同帳戶付',
     },
-    { view: 'finances', tab: 'entries', target: '[data-tour="budget"]', title: '每月預算', body: '設定每個月共同的預算，也可以替各分類設預算，快超過時看得到。', example: '每月共同預算 20,000' },
+    { view: 'finances', tab: 'summary', target: '[data-tour="budget"]', title: '每月預算', body: '設定每個月共同的預算，也可以替各分類設預算，快超過時看得到。', example: '每月共同預算 20,000' },
     {
       view: 'finances',
       tab: 'assets',
       target: 'section[aria-label="資產庫"]',
       title: '資產庫',
-      body: '把銀行、錢包、信用卡加進來。記帳時選用哪個付，餘額就會自動扣掉。選「只有我」的帳戶，另一半看不到。',
+      body: '把銀行、錢包、信用卡加進來。記帳時選用哪個付，餘額就會自動扣掉；和實際對不起來時，點帳戶按「調整餘額」。選「只有我」的帳戶，另一半看不到。',
       example: '共同帳戶 · 家用錢包 · 信用卡',
     },
     {

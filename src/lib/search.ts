@@ -66,6 +66,14 @@ const SOURCES: Source[] = [
     toHit: (r) => ({ title: s(r.description) || incomeLabel(s(r.category)), text: `${s(r.description)} ${s(r.notes)}`, meta: `${money(Number(r.amount))} · ${s(r.received_on)}`, date: s(r.received_on) }),
   },
   {
+    table: 'fixed_incomes',
+    group: '固定收入',
+    columns: ['name', 'notes'],
+    select: 'id, name, notes, amount, next_due',
+    view: 'finances',
+    toHit: (r) => ({ title: s(r.name), text: `${s(r.name)} ${s(r.notes)}`, meta: `${money(Number(r.amount))} · 下次 ${s(r.next_due)}` }),
+  },
+  {
     table: 'accounts',
     group: '資產庫',
     columns: ['name'],

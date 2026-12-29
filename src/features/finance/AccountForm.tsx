@@ -7,6 +7,22 @@ import { ACCOUNT_KINDS, looksLikeNumber, type Account, type AccountKind } from '
 import type { Visibility } from '../../lib/types'
 import type { MoneyApi } from './useMoney'
 
+/** 計入餘額／不計入餘額 */
+export function InTotal({ value, onChange, disabled }: { value: boolean; onChange: (v: boolean) => void; disabled?: boolean }) {
+  return (
+    <Segmented<'yes' | 'no'>
+      label="要不要算進餘額"
+      value={value ? 'yes' : 'no'}
+      onChange={(v) => onChange(v === 'yes')}
+      disabled={disabled}
+      options={[
+        { value: 'yes', label: '計入餘額' },
+        { value: 'no', label: '不計入餘額' },
+      ]}
+    />
+  )
+}
+
 export interface AccountStart {
   name?: string
   kind?: AccountKind
@@ -32,14 +48,12 @@ export function AccountForm({ open, account, start, api, onClose }: { open: bool
   const [err, setErr] = useState<string | null>(null)
   const [confirmDel, setConfirmDel] = useState(false)
 
-  // 信用卡填「還沒繳多少」，存成負的
-  const shown = (a: Account) => String(a.kind === 'card' ? -a.balance || 0 : a.balance)
   useEffect(() => {
     if (!open) return
     setName(account?.name ?? start?.name ?? '')
     setKind(account?.kind ?? start?.kind ?? 'bank')
     setVisibility(account?.visibility ?? 'shared')
-    setBalance(account ? shown(account) : '')
+    setBalance('')
     setInTotal(account?.in_total ?? true)
     setArchived(account?.is_archived ?? false)
     setErr(null)
@@ -52,14 +66,12 @@ export function AccountForm({ open, account, start, api, onClose }: { open: bool
     if (looksLikeNumber(n)) return setErr('名稱裡的數字太長，看起來像帳號或卡號。為了安全，寫名稱就好。')
     const typed = readBalance(balance)
     if (typed === null) return setErr('金額請填數字。')
-    const now = kind === 'card' ? -typed : typed
+    const now = kind === 'card' ? -typed : typed // 信用卡填「還沒繳多少」，存成負的
     setSaving(true)
     setErr(null)
     try {
       if (account) {
-        // 只有改了金額才調整：一開始的金額補上差額，之後的收支照樣加減
-        const changed = balance !== shown(account) || kind !== account.kind
-        await api.updateAccount(account.id, { name: n, kind, in_total: inTotal, is_archived: archived, ...(changed ? { opening_balance: account.opening_balance + (now - account.balance) } : {}) })
+        await api.updateAccount(account.id, { name: n, kind, in_total: inTotal, is_archived: archived })
         toast('已儲存變更')
       } else {
         await api.addAccount({ name: n, kind, visibility, opening_balance: now, in_total: inTotal, is_archived: false })
@@ -138,14 +150,14 @@ export function AccountForm({ open, account, start, api, onClose }: { open: bool
             </div>
           </div>
           <Field label="名稱" value={name} onChange={(e) => setName(e.target.value)} maxLength={20} placeholder={`例如：${ACCOUNT_KINDS.find((k) => k.value === kind)?.example}`} hint="寫名稱就好，不要放帳號或卡號。" />
-          <Field
-            label={kind === 'card' ? '現在還沒繳的卡費（NT$）' : account ? '現在有多少（NT$）' : '現在裡面有多少（NT$）'}
+          {!account && <Field
+            label={kind === 'card' ? '現在還沒繳的卡費（NT$）' : '現在裡面有多少（NT$）'}
             inputMode="decimal"
             value={balance}
             onChange={(e) => setBalance(e.target.value.replace(/[^\d,.\-−－]/g, ''))}
             placeholder="0"
-            hint={account ? '和實際的對不起來時，直接改成正確的金額。' : '之後記帳會自動加減，不用再改。'}
-          />
+            hint="之後記帳會自動加減，不用再改。"
+          />}
           {!account && (
             <div className="space-y-1.5">
               <p className="text-sm font-medium text-ink/80">誰看得到</p>
@@ -161,7 +173,11 @@ export function AccountForm({ open, account, start, api, onClose }: { open: bool
               <p className="text-xs text-ink/65">{visibility === 'shared' ? '兩個人都看得到餘額，也都可以用它記帳。' : '另一半看不到這個帳戶和餘額。'}新增後就不能改。</p>
             </div>
           )}
-          {check('算進總資產', '定存、儲蓄險這種暫時不動的錢，可以不勾。', inTotal, setInTotal)}
+          <div className="space-y-1.5">
+            <p className="text-sm font-medium text-ink/80">要不要算進餘額</p>
+            <InTotal value={inTotal} onChange={setInTotal} />
+            <p className="text-xs text-ink/65">定存、儲蓄險、代墊這種不能隨時用的錢，可以選「不計入」。</p>
+          </div>
           {account && check('不再使用', '記帳時不會出現，以前的紀錄都留著。', archived, setArchived)}
           {err && (
             <p className="rounded-lg bg-clay/5 px-3 py-2 text-sm text-clay" role="alert">

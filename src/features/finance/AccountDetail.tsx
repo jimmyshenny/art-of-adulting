@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { ArrowLeftRight, Pencil, Plus } from 'lucide-react'
+import { ArrowLeftRight, Pencil, Plus, Scale } from 'lucide-react'
 import { Button, ErrorState, LoadingBlock, Modal } from '../../components/ui'
 import { supabase } from '../../lib/supabase'
 import { toMessage } from '../../lib/errors'
@@ -8,20 +8,22 @@ import { EXPENSE_COLUMNS, money, type Expense } from '../../lib/finance'
 import { INCOME_COLUMNS, TRANSFER_COLUMNS, accountKindLabel, type Account, type Income, type Transfer } from '../../lib/accounts'
 import { EntryRow, byNewest, entryDate } from './EntryRow'
 import type { Entry, EntryStart } from './EntryForm'
+import { InTotal } from './AccountForm'
 
 const LIMIT = 50
 
 /** 一個帳戶的餘額和最近的進出 */
-export function AccountDetail({ account, accountOf, nameOf, onClose, onEdit, onAdd, onOpen }: { account: Account | null; accountOf: (id: string | null) => Account | undefined; nameOf: (id: string | null | undefined) => string; onClose: () => void; onEdit: () => void; onAdd: (s: EntryStart) => void; onOpen: (e: Entry) => void }) {
+export function AccountDetail({ account, accountOf, nameOf, onClose, onEdit, onAdd, onOpen, onInTotal, onAdjust }: { account: Account | null; onAdjust: () => void; onInTotal: (v: boolean) => Promise<void>; accountOf: (id: string | null) => Account | undefined; nameOf: (id: string | null | undefined) => string; onClose: () => void; onEdit: () => void; onAdd: (s: EntryStart) => void; onOpen: (e: Entry) => void }) {
   const [rows, setRows] = useState<Entry[] | null>(null)
   const [err, setErr] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
   const id = account?.id
 
   const load = async () => {
     if (!id) return
     setErr(null)
     const [e, i, t] = await Promise.all([
-      supabase.from('expenses').select(`${EXPENSE_COLUMNS}, account_id`).eq('account_id', id).order('spent_on', { ascending: false }).limit(LIMIT),
+      supabase.from('expenses').select(`${EXPENSE_COLUMNS}, account_id, transfer_id`).eq('account_id', id).order('spent_on', { ascending: false }).limit(LIMIT),
       supabase.from('incomes').select(INCOME_COLUMNS).eq('account_id', id).order('received_on', { ascending: false }).limit(LIMIT),
       supabase.from('transfers').select(TRANSFER_COLUMNS).or(`from_account.eq.${id},to_account.eq.${id}`).order('moved_on', { ascending: false }).limit(LIMIT),
     ])
@@ -58,12 +60,29 @@ export function AccountDetail({ account, accountOf, nameOf, onClose, onEdit, onA
             <Button variant="secondary" className="min-h-10 px-4" onClick={() => onAdd(card ? { kind: 'transfer', to: account.id } : { kind: 'transfer', account: account.id })}>
               <ArrowLeftRight className="size-4" /> {card ? '繳卡費' : '轉帳'}
             </Button>
+            <Button variant="secondary" className="min-h-10 px-4" onClick={onAdjust}>
+              <Scale className="size-4" /> 調整餘額
+            </Button>
           </>
         )}
         <Button variant="ghost" className="min-h-10 px-3" onClick={onEdit}>
           <Pencil className="size-4" /> 編輯
         </Button>
       </div>
+      {!account.is_archived && (
+        <div className="mt-4">
+          <InTotal
+            value={account.in_total}
+            disabled={busy}
+            onChange={(v) => {
+              setBusy(true)
+              void onInTotal(v)
+                .catch((e) => setErr(toMessage(e)))
+                .finally(() => setBusy(false))
+            }}
+          />
+        </div>
+      )}
       <p className="eyebrow mb-1 mt-7">Recent · 最近的進出</p>
       {err ? (
         <ErrorState message={err} onRetry={() => void load()} />

@@ -58,6 +58,8 @@ export interface Expense {
   fixed_expense_id: string | null
   /** 從哪個帳戶付（phase24） */
   account_id: string | null
+  /** 這是哪一筆轉帳的手續費（phase24） */
+  transfer_id?: string | null
   updated_by: string | null
   created_at: string
   updated_at: string

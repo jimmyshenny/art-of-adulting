@@ -1,6 +1,6 @@
 // 資產庫、收入、轉帳、常用範本（對應 supabase/phase24_accounts.sql）
 import type { CustomCategory, Visibility } from './types'
-import type { Category, PaymentMethod } from './finance'
+import type { Category, Cycle, PaymentMethod } from './finance'
 import { labelOf } from './categoryLabels'
 
 export type AccountKind = 'cash' | 'bank' | 'card' | 'emoney' | 'invest' | 'other'
@@ -60,10 +60,31 @@ export interface Income {
 }
 export const INCOME_COLUMNS = 'id, household_id, owner_id, visibility, amount, received_on, category, account_id, description, notes, created_at, updated_at'
 
+/** 固定收入：薪水這種每個月固定進來的 */
+export interface FixedIncome {
+  id: string
+  household_id: string
+  owner_id: string
+  visibility: Visibility
+  name: string
+  amount: number
+  category: IncomeCategory
+  cycle: Cycle
+  next_due: string
+  /** 到期自動記成收入 */
+  auto_add: boolean
+  is_active: boolean
+  account_id: string | null
+  notes: string | null
+}
+export const FIXED_INCOME_COLUMNS = 'id, household_id, owner_id, visibility, name, amount, category, cycle, next_due, auto_add, is_active, account_id, notes'
+
 export interface Transfer {
   id: string
   household_id: string
   owner_id: string
+  /** adjust＝調整餘額，可以只有一邊的帳戶 */
+  kind: 'transfer' | 'adjust'
   from_account: string | null
   to_account: string | null
   amount: number
@@ -71,7 +92,7 @@ export interface Transfer {
   description: string
   created_at: string
 }
-export const TRANSFER_COLUMNS = 'id, household_id, owner_id, from_account, to_account, amount, moved_on, description, created_at'
+export const TRANSFER_COLUMNS = 'id, household_id, owner_id, kind, from_account, to_account, amount, moved_on, description, created_at'
 
 export interface MoneyTemplate {
   id: string
@@ -93,7 +114,7 @@ export interface Totals {
   debts: number
   net: number
 }
-/** 資產、負債、淨額；「不再使用」和「不算進總資產」的不算 */
+/** 資產、負債、淨額；「不再使用」和「不計入餘額」的不算 */
 export function totalsOf(list: Account[]): Totals {
   const on = list.filter((a) => a.in_total && !a.is_archived)
   const assets = on.reduce((t, a) => t + Math.max(0, a.balance), 0)

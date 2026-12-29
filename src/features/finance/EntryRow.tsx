@@ -14,8 +14,10 @@ export function EntryRow({ entry, accountOf, nameOf, onOpen, side, showDate }: {
   const { kind, row } = entry
   const acct = (id: string | null) => (id ? (accountOf(id)?.name ?? '另一半的帳戶') : '')
   const shared = kind !== 'transfer' && row.visibility === 'shared'
-  const title = row.description || (kind === 'expense' ? categoryLabel(row.category) : kind === 'income' ? incomeLabel(row.category) : '轉帳')
-  const plus = kind === 'income' || side === 'in'
+  const title = row.description || (kind === 'expense' ? categoryLabel(row.category) : kind === 'income' ? incomeLabel(row.category) : row.kind === 'adjust' ? '餘額調整' : '轉帳')
+  /** 只有一邊的餘額調整 */
+  const single = entry.kind === 'transfer' && entry.row.kind === 'adjust' && !(entry.row.from_account && entry.row.to_account)
+  const plus = kind === 'income' || side === 'in' || (single && !side && entry.kind === 'transfer' && !!entry.row.to_account)
   const from = entry.kind === 'transfer' ? null : entry.row.account_id
   return (
     <li data-hit={`${TABLE[kind]}:${row.id}`}>
@@ -25,6 +27,7 @@ export function EntryRow({ entry, accountOf, nameOf, onOpen, side, showDate }: {
           <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-xs text-ink/70">
             {showDate && <span className="tabular-nums">{showDate}</span>}
             {entry.kind === 'transfer' ? (
+              single ? <span>{acct(entry.row.to_account ?? entry.row.from_account)}</span> :
               <span className="inline-flex items-center gap-1">
                 <ArrowLeftRight className="size-3" aria-hidden /> {acct(entry.row.from_account) || '已刪除的帳戶'} → {acct(entry.row.to_account) || '已刪除的帳戶'}
               </span>
@@ -40,8 +43,8 @@ export function EntryRow({ entry, accountOf, nameOf, onOpen, side, showDate }: {
             )}
           </p>
         </div>
-        <span className={cx('shrink-0 font-sans text-lg font-semibold tabular-nums', plus ? 'text-sage-dark' : kind === 'transfer' && !side && 'text-ink/60')}>
-          {plus && '+'}
+        <span className={cx('shrink-0 font-sans text-lg font-semibold tabular-nums', plus && kind === 'income' ? 'text-leaf' : plus && side ? 'text-leaf' : kind === 'transfer' && !side && 'text-ink/60')}>
+          {plus ? '+' : single && '−'}
           {money(row.amount)}
         </span>
       </button>

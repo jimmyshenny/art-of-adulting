@@ -25,6 +25,7 @@ const HOUSEHOLD_TABLES = [
   'household_tasks',
   'accounts',
   'incomes',
+  'fixed_incomes',
   'transfers',
   'money_templates',
   'expenses',

@@ -40,6 +40,7 @@ const ENTITY: Record<string, { label: string; view: string; tab?: string }> = {
   note: { label: '筆記', view: 'life', tab: 'notes' },
   expense: { label: '支出', view: 'finances' },
   income: { label: '收入', view: 'finances' },
+  fixed_income: { label: '固定收入', view: 'finances', tab: 'fixed' },
   account: { label: '帳戶', view: 'finances', tab: 'assets' },
   fixed: { label: '固定支出', view: 'finances' },
   budget: { label: '預算', view: 'finances' },

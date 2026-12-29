@@ -1,15 +1,19 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import { toMessage } from '../../lib/errors'
+import { todayISO } from '../../lib/dates'
 import { monthRange } from '../../lib/finance'
+import { settleNow } from './useFinance'
 import {
   ACCOUNT_COLUMNS,
+  FIXED_INCOME_COLUMNS,
   INCOME_COLUMNS,
   TEMPLATE_COLUMNS,
   TRANSFER_COLUMNS,
   notifyMoney,
   onMoney,
   type Account,
+  type FixedIncome,
   type Income,
   type MoneyTemplate,
   type Transfer,
@@ -17,7 +21,17 @@ import {
 
 export type AccountInput = Pick<Account, 'visibility' | 'name' | 'kind' | 'opening_balance' | 'in_total' | 'is_archived'>
 export type IncomeInput = Pick<Income, 'visibility' | 'amount' | 'received_on' | 'category' | 'account_id' | 'description' | 'notes'>
-export type TransferInput = Pick<Transfer, 'from_account' | 'to_account' | 'amount' | 'moved_on' | 'description'>
+export interface TransferInput {
+  from: string
+  to: string
+  amount: number
+  /** 手續費：另外記成一筆支出，從轉出的帳戶扣 */
+  fee: number
+  date: string
+  description: string
+}
+export type AdjustInput = Pick<Transfer, 'from_account' | 'to_account' | 'amount' | 'moved_on' | 'description'>
+export type FixedIncomeInput = Omit<FixedIncome, 'id' | 'household_id' | 'owner_id'>
 export type TemplateInput = Pick<MoneyTemplate, 'visibility' | 'kind' | 'name' | 'amount' | 'category' | 'account_id'>
 
 const notReady = (msg: string) => /does not exist|Could not find|schema cache/i.test(msg)
@@ -31,6 +45,7 @@ export function useMoney(householdId: string | undefined, month: string | null) 
   const [accounts, setAccounts] = useState<Account[]>([])
   const [incomes, setIncomes] = useState<Income[]>([])
   const [transfers, setTransfers] = useState<Transfer[]>([])
+  const [fixedIncomes, setFixedIncomes] = useState<FixedIncome[]>([])
   const [templates, setTemplates] = useState<MoneyTemplate[]>([])
   /** null＝還在讀；false＝資料庫還沒執行 phase24 */
   const [ready, setReady] = useState<boolean | null>(null)
@@ -41,14 +56,15 @@ export function useMoney(householdId: string | undefined, month: string | null) 
   const load = useCallback(async () => {
     if (!householdId) return
     const r = month ? monthRange(month) : null
-    const [a, b, t, i, m] = await Promise.all([
+    const [a, b, t, i, m, f] = await Promise.all([
       supabase.from('accounts').select(ACCOUNT_COLUMNS).eq('household_id', householdId).order('position', { ascending: true }).order('created_at', { ascending: true }),
       supabase.from('account_balances').select('account_id, balance').eq('household_id', householdId),
       supabase.from('money_templates').select(TEMPLATE_COLUMNS).eq('household_id', householdId).order('position', { ascending: true }),
       r ? supabase.from('incomes').select(INCOME_COLUMNS).eq('household_id', householdId).gte('received_on', r.start).lt('received_on', r.end).order('received_on', { ascending: false }) : null,
       r ? supabase.from('transfers').select(TRANSFER_COLUMNS).eq('household_id', householdId).gte('moved_on', r.start).lt('moved_on', r.end).order('moved_on', { ascending: false }) : null,
+      r ? supabase.from('fixed_incomes').select(FIXED_INCOME_COLUMNS).eq('household_id', householdId).order('next_due', { ascending: true }) : null,
     ])
-    const err = a.error ?? b.error ?? t.error ?? i?.error ?? m?.error
+    const err = a.error ?? b.error ?? t.error ?? i?.error ?? m?.error ?? f?.error
     if (err) {
       if (notReady(err.message)) setReady(false)
       else setError(toMessage(err))
@@ -59,6 +75,7 @@ export function useMoney(householdId: string | undefined, month: string | null) 
     setTemplates((t.data ?? []) as unknown as MoneyTemplate[])
     if (i) setIncomes((i.data ?? []) as unknown as Income[])
     if (m) setTransfers((m.data ?? []) as unknown as Transfer[])
+    if (f) setFixedIncomes((f.data ?? []) as unknown as FixedIncome[])
     setError(null)
     setReady(true)
   }, [householdId, month])
@@ -77,7 +94,7 @@ export function useMoney(householdId: string | undefined, month: string | null) 
     }
     const filter = `household_id=eq.${householdId}`
     let ch = supabase.channel(`money:${householdId}:${Math.random().toString(36).slice(2, 8)}`)
-    for (const table of ['accounts', 'incomes', 'transfers', 'expenses']) ch = ch.on('postgres_changes', { event: '*', schema: 'public', table, filter }, refresh)
+    for (const table of ['accounts', 'incomes', 'fixed_incomes', 'transfers', 'expenses']) ch = ch.on('postgres_changes', { event: '*', schema: 'public', table, filter }, refresh)
     ch.subscribe()
     return () => {
       window.clearTimeout(timer.current)
@@ -103,6 +120,7 @@ export function useMoney(householdId: string | undefined, month: string | null) 
     accounts,
     incomes,
     transfers,
+    fixedIncomes,
     templates,
     ready,
     error,
@@ -114,8 +132,27 @@ export function useMoney(householdId: string | undefined, month: string | null) 
     addIncome: (x: IncomeInput) => insert('incomes', x),
     updateIncome: (id: string, x: Partial<IncomeInput>) => update('incomes', id, x),
     removeIncome: (id: string) => remove('incomes', id),
-    addTransfer: (x: TransferInput) => insert('transfers', x),
-    updateTransfer: (id: string, x: Partial<TransferInput>) => update('transfers', id, x),
+    addFixedIncome: async (x: FixedIncomeInput) => {
+      await insert('fixed_incomes', x)
+      if (!x.auto_add || !x.is_active || x.next_due > todayISO()) return
+      await settleNow(householdId)
+      await load()
+      notifyMoney(me)
+    },
+    updateFixedIncome: (id: string, x: Partial<FixedIncomeInput>) => update('fixed_incomes', id, x),
+    removeFixedIncome: (id: string) => remove('fixed_incomes', id),
+    receive: (id: string) => run(supabase.rpc('receive_fixed_income', { p_fixed_id: id, p_received_on: todayISO() })),
+    /** 轉帳和手續費一起存；id 給 null＝新增 */
+    saveTransfer: (id: string | null, x: TransferInput) =>
+      run(supabase.rpc('save_transfer', { p_id: id, p_household_id: householdId, p_from: x.from, p_to: x.to, p_amount: x.amount, p_moved_on: x.date, p_description: x.description, p_fee: x.fee })),
+    addAdjust: (x: AdjustInput) => insert('transfers', { ...x, kind: 'adjust' }),
+    updateAdjust: (id: string, x: Partial<AdjustInput>) => update('transfers', id, x),
+    /** 某一天結束時的餘額 */
+    balanceOn: async (id: string, date: string): Promise<number> => {
+      const { data, error: e } = await supabase.rpc('account_balance_on', { p_account: id, p_date: date })
+      if (e) throw e
+      return Number(data ?? 0)
+    },
     removeTransfer: (id: string) => remove('transfers', id),
     /** 同名的常用範本就更新，不會重複 */
     saveTemplate: (x: TemplateInput) => {

@@ -1,12 +1,13 @@
 import type { View } from '../components/Layout'
 import { useHit } from '../lib/hit'
+import { totalsOf, type FixedIncome } from '../lib/accounts'
 import { useGoals } from '../features/grow/useGoals'
 import { ProgressBar } from '../features/grow/GoalsTab'
 import { progressOf } from '../lib/goals'
 import { onIntent, setTabIntent, takeTabIntent } from '../lib/intent'
 import { allItems } from '../lib/categories'
 import { useEffect, useMemo, useState } from 'react'
-import { ChevronLeft, ChevronRight, Lock, Plus, Repeat, SlidersHorizontal, Users } from 'lucide-react'
+import { ChevronDown, ChevronLeft, ChevronRight, Lock, Plus, Repeat, SlidersHorizontal, Users } from 'lucide-react'
 import { Badge, Button, EmptyState, ErrorState, LoadingBlock, Segmented, SectionHeader, cx } from '../components/ui'
 import { AssetsTab } from '../features/finance/AssetsTab'
 import { EntryForm, type Entry, type EntryStart } from '../features/finance/EntryForm'
@@ -30,21 +31,28 @@ import {
 } from '../lib/finance'
 import { BudgetForm } from '../features/finance/BudgetForm'
 import { FixedExpenseForm } from '../features/finance/FixedExpenseForm'
+import { FixedIncomeForm } from '../features/finance/FixedIncomeForm'
 import { useFinance } from '../features/finance/useFinance'
 
 type Filter = 'all' | 'shared' | 'personal'
+const FILTERS: { value: Filter; label: string }[] = [
+  { value: 'all', label: '全部' },
+  { value: 'shared', label: '共同' },
+  { value: 'personal', label: '我的' },
+]
 type Tab = 'entries' | 'assets' | 'fixed'
 const TABS: { value: Tab; label: string }[] = [
   { value: 'entries', label: '收支' },
   { value: 'assets', label: '資產庫' },
-  { value: 'fixed', label: '固定支出' },
+  { value: 'fixed', label: '固定收支' },
 ]
 const TAB_VALUES = TABS.map((t) => t.value)
-type Look = 'calendar' | 'list'
+type Look = 'summary' | 'calendar' | 'list'
 const LOOK_KEY = 'aoa.moneyLook'
 const readLook = (): Look => {
   try {
-    return localStorage.getItem(LOOK_KEY) === 'list' ? 'list' : 'calendar'
+    const v = localStorage.getItem(LOOK_KEY)
+    return v === 'list' || v === 'summary' ? v : 'calendar'
   } catch {
     return 'calendar'
   }
@@ -78,8 +86,9 @@ export function FinancePage({ onNavigate }: { onNavigate?: (v: View) => void }) 
   useEffect(
     () =>
       onIntent('finances', () => {
-        const t = takeTabIntent<Tab>('finances', TAB_VALUES)
-        if (t) setTab(t)
+        const t = takeTabIntent<Tab | 'summary'>('finances', [...TAB_VALUES, 'summary'])
+        if (t) setTab(t === 'summary' ? 'entries' : t)
+        if (t === 'summary') setLookState('summary')
       }),
     [],
   )
@@ -107,6 +116,7 @@ export function FinancePage({ onNavigate }: { onNavigate?: (v: View) => void }) 
     setTab('entries')
     setFilter('all')
     setShowAll(true)
+    setLookState((v) => (v === 'summary' ? 'calendar' : v))
     if (h.date) {
       setMonth(h.date.slice(0, 7))
       setDay(h.date)
@@ -115,12 +125,15 @@ export function FinancePage({ onNavigate }: { onNavigate?: (v: View) => void }) 
   useHit('expenses', reveal)
   useHit('incomes', reveal)
   useHit('fixed_expenses', () => setTab('fixed'))
+  useHit('fixed_incomes', () => setTab('fixed'))
   useHit('accounts', () => setTab('assets'))
 
   const [adding, setAdding] = useState<EntryStart | null>(null)
   const [editing, setEditing] = useState<Entry | null>(null)
   const [fixedOpen, setFixedOpen] = useState(false)
   const [editingFixed, setEditingFixed] = useState<FixedExpense | null>(null)
+  const [incomeOpen, setIncomeOpen] = useState(false)
+  const [editingIncome, setEditingIncome] = useState<FixedIncome | null>(null)
   const [budgetOpen, setBudgetOpen] = useState(false)
   const [paying, setPaying] = useState<string | null>(null)
 
@@ -144,6 +157,9 @@ export function FinancePage({ onNavigate }: { onNavigate?: (v: View) => void }) 
 
   const activeFixed = api.fixed.filter((f) => f.is_active)
   const pausedFixed = api.fixed.filter((f) => !f.is_active)
+  const steady = wallet.fixedIncomes.filter((f) => f.is_active)
+  const steadyOff = wallet.fixedIncomes.filter((f) => !f.is_active)
+  const steadyMonthly = steady.reduce((t, f) => t + monthlyAverage(f.amount, f.cycle), 0)
   const fixedMonthly = activeFixed.reduce((t, f) => t + monthlyAverage(f.amount, f.cycle), 0)
 
   const income = wallet.incomes.reduce((t, i) => t + i.amount, 0)
@@ -195,33 +211,103 @@ export function FinancePage({ onNavigate }: { onNavigate?: (v: View) => void }) 
     }
   }
 
+  async function receive(f: FixedIncome) {
+    setPaying(f.id)
+    try {
+      await wallet.receive(f.id)
+      toast(`「${f.name}」收到了，記下 ${money(f.amount)}`)
+    } catch (e) {
+      toast(toMessage(e), 'error')
+    } finally {
+      setPaying(null)
+    }
+  }
+
   if (api.loading) return <LoadingBlock />
   if (api.error) return <ErrorState message={api.error} onRetry={() => void api.reload()} />
 
+  // 餘額：資產庫裡「計入餘額」的帳戶加起來
+  const hasWallet = wallet.accounts.length > 0
+  const balance = totalsOf(wallet.accounts).net
+  const addStart: EntryStart = look === 'calendar' ? { date: shownDay } : {}
+  const figure = (label: string, n: number, color: string, link = false) => {
+    const text = `${n < 0 ? '−' : ''}$${Math.abs(n).toLocaleString('zh-TW')}`
+    return (
+      <span className="block min-w-0 px-1 text-center">
+        <span className="flex items-center justify-center gap-0.5 text-xs text-ink/65">
+          {label}
+          {link && <ChevronRight className="size-3" aria-hidden />}
+        </span>
+        <span className={cx('mt-1 block font-sans font-semibold tabular-nums tracking-tight', 'leading-6', text.length > 9 ? 'text-[min(0.8125rem,3.2vw)]' : text.length > 7 ? 'text-[min(0.9375rem,3.8vw)]' : 'text-[min(1.0625rem,4.3vw)]', color)}>{text}</span>
+      </span>
+    )
+  }
+
   return (
-    <div className="space-y-8">
+    <div className="space-y-5">
       <h1 className="sr-only">家庭財務</h1>
       <Segmented<Tab> label="財務" value={tab} onChange={setTab} options={TABS} />
 
       {tab === 'entries' && (
-        <div className="space-y-10">
-      {/* 月份與本月總覽 */}
-      <section aria-label="本月總覽">
-        <div className="mb-3 flex items-center justify-between">
-          <div className="flex items-center gap-1">
-            <button type="button" onClick={() => goMonth(-1)} className="grid size-10 place-items-center rounded-full hover:bg-ink/5" aria-label="上個月">
-              <ChevronLeft className="size-5" />
-            </button>
-            <p className="min-w-[7.5em] text-center text-[0.9375rem] font-medium">{monthLabel(month)}</p>
-            <button type="button" onClick={() => goMonth(1)} className="grid size-10 place-items-center rounded-full hover:bg-ink/5" aria-label="下個月">
-              <ChevronRight className="size-5" />
-            </button>
-          </div>
-          <Button className="min-h-10 px-4" data-tour="add-expense" onClick={() => setAdding({})}>
-            <Plus className="size-4" /> 記一筆
-          </Button>
-        </div>
+        <div className="space-y-5">
+          <section aria-label="本月總覽">
+            <div className="flex items-center justify-between gap-2">
+              <button type="button" onClick={() => goMonth(-1)} className="-ml-2 grid size-10 place-items-center rounded-full hover:bg-ink/5" aria-label="上個月">
+                <ChevronLeft className="size-5" />
+              </button>
+              <p className="text-[1.0625rem] font-medium">{monthLabel(month)}</p>
+              <button type="button" onClick={() => goMonth(1)} className="-mr-2 grid size-10 place-items-center rounded-full hover:bg-ink/5" aria-label="下個月">
+                <ChevronRight className="size-5" />
+              </button>
+            </div>
+            <div className={cx('mt-2 grid items-start', wallet.ready === false ? 'grid-cols-1' : hasWallet ? 'grid-cols-4' : 'grid-cols-3')}>
+              {/* 資料庫還沒更新：先只看支出 */}
+              {wallet.ready !== false && figure('收入', income, 'text-leaf')}
+              {figure('支出', s.total, 'text-clay')}
+              {wallet.ready !== false && figure('總計', income - s.total, '')}
+              {hasWallet && (
+                <button type="button" onClick={() => setTab('assets')} className="min-w-0 border-l hairline" aria-label={`餘額 ${money(balance)}，看資產庫`}>
+                  {figure('餘額', balance, balance < 0 ? 'text-clay' : '', true)}
+                </button>
+              )}
+            </div>
+          </section>
 
+          <div className="flex items-center gap-3">
+            <div className="flex-1 [&>div]:flex [&_button]:flex-1 [&_button]:justify-center lg:flex-none lg:[&_button]:px-6">
+              <Segmented<Look>
+                label="怎麼看"
+                value={look}
+                onChange={setLook}
+                options={[
+                  { value: 'summary', label: '摘要' },
+                  { value: 'calendar', label: '月曆' },
+                  { value: 'list', label: '每日' },
+                ]}
+              />
+            </div>
+            {look !== 'summary' && (
+              <label className="relative inline-flex min-h-10 shrink-0 items-center gap-1 rounded-full border border-ink/15 bg-paper pl-3.5 pr-2.5 text-[0.8125rem] focus-within:border-olive">
+                {FILTERS.find((f) => f.value === filter)?.label}
+                <ChevronDown className="size-3.5 text-ink/60" aria-hidden />
+                <select value={filter} onChange={(e) => setFilter(e.target.value as Filter)} aria-label="看誰的收支" className="absolute inset-0 h-full w-full cursor-pointer opacity-0">
+                  {FILTERS.map((f) => (
+                    <option key={f.value} value={f.value}>
+                      {f.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            <div className="hidden lg:ml-auto lg:block">
+              <Button className="min-h-10 px-4" data-tour="add-expense" onClick={() => setAdding(addStart)}>
+                <Plus className="size-4" /> 記一筆
+              </Button>
+            </div>
+          </div>
+
+          {look === 'summary' ? (
+            <div className="space-y-10">
         <div className="border-y hairline py-5">
           <p className="eyebrow">Spent this month</p>
           <div className="mt-2 flex flex-wrap items-baseline gap-x-3">
@@ -233,11 +319,6 @@ export function FinancePage({ onNavigate }: { onNavigate?: (v: View) => void }) 
               </p>
             )}
           </div>
-          {income > 0 && (
-            <p className="mt-3 text-sm text-ink/80">
-              收入 <span className="font-semibold tabular-nums text-sage-dark">{money(income)}</span>，{income >= s.total ? '結餘' : '透支'} <span className={cx('font-semibold tabular-nums', income < s.total && 'text-clay')}>{money(Math.abs(income - s.total))}</span>
-            </p>
-          )}
           <div className="mt-4 grid grid-cols-2 gap-4">
             <div>
               <p className="flex items-center gap-1 text-xs text-ink/70">
@@ -274,53 +355,46 @@ export function FinancePage({ onNavigate }: { onNavigate?: (v: View) => void }) 
             <SlidersHorizontal className="size-4" /> {sharedBudget ? '調整每月預算' : '設定每月預算'}
           </button>
         </div>
-      </section>
-
-      <section aria-label="收支明細">
-        <SectionHeader
-          eyebrow="Day by day"
-          title="收支明細"
-          action={
-            <Segmented<Look>
-              label="怎麼看"
-              value={look}
-              onChange={setLook}
-              options={[
-                { value: 'calendar', label: '月曆' },
-                { value: 'list', label: '清單' },
-              ]}
-            />
-          }
-        />
-        <div className="-mt-1 mb-3">
-          <Segmented<Filter>
-            label="篩選"
-            value={filter}
-            onChange={setFilter}
-            options={[
-              { value: 'all', label: '全部' },
-              { value: 'shared', label: '共同' },
-              { value: 'personal', label: '我的' },
-            ]}
-          />
-        </div>
-        {look === 'calendar' ? (
-          <div className="lg:grid lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] lg:gap-12">
-            <MoneyCalendar month={month} totals={totals} selected={shownDay} onSelect={setDay} />
-            <div className="mt-5 lg:mt-0">
-              <div className="flex items-center justify-between gap-3 border-b hairline pb-1">
-                <p className="text-sm">
-                  <span className="font-medium">{formatShort(shownDay)}</span>
-                  <span className="ml-2 text-xs tabular-nums text-ink/70">{dayText(shownDay)}</span>
-                </p>
-                <Button variant="ghost" className="-mr-2 min-h-9 px-3" onClick={() => setAdding({ date: shownDay })}>
-                  <Plus className="size-4" /> 記這天
-                </Button>
-              </div>
-              {list.some((e) => entryDate(e) === shownDay) ? <ul className="divide-y divide-ink/10">{rows(list.filter((e) => entryDate(e) === shownDay))}</ul> : <p className="py-4 text-sm text-ink/65">這天沒有紀錄。</p>}
+        {/* 類別 */}
+        <section aria-label="共同支出類別" className="min-w-0">
+          <SectionHeader eyebrow="By category" title="共同支出類別" />
+          {catRows.length === 0 ? (
+            <p className="py-2 text-sm text-ink/65">這個月還沒有共同支出。</p>
+          ) : (
+            <ul className="space-y-3.5">
+              {catRows.map((r) => {
+                const over = r.budget !== undefined && r.spent > r.budget
+                return (
+                  <li key={r.value}>
+                    <div className="mb-1 flex items-baseline justify-between gap-3 text-sm">
+                      <span>{r.label}</span>
+                      <span className={cx('tabular-nums', over ? 'text-clay' : 'text-ink/80')}>
+                        {money(r.spent)}
+                        {r.budget !== undefined && <span className="text-ink/55"> / {money(r.budget)}</span>}
+                      </span>
+                    </div>
+                    <Bar value={r.spent} max={r.budget ?? Math.max(...catRows.map((x) => x.spent))} over={over} />
+                  </li>
+                )
+              })}
+            </ul>
+          )}
+        </section>
             </div>
-          </div>
-        ) : list.length === 0 ? (
+          ) : (
+            <section aria-label="收支明細">
+              {look === 'calendar' ? (
+                <div className="lg:grid lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] lg:gap-12">
+                  <MoneyCalendar month={month} totals={totals} selected={shownDay} onSelect={setDay} />
+                  <div className="mt-6 lg:mt-0">
+                    <div className="flex items-baseline justify-between gap-3 border-b hairline pb-2">
+                      <p className="font-serif text-lg font-semibold">{formatShort(shownDay)}</p>
+                      <p className="text-xs tabular-nums text-ink/70">{dayText(shownDay)}</p>
+                    </div>
+                    {list.some((e) => entryDate(e) === shownDay) ? <ul className="divide-y divide-ink/10">{rows(list.filter((e) => entryDate(e) === shownDay))}</ul> : <p className="py-4 text-sm text-ink/65">這天沒有紀錄。</p>}
+                  </div>
+                </div>
+              ) : list.length === 0 ? (
           <EmptyState
             title={filter === 'all' ? (isCurrent ? '這個月還沒有紀錄' : '這個月沒有紀錄') : '這個分類沒有紀錄'}
             en={filter === 'all' ? 'Nothing here yet.' : undefined}
@@ -350,34 +424,20 @@ export function FinancePage({ onNavigate }: { onNavigate?: (v: View) => void }) 
             )}
           </div>
         )}
-        <p className="mt-6 text-xs text-ink/60">另一半的個人收支只有他自己看得到，不會出現在這裡，也不會算進上面的金額。</p>
-      </section>
-
-        {/* 類別 */}
-        <section aria-label="共同支出類別" className="min-w-0">
-          <SectionHeader eyebrow="By category" title="共同支出類別" />
-          {catRows.length === 0 ? (
-            <p className="py-2 text-sm text-ink/65">這個月還沒有共同支出。</p>
-          ) : (
-            <ul className="space-y-3.5">
-              {catRows.map((r) => {
-                const over = r.budget !== undefined && r.spent > r.budget
-                return (
-                  <li key={r.value}>
-                    <div className="mb-1 flex items-baseline justify-between gap-3 text-sm">
-                      <span>{r.label}</span>
-                      <span className={cx('tabular-nums', over ? 'text-clay' : 'text-ink/80')}>
-                        {money(r.spent)}
-                        {r.budget !== undefined && <span className="text-ink/55"> / {money(r.budget)}</span>}
-                      </span>
-                    </div>
-                    <Bar value={r.spent} max={r.budget ?? Math.max(...catRows.map((x) => x.spent))} over={over} />
-                  </li>
-                )
-              })}
-            </ul>
+              <p className="mt-6 pr-16 text-xs text-ink/60 lg:pr-0">另一半的個人收支只有他自己看得到，不會出現在這裡，也不會算進上面的金額。</p>
+            </section>
           )}
-        </section>
+
+          {/* 手機：右下角的 ＋；看月曆時記在選到的那天 */}
+          <button
+            type="button"
+            data-tour="add-expense"
+            onClick={() => setAdding(addStart)}
+            aria-label="記一筆"
+            className="fixed bottom-[calc(5.25rem+env(safe-area-inset-bottom))] right-5 z-20 grid size-14 place-items-center rounded-2xl bg-olive text-cream shadow-lg shadow-ink/25 active:bg-olive-dark lg:hidden"
+          >
+            <Plus className="size-6" aria-hidden />
+          </button>
         </div>
       )}
 
@@ -409,7 +469,72 @@ export function FinancePage({ onNavigate }: { onNavigate?: (v: View) => void }) 
       )}
 
       {tab === 'fixed' && (
-        <div>
+        <div className="space-y-10 pt-2 lg:grid lg:grid-cols-2 lg:gap-12 lg:space-y-0">
+          {wallet.ready && (steadyMonthly > 0 || fixedMonthly > 0) && (
+            <p className="text-sm leading-relaxed text-ink/75 lg:col-span-2">
+              平均每月固定收入 <span className="font-semibold tabular-nums text-leaf">{money(steadyMonthly)}</span>，固定支出 <span className="font-semibold tabular-nums text-clay">{money(fixedMonthly)}</span>
+              {steadyMonthly > 0 && (
+                <>
+                  ，{steadyMonthly >= fixedMonthly ? '剩' : '不夠'} <span className="font-semibold tabular-nums">{money(Math.abs(steadyMonthly - fixedMonthly))}</span>
+                </>
+              )}
+              。
+            </p>
+          )}
+          {wallet.ready && (
+            <section aria-label="固定收入" className="min-w-0">
+              <SectionHeader
+                eyebrow="Fixed income"
+                title="固定收入"
+                action={
+                  <Button variant="ghost" className="min-h-9 px-3" onClick={() => setIncomeOpen(true)}>
+                    <Plus className="size-4" /> 新增
+                  </Button>
+                }
+              />
+              {steady.length === 0 ? (
+                <EmptyState title="還沒有固定收入" en="Money that comes every month" body="薪水、家教費這種固定進來的，加進來後到期會自動記帳。" />
+              ) : (
+                <ul>
+                  {steady.map((f) => (
+                    <li key={f.id} data-hit={`fixed_incomes:${f.id}`} className="flex items-center gap-3 border-b hairline py-3 last:border-b-0">
+                      <button type="button" onClick={() => setEditingIncome(f)} className="min-w-0 flex-1 text-left">
+                        <p className="flex items-center gap-1.5 text-[0.9375rem]">
+                          <span className="truncate">{f.name}</span>
+                          {f.visibility === 'personal' && <Lock className="size-3 shrink-0 text-ink/55" aria-label="只有我" />}
+                        </p>
+                        <p className="mt-0.5 text-xs text-ink/70">
+                          {money(f.amount)} · {cycleLabel(f.cycle)} · {formatShort(f.next_due)}
+                          {Math.abs(daysFromToday(f.next_due)) <= 7 && ` ${relativeDue(f.next_due)}`}
+                          {wallet.accountOf(f.account_id) && ` · ${wallet.accountOf(f.account_id)!.name}`}
+                        </p>
+                      </button>
+                      {f.auto_add ? (
+                        <Badge tone="shared">
+                          <Repeat className="size-3" /> 自動記帳
+                        </Badge>
+                      ) : (
+                        <Button variant="secondary" className="min-h-9 shrink-0 px-3.5" loading={paying === f.id} onClick={() => void receive(f)}>
+                          收到了
+                        </Button>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {steadyOff.length > 0 && (
+                <p className="mt-3 text-xs text-ink/60">
+                  暫停中：
+                  {steadyOff.map((f, i) => (
+                    <button key={f.id} type="button" data-hit={`fixed_incomes:${f.id}`} onClick={() => setEditingIncome(f)} className="underline-offset-2 hover:underline">
+                      {i > 0 && '、'}
+                      {f.name}
+                    </button>
+                  ))}
+                </p>
+              )}
+            </section>
+          )}
         {/* 固定支出 */}
         <section aria-label="固定支出" className="min-w-0">
           <SectionHeader
@@ -425,7 +550,7 @@ export function FinancePage({ onNavigate }: { onNavigate?: (v: View) => void }) 
             <EmptyState title="還沒有固定支出" en="Bills that come every month" body="手機費、國民年金、房租、保險費…加進來，到期前會在首頁提醒。" />
           ) : (
             <>
-              <p className="mb-2 text-xs text-ink/70">平均每月約 {money(fixedMonthly)}</p>
+              {!wallet.ready && <p className="mb-2 text-xs text-ink/70">平均每月約 {money(fixedMonthly)}</p>}
               <ul>
                 {activeFixed.map((f) => {
                   const overdue = daysFromToday(f.next_due) < 0
@@ -497,6 +622,15 @@ export function FinancePage({ onNavigate }: { onNavigate?: (v: View) => void }) 
         onCreate={api.addFixed}
         onUpdate={api.updateFixed}
         onDelete={api.removeFixed}
+      />
+      <FixedIncomeForm
+        open={incomeOpen || !!editingIncome}
+        item={editingIncome}
+        api={wallet}
+        onClose={() => {
+          setIncomeOpen(false)
+          setEditingIncome(null)
+        }}
       />
       <BudgetForm open={budgetOpen} api={api} onClose={() => setBudgetOpen(false)} />
     </div>

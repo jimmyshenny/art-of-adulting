@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import { toMessage } from '../../lib/errors'
+import { todayISO } from '../../lib/dates'
 import {
   BUDGET_COLUMNS,
   EXPENSE_COLUMNS,
@@ -58,12 +59,13 @@ export function useFinance(householdId: string | undefined, month: string) {
   const load = useCallback(async (): Promise<void> => {
     if (!householdId) return
     const acct = hasAccounts ? ', account_id' : ''
+    const extra = hasAccounts ? ', account_id, transfer_id' : ''
     const cur = monthRange(month)
     const prev = monthRange(shiftMonth(month, -1))
     const [eRes, pRes, fRes, bRes] = await Promise.all([
       supabase
         .from('expenses')
-        .select(EXPENSE_COLUMNS + acct)
+        .select(EXPENSE_COLUMNS + extra)
         .eq('household_id', householdId)
         .gte('spent_on', cur.start)
         .lt('spent_on', cur.end)
@@ -74,7 +76,7 @@ export function useFinance(householdId: string | undefined, month: string) {
       supabase.from('budgets').select(BUDGET_COLUMNS).eq('household_id', householdId),
     ])
     const err = eRes.error ?? pRes.error ?? fRes.error ?? bRes.error
-    if (err && acct && /account_id/.test(err.message)) {
+    if (err && acct && /account_id|transfer_id/.test(err.message)) {
       hasAccounts = false
       return load()
     }
@@ -150,6 +152,7 @@ export function useFinance(householdId: string | undefined, month: string) {
     async (input: FixedInput) => {
       const { error } = await supabase.from('fixed_expenses').insert({ ...fit(input), household_id: householdId })
       if (error) throw error
+      if (input.auto_pay && input.is_active && input.next_due <= todayISO()) await settleNow(householdId)
       await load()
       notifyMoney(me)
     },
@@ -225,6 +228,11 @@ export function useFinance(householdId: string | undefined, month: string) {
 export type FinanceApi = ReturnType<typeof useFinance>
 
 /** 打開 App 時，把到期的自動扣款補記成支出（每天每個裝置執行一次） */
+/** 剛新增、今天就到期的：馬上記，不用等明天 */
+export async function settleNow(householdId: string | undefined) {
+  if (householdId) await supabase.rpc('settle_auto_payments', { p_household_id: householdId })
+}
+
 export async function settleAutoPaymentsOnce(householdId: string): Promise<number> {
   const key = `aoa.autopay.${householdId}`
   const today = new Date().toDateString()
