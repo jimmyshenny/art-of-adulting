@@ -23,15 +23,16 @@ export function useRecipes(householdId: string | undefined) {
   const [ratings, setRatings] = useState<Rating[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
-  /** phase13、phase14 跑過了沒（食譜有沒有「使用器具」「加選分類」欄位） */
+  /** phase13–15 跑過了沒（食譜有沒有「使用器具」「加選分類」「另外要等」欄位） */
   const [toolsReady, setToolsReady] = useState(true)
   const [multiCatReady, setMultiCatReady] = useState(true)
+  const [waitReady, setWaitReady] = useState(true)
 
   const load = useCallback(async () => {
     if (!householdId) return
     const query = (cols: string) => supabase.from('recipes').select(cols).eq('household_id', householdId).order('title')
     // 比較新的欄位：資料庫還沒有的話就拿掉再讀一次
-    let newer = ['tools', 'extra_categories']
+    let newer = ['tools', 'extra_categories', 'wait_note']
     let rRes = await query([RECIPE_COLUMNS, ...newer].join(', '))
     while (rRes.error && newer.some((c) => rRes.error!.message.includes(c))) {
       const msg = rRes.error.message
@@ -40,6 +41,7 @@ export function useRecipes(householdId: string | undefined) {
     }
     setToolsReady(newer.includes('tools'))
     setMultiCatReady(newer.includes('extra_categories'))
+    setWaitReady(newer.includes('wait_note'))
     if (rRes.error) {
       setError(toMessage(rRes.error))
       setLoading(false)
@@ -47,7 +49,7 @@ export function useRecipes(householdId: string | undefined) {
     }
     const list = ((rRes.data ?? []) as unknown as Recipe[]).map((r) => {
       const [first, ...rest] = recipeCategories(r)
-      return { ...r, tools: r.tools ?? [], category: first as Recipe['category'], extra_categories: rest }
+      return { ...r, tools: r.tools ?? [], wait_note: r.wait_note ?? null, category: first as Recipe['category'], extra_categories: rest }
     })
     const ids = list.map((r) => r.id)
     const raRes = ids.length
@@ -81,6 +83,7 @@ export function useRecipes(householdId: string | undefined) {
       const patch: Partial<RecipeInput> = { ...input }
       if (!toolsReady) delete patch.tools
       if (!multiCatReady) delete patch.extra_categories
+      if (!waitReady) delete patch.wait_note
       if (rid) {
         if (!isOwner) delete patch.visibility
         const { error } = await supabase.from('recipes').update(patch).eq('id', rid)
@@ -109,7 +112,7 @@ export function useRecipes(householdId: string | undefined) {
       await load()
       return rid!
     },
-    [householdId, load, toolsReady, multiCatReady],
+    [householdId, load, toolsReady, multiCatReady, waitReady],
   )
 
   const remove = useCallback(
@@ -133,7 +136,7 @@ export function useRecipes(householdId: string | undefined) {
     [ratings, load],
   )
 
-  return { recipes, ratings, loading, error, toolsReady, multiCatReady, reload: load, avgRating, save, remove, rate }
+  return { recipes, ratings, loading, error, toolsReady, multiCatReady, waitReady, reload: load, avgRating, save, remove, rate }
 }
 
 export type RecipesApi = ReturnType<typeof useRecipes>

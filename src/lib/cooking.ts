@@ -70,6 +70,8 @@ export interface Recipe {
   source_url: string | null
   /** 使用器具（phase13） */
   tools: string[]
+  /** 另外要等：醃、冷藏…（phase15），不算在準備和烹調時間裡 */
+  wait_note: string | null
   updated_by: string | null
   created_at: string
   updated_at: string
@@ -138,6 +140,13 @@ export function weekStart(iso: string = todayISO()): string {
 export const weekDays = (start: string) => Array.from({ length: 7 }, (_, i) => addDaysISO(start, i))
 
 /* ---------------- 份量與食材合併 ---------------- */
+
+/** 分鐘 → 「45 分鐘」「3 小時」「3 小時 15 分」 */
+export function fmtMinutes(m: number): string {
+  if (m < 60) return `${m} 分鐘`
+  const h = Math.floor(m / 60)
+  return m % 60 ? `${h} 小時 ${m % 60} 分` : `${h} 小時`
+}
 
 export function fmtQty(q: number | null, unit: string | null): string {
   if (q === null) return unit ?? ''

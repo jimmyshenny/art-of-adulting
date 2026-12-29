@@ -51,6 +51,7 @@ export function RecipeForm({ open, recipe, api, onClose, onSaved }: { open: bool
   const [servings, setServings] = useState('2')
   const [prep, setPrep] = useState('')
   const [cook, setCook] = useState('')
+  const [wait, setWait] = useState('')
   const [cost, setCost] = useState('')
   const [visibility, setVisibility] = useState<Visibility>('shared')
   const [ings, setIngs] = useState<IngRow[]>([emptyIng()])
@@ -75,6 +76,7 @@ export function RecipeForm({ open, recipe, api, onClose, onSaved }: { open: bool
     setServings(String(recipe?.servings ?? 2))
     setPrep(recipe?.prep_minutes != null ? String(recipe.prep_minutes) : '')
     setCook(recipe?.cook_minutes != null ? String(recipe.cook_minutes) : '')
+    setWait(recipe?.wait_note ?? '')
     setCost(recipe?.est_cost != null ? String(recipe.est_cost) : '')
     setVisibility(recipe?.visibility ?? 'shared')
     setTips(recipe?.tips ?? '')
@@ -159,6 +161,7 @@ export function RecipeForm({ open, recipe, api, onClose, onSaved }: { open: bool
           servings: sv,
           prep_minutes: pm,
           cook_minutes: cm,
+          wait_note: wait.trim() || null,
           est_cost: ec,
           tips: tips.trim() || null,
           notes: notes.trim() || null,
@@ -284,6 +287,7 @@ export function RecipeForm({ open, recipe, api, onClose, onSaved }: { open: bool
               <Field label="準備（分）" inputMode="numeric" value={prep} onChange={(e) => setPrep(e.target.value.replace(/\D/g, ''))} />
               <Field label="烹調（分）" inputMode="numeric" value={cook} onChange={(e) => setCook(e.target.value.replace(/\D/g, ''))} />
             </div>
+            {api.waitReady && <Field label="另外要等（選填）" value={wait} onChange={(e) => setWait(e.target.value)} maxLength={30} placeholder="例如：醃 3 小時、冰一晚" hint="醃、冷藏、放涼這種不用顧的時間，不會加進上面的分鐘數。" />}
             <Field
               label="大約花費（NT$，這個份量）"
               inputMode="numeric"

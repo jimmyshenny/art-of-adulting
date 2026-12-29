@@ -13,6 +13,7 @@ import {
   fmtQty,
   mergeIngredients,
   planByBudget,
+  fmtMinutes,
   recipeCategories,
   recipeCategoryLabel,
   weekDays,
@@ -550,9 +551,9 @@ function RecipeLibrary({ api }: { api: RecipesApi }) {
                         <Star className="size-3.5 fill-olive text-olive" /> {avg.toFixed(1)}
                       </span>
                     )}
-                    {mins > 0 && (
+                    {(mins > 0 || r.wait_note) && (
                       <span className="inline-flex items-center gap-0.5">
-                        <Clock className="size-3.5" /> {mins} 分
+                        <Clock className="size-3.5" /> {[mins > 0 ? fmtMinutes(mins) : '', r.wait_note ?? ''].filter(Boolean).join('＋')}
                       </span>
                     )}
                     {r.est_cost != null && <span>{money(r.est_cost)} / {r.servings} 人份</span>}

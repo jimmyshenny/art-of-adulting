@@ -7,7 +7,7 @@ import { useHousehold } from '../../context/HouseholdContext'
 import { toMessage } from '../../lib/errors'
 import { formatShort, todayISO } from '../../lib/dates'
 import { money } from '../../lib/finance'
-import { DIFFICULTIES, HEATS, fmtQty, recipeCategoryLabel, type CookingLog, type Ingredient, type Recipe, type Step } from '../../lib/cooking'
+import { DIFFICULTIES, HEATS, fmtMinutes, fmtQty, recipeCategoryLabel, type CookingLog, type Ingredient, type Recipe, type Step } from '../../lib/cooking'
 import { addCookingLog, fetchRecipeDetail, type RecipesApi } from './useCooking'
 
 function Stars({ value, onChange, label }: { value: number; onChange?: (n: number) => void; label: string }) {
@@ -106,13 +106,24 @@ export function RecipeDetail({ recipe, api, onClose, onEdit }: { recipe: Recipe 
           <span>{recipe.servings} 人份</span>
           {minutes > 0 && (
             <span className="inline-flex items-center gap-1">
-              <Clock className="size-3.5" /> 約 {minutes} 分鐘
+              <Clock className="size-3.5" /> 約 {fmtMinutes(minutes)}
             </span>
           )}
           {recipe.est_cost != null && <span>約 {money(recipe.est_cost)}</span>}
           <button type="button" onClick={() => onEdit(recipe)} className="ml-auto inline-flex min-h-9 items-center gap-1 text-olive">
             <Pencil className="size-3.5" /> 編輯
           </button>
+          {(minutes > 0 || recipe.wait_note) && (
+            <p className="w-full text-[0.8125rem] leading-relaxed text-ink/65">
+              {[
+                recipe.prep_minutes ? `準備 ${fmtMinutes(recipe.prep_minutes)}` : '',
+                recipe.cook_minutes ? `烹調 ${fmtMinutes(recipe.cook_minutes)}` : '',
+                recipe.wait_note ? `另外要等：${recipe.wait_note}` : '',
+              ]
+                .filter(Boolean)
+                .join('・')}
+            </p>
+          )}
         </div>
 
         {err ? (

@@ -491,6 +491,17 @@ if has14 == "1":
     expect_value("170e. 刪除自訂分類時由下一個分類遞補", f"select category || ':' || cardinality(extra_categories) from public.recipes where id='{RC}'", S, "side:0")
     run(f"delete from public.recipes where id='{RC}'", S); run(f"delete from public.category_settings where id='{CX}'", S)
 
+# ---------- Phase 15 ----------
+code, has15, _ = run("select count(*) from information_schema.columns where table_name='recipes' and column_name='wait_note'", None, None)
+if has15 == "1":
+    print("\n== Phase 15 食譜等待時間 ==")
+    _, RW, rwerr = run(f"insert into public.recipes (household_id, title, visibility, wait_note) values ('{HID}','等待測試','personal','冰一晚') returning id", S)
+    check("180. 可以填另外要等的時間", len(RW) == 36, rwerr)
+    run(f"update public.recipes set wait_note='駭客' where id='{RW}'", J)
+    expect_value("180b. 別人不能改個人食譜的等待時間", f"select wait_note from public.recipes where id='{RW}'", S, "冰一晚")
+    expect_error("180c. 等待時間有字數上限", f"update public.recipes set wait_note=repeat('等', 31) where id='{RW}'", S, "check constraint")
+    run(f"delete from public.recipes where id='{RW}'", S)
+
 passed = sum(1 for _, ok in results if ok)
 print(f"\n{passed}/{len(results)} PASS")
 sys.exit(0 if passed == len(results) else 1)
