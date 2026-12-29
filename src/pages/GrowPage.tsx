@@ -134,7 +134,7 @@ function PlanForm({ plan, month, api, onDone }: { plan?: GrowthPlan; month: stri
   )
 }
 
-function ReviewCard({ plan, api, title }: { plan: GrowthPlan; api: GrowApi; title: string }) {
+function ReviewCard({ plan, api, title, onDone, onCancel }: { plan: GrowthPlan; api: GrowApi; title: string; onDone?: () => void; onCancel?: () => void }) {
   const toast = useToast()
   const [progress, setProgress] = useState<Progress | null>(plan.review_progress)
   const [note, setNote] = useState(plan.review_note ?? '')
@@ -145,7 +145,8 @@ function ReviewCard({ plan, api, title }: { plan: GrowthPlan; api: GrowApi; titl
     setSaving(true)
     try {
       await api.reviewPlan(plan.id, progress, note.trim().slice(0, 2000) || null)
-      toast('回顧完成，辛苦了！')
+      toast(plan.review_progress ? '回顧已更新' : '回顧完成，辛苦了！記錄在「我的計畫」裡。')
+      onDone?.()
     } catch (e) {
       toast(toMessage(e), 'error')
     } finally {
@@ -179,9 +180,16 @@ function ReviewCard({ plan, api, title }: { plan: GrowthPlan; api: GrowApi; titl
       <div className="mt-4">
         <TextArea label="有什麼改變？下個月想繼續或換一個方向？" value={note} onChange={(e) => setNote(e.target.value)} maxLength={2000} rows={4} />
       </div>
-      <Button className="mt-3" onClick={() => void save()} loading={saving}>
-        完成回顧
-      </Button>
+      <div className="mt-3 flex gap-2">
+        <Button onClick={() => void save()} loading={saving}>
+          {plan.review_progress ? '儲存' : '完成回顧'}
+        </Button>
+        {onCancel && (
+          <Button variant="secondary" onClick={onCancel} disabled={saving}>
+            取消
+          </Button>
+        )}
+      </div>
     </section>
   )
 }
@@ -192,6 +200,7 @@ function MonthTab({ api }: { api: GrowApi }) {
   const partners = members.filter((m) => m.user_id !== user?.id)
   const [editing, setEditing] = useState(false)
   const [seeding, setSeeding] = useState(false)
+  const [revising, setRevising] = useState(false)
   const toast = useToast()
   const month = monthStart()
   const prev = prevMonthStart(month)
@@ -199,7 +208,7 @@ function MonthTab({ api }: { api: GrowApi }) {
   const mine = api.plans.filter((p) => p.owner_id === user?.id)
   const current = mine.find((p) => p.month === month)
   const last = mine.find((p) => p.month === prev && !p.review_progress)
-  const reviewNow = current && !current.review_progress && day >= 25
+  const reviewNow = current && ((!current.review_progress && day >= 25) || revising)
   const others = api.plans.filter((p) => p.owner_id !== user?.id && p.month === month)
   const history = mine.filter((p) => p.month < month)
 
@@ -257,12 +266,35 @@ function MonthTab({ api }: { api: GrowApi }) {
                 到「特質庫」可以看「{current.quality_title}」的經文、討論問題和研讀資料。
               </p>
             )}
-            {!reviewNow && <p className="mt-3 text-xs text-ink/60">每月 25 號之後，這裡會出現回顧；下個月一開始也會提醒你回顧。</p>}
+            {current.review_progress && !revising ? (
+              <div className="mt-4 rounded-lg border border-olive/25 bg-paper px-3.5 py-3">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="flex items-center gap-2 text-xs text-ink/65">
+                    這個月的回顧 <Badge tone="shared">{PROGRESS.find((x) => x.value === current.review_progress)?.label}</Badge>
+                  </p>
+                  <button type="button" onClick={() => setRevising(true)} className="inline-flex min-h-8 items-center gap-1 text-xs text-olive">
+                    <Pencil className="size-3" /> 修改
+                  </button>
+                </div>
+                {current.review_note && <p className="mt-1.5 whitespace-pre-line text-[0.9375rem] text-ink/80">{current.review_note}</p>}
+              </div>
+            ) : (
+              !reviewNow && <p className="mt-3 text-xs text-ink/60">每月 25 號之後，這裡會出現回顧；下個月一開始也會提醒你回顧。</p>
+            )}
           </div>
         )}
       </section>
 
-      {reviewNow && current && <ReviewCard plan={current} api={api} title={`${monthName(month)}快結束了`} />}
+      {reviewNow && current && (
+        <ReviewCard
+          key={current.review_progress ?? 'new'}
+          plan={current}
+          api={api}
+          title={revising ? `修改${monthName(month)}的回顧` : `${monthName(month)}快結束了`}
+          onDone={() => setRevising(false)}
+          onCancel={revising ? () => setRevising(false) : undefined}
+        />
+      )}
 
       {(others.length > 0 || partners.length > 0) && (
         <section aria-label="另一半的計畫">
@@ -284,6 +316,14 @@ function MonthTab({ api }: { api: GrowApi }) {
                 <p className="mt-0.5 text-[1.125rem] font-medium">{p.quality_title}</p>
                 {p.goal && <p className="mt-1 text-sm text-ink/80">{p.goal}</p>}
                 {p.weaknesses && <p className="mt-2 text-sm text-ink/72">想改進：{p.weaknesses}</p>}
+                {p.review_progress && (
+                  <div className="mt-3 border-t hairline pt-2.5">
+                    <p className="flex items-center gap-2 text-xs text-ink/65">
+                      這個月的回顧 <Badge tone="shared">{PROGRESS.find((x) => x.value === p.review_progress)?.label}</Badge>
+                    </p>
+                    {p.review_note && <p className="mt-1 whitespace-pre-line text-sm text-ink/80">{p.review_note}</p>}
+                  </div>
+                )}
               </li>
             ))}
           </ul>
