@@ -9,7 +9,9 @@ import { addDaysISO, todayISO } from '../../lib/dates'
 import { optionsWith } from '../../lib/categories'
 import { CYCLES, money, parseAmount, type Category, type Cycle, type FixedExpense } from '../../lib/finance'
 import type { Visibility } from '../../lib/types'
+import { accountsFor, type Account } from '../../lib/accounts'
 import type { FixedInput } from './useFinance'
+import { AccountPicker } from './AccountPicker'
 
 interface Draft {
   name: string
@@ -19,6 +21,7 @@ interface Draft {
   next_due: string
   visibility: Visibility
   payer_id: string
+  account: string
   auto_pay: boolean
   is_active: boolean
   notes: string
@@ -27,6 +30,7 @@ interface Draft {
 export function FixedExpenseForm({
   open,
   item,
+  accounts,
   onClose,
   onCreate,
   onUpdate,
@@ -34,6 +38,8 @@ export function FixedExpenseForm({
 }: {
   open: boolean
   item: FixedExpense | null
+  /** 資產庫的帳戶；null＝還沒開通 */
+  accounts: Account[] | null
   onClose: () => void
   onCreate: (input: FixedInput) => Promise<void>
   onUpdate: (id: string, patch: Partial<FixedInput>) => Promise<void>
@@ -51,7 +57,8 @@ export function FixedExpenseForm({
     cycle: item?.cycle ?? 'monthly',
     next_due: item?.next_due ?? addDaysISO(todayISO(), 7),
     visibility: item?.visibility ?? 'shared',
-    payer_id: item?.payer_id ?? me,
+    payer_id: item ? (item.payer_id ?? '') : me,
+    account: item?.account_id ?? '',
     auto_pay: item?.auto_pay ?? false,
     is_active: item?.is_active ?? true,
     notes: item?.notes ?? '',
@@ -69,6 +76,10 @@ export function FixedExpenseForm({
     }
   }, [open, item]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  const usable = accountsFor(accounts ?? [], d.visibility, d.account)
+  const account = usable.find((a) => a.id === d.account)
+  /** 另一半的個人帳戶：看不到名稱 */
+  const foreign = !!d.account && !!accounts && !accounts.some((a) => a.id === d.account)
   const isOwner = !item || item.owner_id === me
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setD((x) => ({ ...x, [k]: v }))
 
@@ -86,7 +97,8 @@ export function FixedExpenseForm({
       category: d.category,
       cycle: d.cycle,
       next_due: d.next_due,
-      payer_id: d.visibility === 'personal' ? (item ? item.owner_id : me) : d.payer_id || null,
+      payer_id: d.visibility === 'personal' ? (item ? item.owner_id : me) : account ? (account.visibility === 'shared' ? null : account.owner_id) : d.payer_id || null,
+      ...(accounts ? { account_id: d.account || null } : {}),
       auto_pay: d.auto_pay,
       is_active: d.is_active,
       notes: d.notes.trim() || null,
@@ -169,7 +181,8 @@ export function FixedExpenseForm({
             <Segmented<Visibility>
               label="誰看得到"
               value={d.visibility}
-              onChange={(v) => set('visibility', v)}
+              // 個人的不能用共同帳戶扣
+              onChange={(v) => setD((x) => ({ ...x, visibility: v, account: accountsFor(accounts ?? [], v).some((a) => a.id === x.account) ? x.account : '' }))}
               disabled={!isOwner}
               options={[
                 { value: 'shared', label: '共同', icon: <Users className="size-3.5" /> },
@@ -179,7 +192,9 @@ export function FixedExpenseForm({
             {!isOwner && <p className="text-xs text-ink/65">這筆由 {nameOf(item?.owner_id)} 建立，只有建立者可以切換。</p>}
           </div>
 
-          {d.visibility === 'shared' && (
+          {accounts && (accounts.length > 0 || foreign) && <AccountPicker label="從哪個帳戶扣" accounts={usable} value={d.account} onChange={(v) => set('account', v)} hidden={foreign ? '另一半的帳戶' : undefined} none="不指定" />}
+
+          {d.visibility === 'shared' && !d.account && (
             <SelectField
               label="誰負責繳"
               value={d.payer_id}
@@ -192,7 +207,7 @@ export function FixedExpenseForm({
             <input type="checkbox" checked={d.auto_pay} onChange={(e) => set('auto_pay', e.target.checked)} className="mt-1 size-5 accent-olive" />
             <span>
               <span className="block text-[0.9375rem]">自動扣款</span>
-              <span className="block text-xs text-ink/70">到期後打開 App 時會自動記成一筆支出，不用手動按「已繳」。</span>
+              <span className="block text-xs text-ink/70">到期後打開 App 時會自動記成一筆支出{d.account ? '，也會從帳戶扣掉' : ''}，不用手動按「已繳」。</span>
             </span>
           </label>
 

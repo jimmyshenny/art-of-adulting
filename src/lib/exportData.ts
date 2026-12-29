@@ -23,6 +23,10 @@ async function fetchAll(table: string, householdId: string | null): Promise<Reco
 // 有 household_id 的表
 const HOUSEHOLD_TABLES = [
   'household_tasks',
+  'accounts',
+  'incomes',
+  'transfers',
+  'money_templates',
   'expenses',
   'fixed_expenses',
   'budgets',
@@ -84,12 +88,13 @@ export async function buildBackup(householdId: string, onProgress?: (done: numbe
 }
 
 /** 支出 CSV（加 BOM，Excel 開中文不會亂碼） */
-export function expensesCsv(rows: Record<string, unknown>[], nameOf: (id: string | null) => string, categoryLabel: (c: string) => string): string {
+export function expensesCsv(rows: Record<string, unknown>[], nameOf: (id: string | null) => string, categoryLabel: (c: string) => string, accounts: Record<string, unknown>[] = []): string {
+  const acct = new Map(accounts.map((a) => [String(a.id), String(a.name)]))
   const esc = (v: unknown) => {
     const s = v === null || v === undefined ? '' : String(v)
     return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
   }
-  const head = ['日期', '金額', '類別', '說明', '共同／個人', '付款人', '付款方式', '備註']
+  const head = ['日期', '金額', '類別', '說明', '共同／個人', '付款人', '付款方式', '帳戶', '備註']
   const pm: Record<string, string> = { cash: '現金', card: '信用卡', mobile: '行動支付', transfer: '轉帳', other: '其他' }
   const body = [...rows]
     .sort((a, b) => String(a.spent_on).localeCompare(String(b.spent_on)))
@@ -102,6 +107,7 @@ export function expensesCsv(rows: Record<string, unknown>[], nameOf: (id: string
         r.visibility === 'shared' ? '共同' : '個人',
         nameOf((r.payer_id as string) ?? null),
         pm[String(r.payment_method)] ?? '',
+        r.account_id ? (acct.get(String(r.account_id)) ?? '另一半的帳戶') : '',
         r.notes,
       ]
         .map(esc)

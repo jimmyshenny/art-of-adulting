@@ -92,6 +92,8 @@ const ENTITY: Record<string, { label: string; view: View; lifeTab?: string; grow
   shopping: { label: '採買', view: 'life', lifeTab: 'shopping' },
   note: { label: '筆記', view: 'life', lifeTab: 'notes' },
   expense: { label: '支出', view: 'finances' },
+  income: { label: '收入', view: 'finances' },
+  account: { label: '帳戶', view: 'finances' },
   fixed: { label: '固定支出', view: 'finances' },
   budget: { label: '預算', view: 'finances' },
   recipe: { label: '食譜', view: 'cooking' },

@@ -1,4 +1,4 @@
-import { useEffect, useId, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from 'react'
+import { useEffect, useId, useRef, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from 'react'
 import { AlertCircle, Loader2, X } from 'lucide-react'
 
 /** 小小的勾選圈，實際可以點的範圍放大到約 44px */
@@ -173,9 +173,14 @@ export function Modal({
   children: ReactNode
   footer?: ReactNode
 }) {
+  const box = useRef<HTMLDivElement>(null)
   useEffect(() => {
     if (!open) return
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
+    // 視窗疊在一起時，只關最上面那個
+    const onKey = (e: KeyboardEvent) => {
+      const all = document.querySelectorAll('[role="dialog"]')
+      if (e.key === 'Escape' && all[all.length - 1] === box.current) onClose()
+    }
     document.addEventListener('keydown', onKey)
     const prev = document.body.style.overflow
     document.body.style.overflow = 'hidden'
@@ -187,7 +192,7 @@ export function Modal({
 
   if (!open) return null
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-6" role="dialog" aria-modal="true" aria-label={title}>
+    <div ref={box} className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-6" role="dialog" aria-modal="true" aria-label={title}>
       <div className="animate-fade absolute inset-0 bg-black/45" onClick={onClose} />
       <div className="animate-sheet relative flex max-h-[92dvh] w-full flex-col rounded-t-2xl border-t border-ink/10 bg-paper shadow-2xl shadow-ink/25 sm:border sm:max-w-lg sm:rounded-2xl">
         <div className="flex items-start justify-between gap-4 border-b hairline px-5 pb-3 pt-5">

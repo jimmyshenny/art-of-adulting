@@ -56,6 +56,8 @@ export interface Expense {
   description: string
   notes: string | null
   fixed_expense_id: string | null
+  /** 從哪個帳戶付（phase24） */
+  account_id: string | null
   updated_by: string | null
   created_at: string
   updated_at: string
@@ -77,6 +79,8 @@ export interface FixedExpense {
   auto_pay: boolean
   is_active: boolean
   notes: string | null
+  /** 從哪個帳戶扣（phase24） */
+  account_id: string | null
   updated_by: string | null
   created_at: string
   updated_at: string

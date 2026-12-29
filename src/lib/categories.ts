@@ -1,6 +1,7 @@
 // 自訂分類：把家庭的分類設定套用到各模組的分類清單（對應 supabase/phase6_categories.sql）
 // 各模組的 CATEGORIES 陣列會「就地更新」成目前可選的分類，畫面不用個別改。
 import { CATEGORIES } from './finance'
+import { INCOME_CATEGORIES } from './accounts'
 import { TASK_CATEGORIES } from './types'
 import { NOTE_CATEGORIES, SHOP_CATEGORIES } from './life'
 import { RECIPE_CATEGORIES } from './cooking'
@@ -30,6 +31,7 @@ export interface CatItem {
 
 export const CAT_KINDS: { value: CatKind; label: string }[] = [
   { value: 'expense', label: '支出' },
+  { value: 'income', label: '收入' },
   { value: 'task', label: '待辦' },
   { value: 'shopping', label: '採買' },
   { value: 'note', label: '筆記' },
@@ -39,6 +41,7 @@ export const CAT_KINDS: { value: CatKind; label: string }[] = [
 type Opt = { value: string; label: string }
 const TARGETS = {
   expense: CATEGORIES,
+  income: INCOME_CATEGORIES,
   task: TASK_CATEGORIES,
   shopping: SHOP_CATEGORIES,
   note: NOTE_CATEGORIES,
@@ -50,7 +53,7 @@ const BASE: Record<CatKind, Opt[]> = Object.fromEntries(
   (Object.keys(TARGETS) as CatKind[]).map((k) => [k, TARGETS[k].map((o) => ({ ...o }))]),
 ) as Record<CatKind, Opt[]>
 
-let current: Record<CatKind, CatItem[]> = { expense: [], task: [], shopping: [], note: [], recipe: [] }
+let current: Record<CatKind, CatItem[]> = { expense: [], income: [], task: [], shopping: [], note: [], recipe: [] }
 
 export function customValue(id: string) {
   return `c:${id}`

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProp
 import { Lock, Users } from 'lucide-react'
 import { cx } from './ui'
 import type { View } from './Layout'
+import { setTabIntent } from '../lib/intent'
 import { useAuth } from '../context/AuthContext'
 import { useHousehold } from '../context/HouseholdContext'
 
@@ -26,6 +27,8 @@ function markSeen(uid: string) {
 
 interface Step {
   view?: View
+  /** 先切到那一頁的哪個分頁 */
+  tab?: string
   target?: string // CSS selector；沒有就顯示在畫面中間
   optional?: boolean // 找不到目標就跳過這一步
   title: string
@@ -79,14 +82,24 @@ function buildSteps(me: string, partner: string | undefined, householdName: stri
     { view: 'home', target: '[role="radiogroup"][aria-label="篩選"]', title: '篩選待辦', body: '只想看兩個人共同的事，或只看自己的，切換這裡。' },
     {
       view: 'finances',
+      tab: 'entries',
       target: '[data-tour="add-expense"]',
-      title: '記一筆支出',
-      body: '花了錢就按這裡：填金額、選分類、誰付的。',
-      example: '午餐 180 元 · 外食 · Jimmy 付 · 共同',
+      title: '記一筆',
+      body: '花了錢、有收入、帳戶之間轉帳都按這裡。金額可以直接用加減乘除算；常記的可以存成「常用」，下次點一下就填好。',
+      example: '120+65 · 外食 · 共同帳戶付',
     },
-    { view: 'finances', target: '[data-tour="budget"]', title: '每月預算', body: '設定每個月共同的預算，也可以替各分類設預算，快超過時看得到。', example: '每月共同預算 20,000' },
+    { view: 'finances', tab: 'entries', target: '[data-tour="budget"]', title: '每月預算', body: '設定每個月共同的預算，也可以替各分類設預算，快超過時看得到。', example: '每月共同預算 20,000' },
     {
       view: 'finances',
+      tab: 'assets',
+      target: 'section[aria-label="資產庫"]',
+      title: '資產庫',
+      body: '把銀行、錢包、信用卡加進來。記帳時選用哪個付，餘額就會自動扣掉。選「只有我」的帳戶，另一半看不到。',
+      example: '共同帳戶 · 家用錢包 · 信用卡',
+    },
+    {
+      view: 'finances',
+      tab: 'fixed',
       target: 'section[aria-label="固定支出"]',
       title: '固定支出',
       body: '每個月都要繳的放這裡。快到期會出現在首頁；勾「自動扣款」的，到期會自動記帳。',
@@ -130,7 +143,7 @@ function buildSteps(me: string, partner: string | undefined, householdName: stri
       view: 'settings',
       target: '[data-tour="categories"]',
       title: '增加類別',
-      body: '按「管理分類」，可以新增自己的類別，也能改名、隱藏不用的、調整順序。支出、待辦、採買、筆記、食譜都可以設定，兩個人看到的一樣。',
+      body: '按「管理分類」，可以新增自己的類別，也能改名、隱藏不用的、調整順序。支出、收入、待辦、採買、筆記、食譜都可以設定，兩個人看到的一樣。',
       example: '新增支出類別：寵物、孝親',
     },
     { view: 'settings', target: '[data-tour="appearance"]', title: '外觀', body: '字太小就調「大」或「特大」；晚上用可以切成深色。只會改這支手機。' },
@@ -226,6 +239,7 @@ export function WelcomeTour({ open, onClose, view, navigate }: { open: boolean; 
       navigate(step.view)
       return // 換頁後 view 改變會再跑一次
     }
+    if (step.view && step.tab) setTabIntent(step.view, step.tab)
     if (!step.target) return
     setMoving(true)
     const started = Date.now()

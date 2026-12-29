@@ -3,18 +3,22 @@ import { useHit } from '../lib/hit'
 import { useGoals } from '../features/grow/useGoals'
 import { ProgressBar } from '../features/grow/GoalsTab'
 import { progressOf } from '../lib/goals'
-import { setTabIntent } from '../lib/intent'
+import { onIntent, setTabIntent, takeTabIntent } from '../lib/intent'
 import { allItems } from '../lib/categories'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { ChevronLeft, ChevronRight, Lock, Plus, Repeat, SlidersHorizontal, Users } from 'lucide-react'
 import { Badge, Button, EmptyState, ErrorState, LoadingBlock, Segmented, SectionHeader, cx } from '../components/ui'
+import { AssetsTab } from '../features/finance/AssetsTab'
+import { EntryForm, type Entry, type EntryStart } from '../features/finance/EntryForm'
+import { EntryRow, byNewest, entryDate } from '../features/finance/EntryRow'
+import { MoneyCalendar, type DayTotal } from '../features/finance/MoneyCalendar'
+import { useMoney } from '../features/finance/useMoney'
 import { useToast } from '../components/Toast'
 import { useAuth } from '../context/AuthContext'
 import { useHousehold } from '../context/HouseholdContext'
 import { toMessage } from '../lib/errors'
 import { formatShort, relativeDue, todayISO, daysFromToday } from '../lib/dates'
 import {
-  categoryLabel,
   cycleLabel,
   money,
   monthLabel,
@@ -25,11 +29,28 @@ import {
   type FixedExpense,
 } from '../lib/finance'
 import { BudgetForm } from '../features/finance/BudgetForm'
-import { ExpenseForm } from '../features/finance/ExpenseForm'
 import { FixedExpenseForm } from '../features/finance/FixedExpenseForm'
 import { useFinance } from '../features/finance/useFinance'
 
 type Filter = 'all' | 'shared' | 'personal'
+type Tab = 'entries' | 'assets' | 'fixed'
+const TABS: { value: Tab; label: string }[] = [
+  { value: 'entries', label: '收支' },
+  { value: 'assets', label: '資產庫' },
+  { value: 'fixed', label: '固定支出' },
+]
+const TAB_VALUES = TABS.map((t) => t.value)
+type Look = 'calendar' | 'list'
+const LOOK_KEY = 'aoa.moneyLook'
+const readLook = (): Look => {
+  try {
+    return localStorage.getItem(LOOK_KEY) === 'list' ? 'list' : 'calendar'
+  } catch {
+    return 'calendar'
+  }
+}
+/** 清單一開始先顯示幾筆 */
+const FIRST = 30
 
 function Bar({ value, max, over }: { value: number; max: number; over?: boolean }) {
   const pct = max > 0 ? Math.min(100, (value / max) * 100) : 0
@@ -52,14 +73,52 @@ export function FinancePage({ onNavigate }: { onNavigate?: (v: View) => void }) 
     .map((g) => ({ g, p: progressOf(g, goalsApi.entriesOf(g.id), goalsApi.stepsOf(g.id)) }))
   const me = user?.id
 
+  const wallet = useMoney(household?.id, month)
+  const [tab, setTab] = useState<Tab>(() => takeTabIntent<Tab>('finances', TAB_VALUES) ?? 'entries')
+  useEffect(
+    () =>
+      onIntent('finances', () => {
+        const t = takeTabIntent<Tab>('finances', TAB_VALUES)
+        if (t) setTab(t)
+      }),
+    [],
+  )
+  const [look, setLookState] = useState<Look>(readLook)
+  const setLook = (v: Look) => {
+    setLookState(v)
+    try {
+      localStorage.setItem(LOOK_KEY, v)
+    } catch {
+      /* ignore */
+    }
+  }
+  const [day, setDay] = useState(todayISO)
+  const [showAll, setShowAll] = useState(false)
   const [filter, setFilter] = useState<Filter>('all')
-  // 搜尋到的支出：換到那個月
-  useHit('expenses', (h) => {
+  // 換月份：選那個月的今天，或有紀錄的最後一天
+  const goMonth = (n: number) => {
+    const next = shiftMonth(month, n)
+    setMonth(next)
+    setDay(next === thisMonth() ? todayISO() : '')
+    setShowAll(false)
+  }
+  // 搜尋到的收支：換到那個月、那一天
+  const reveal = (h: { date?: string }) => {
+    setTab('entries')
     setFilter('all')
-    if (h.date) setMonth(h.date.slice(0, 7) as typeof month)
-  })
-  const [expenseOpen, setExpenseOpen] = useState(false)
-  const [editingExpense, setEditingExpense] = useState<Expense | null>(null)
+    setShowAll(true)
+    if (h.date) {
+      setMonth(h.date.slice(0, 7))
+      setDay(h.date)
+    }
+  }
+  useHit('expenses', reveal)
+  useHit('incomes', reveal)
+  useHit('fixed_expenses', () => setTab('fixed'))
+  useHit('accounts', () => setTab('assets'))
+
+  const [adding, setAdding] = useState<EntryStart | null>(null)
+  const [editing, setEditing] = useState<Entry | null>(null)
   const [fixedOpen, setFixedOpen] = useState(false)
   const [editingFixed, setEditingFixed] = useState<FixedExpense | null>(null)
   const [budgetOpen, setBudgetOpen] = useState(false)
@@ -87,12 +146,39 @@ export function FinancePage({ onNavigate }: { onNavigate?: (v: View) => void }) 
   const pausedFixed = api.fixed.filter((f) => !f.is_active)
   const fixedMonthly = activeFixed.reduce((t, f) => t + monthlyAverage(f.amount, f.cycle), 0)
 
-  const list = api.expenses.filter((e) => filter === 'all' || e.visibility === filter)
-  const groups = useMemo(() => {
-    const m = new Map<string, Expense[]>()
-    for (const e of list) m.set(e.spent_on, [...(m.get(e.spent_on) ?? []), e])
-    return [...m.entries()]
+  const income = wallet.incomes.reduce((t, i) => t + i.amount, 0)
+
+  // 支出、收入、轉帳放在一起；轉帳只在「全部」看得到
+  const list = useMemo(() => {
+    const keep = (v: string) => filter === 'all' || v === filter
+    return [
+      ...api.expenses.filter((e) => keep(e.visibility)).map((row): Entry => ({ kind: 'expense', row })),
+      ...wallet.incomes.filter((i) => keep(i.visibility)).map((row): Entry => ({ kind: 'income', row })),
+      ...(filter === 'all' ? wallet.transfers.map((row): Entry => ({ kind: 'transfer', row })) : []),
+    ].sort(byNewest)
+  }, [api.expenses, wallet.incomes, wallet.transfers, filter])
+  const totals = useMemo(() => {
+    const m = new Map<string, DayTotal>()
+    for (const e of list) {
+      if (e.kind === 'transfer') continue
+      const t = m.get(entryDate(e)) ?? { out: 0, in: 0 }
+      if (e.kind === 'income') t.in += e.row.amount
+      else t.out += e.row.amount
+      m.set(entryDate(e), t)
+    }
+    return m
   }, [list])
+  const shownDay = day.startsWith(month) ? day : (list.length ? entryDate(list[0]) : `${month}-01`)
+  const groups = useMemo(() => {
+    const m = new Map<string, Entry[]>()
+    for (const e of showAll ? list : list.slice(0, FIRST)) m.set(entryDate(e), [...(m.get(entryDate(e)) ?? []), e])
+    return [...m.entries()]
+  }, [list, showAll])
+  const dayText = (d: string) => {
+    const t = totals.get(d)
+    return [t?.out ? `支出 ${money(t.out)}` : '', t?.in ? `收入 ${money(t.in)}` : ''].filter(Boolean).join(' · ')
+  }
+  const rows = (items: Entry[]) => items.map((e) => <EntryRow key={`${e.kind}${e.row.id}`} entry={e} accountOf={wallet.accountOf} nameOf={nameOf} onOpen={() => setEditing(e)} />)
 
   const delta = api.prevTotal > 0 ? Math.round(((s.total - api.prevTotal) / api.prevTotal) * 100) : null
   const isCurrent = month === thisMonth()
@@ -113,22 +199,25 @@ export function FinancePage({ onNavigate }: { onNavigate?: (v: View) => void }) 
   if (api.error) return <ErrorState message={api.error} onRetry={() => void api.reload()} />
 
   return (
-    <div className="space-y-10">
+    <div className="space-y-8">
       <h1 className="sr-only">家庭財務</h1>
+      <Segmented<Tab> label="財務" value={tab} onChange={setTab} options={TABS} />
 
+      {tab === 'entries' && (
+        <div className="space-y-10">
       {/* 月份與本月總覽 */}
       <section aria-label="本月總覽">
         <div className="mb-3 flex items-center justify-between">
           <div className="flex items-center gap-1">
-            <button type="button" onClick={() => setMonth((m) => shiftMonth(m, -1))} className="grid size-10 place-items-center rounded-full hover:bg-ink/5" aria-label="上個月">
+            <button type="button" onClick={() => goMonth(-1)} className="grid size-10 place-items-center rounded-full hover:bg-ink/5" aria-label="上個月">
               <ChevronLeft className="size-5" />
             </button>
             <p className="min-w-[7.5em] text-center text-[0.9375rem] font-medium">{monthLabel(month)}</p>
-            <button type="button" onClick={() => setMonth((m) => shiftMonth(m, 1))} className="grid size-10 place-items-center rounded-full hover:bg-ink/5" aria-label="下個月">
+            <button type="button" onClick={() => goMonth(1)} className="grid size-10 place-items-center rounded-full hover:bg-ink/5" aria-label="下個月">
               <ChevronRight className="size-5" />
             </button>
           </div>
-          <Button className="min-h-10 px-4" data-tour="add-expense" onClick={() => setExpenseOpen(true)}>
+          <Button className="min-h-10 px-4" data-tour="add-expense" onClick={() => setAdding({})}>
             <Plus className="size-4" /> 記一筆
           </Button>
         </div>
@@ -144,6 +233,11 @@ export function FinancePage({ onNavigate }: { onNavigate?: (v: View) => void }) 
               </p>
             )}
           </div>
+          {income > 0 && (
+            <p className="mt-3 text-sm text-ink/80">
+              收入 <span className="font-semibold tabular-nums text-sage-dark">{money(income)}</span>，{income >= s.total ? '結餘' : '透支'} <span className={cx('font-semibold tabular-nums', income < s.total && 'text-clay')}>{money(Math.abs(income - s.total))}</span>
+            </p>
+          )}
           <div className="mt-4 grid grid-cols-2 gap-4">
             <div>
               <p className="flex items-center gap-1 text-xs text-ink/70">
@@ -182,6 +276,114 @@ export function FinancePage({ onNavigate }: { onNavigate?: (v: View) => void }) 
         </div>
       </section>
 
+      <section aria-label="收支明細">
+        <SectionHeader
+          eyebrow="Day by day"
+          title="收支明細"
+          action={
+            <Segmented<Look>
+              label="怎麼看"
+              value={look}
+              onChange={setLook}
+              options={[
+                { value: 'calendar', label: '月曆' },
+                { value: 'list', label: '清單' },
+              ]}
+            />
+          }
+        />
+        <div className="-mt-1 mb-3">
+          <Segmented<Filter>
+            label="篩選"
+            value={filter}
+            onChange={setFilter}
+            options={[
+              { value: 'all', label: '全部' },
+              { value: 'shared', label: '共同' },
+              { value: 'personal', label: '我的' },
+            ]}
+          />
+        </div>
+        {look === 'calendar' ? (
+          <div className="lg:grid lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] lg:gap-12">
+            <MoneyCalendar month={month} totals={totals} selected={shownDay} onSelect={setDay} />
+            <div className="mt-5 lg:mt-0">
+              <div className="flex items-center justify-between gap-3 border-b hairline pb-1">
+                <p className="text-sm">
+                  <span className="font-medium">{formatShort(shownDay)}</span>
+                  <span className="ml-2 text-xs tabular-nums text-ink/70">{dayText(shownDay)}</span>
+                </p>
+                <Button variant="ghost" className="-mr-2 min-h-9 px-3" onClick={() => setAdding({ date: shownDay })}>
+                  <Plus className="size-4" /> 記這天
+                </Button>
+              </div>
+              {list.some((e) => entryDate(e) === shownDay) ? <ul className="divide-y divide-ink/10">{rows(list.filter((e) => entryDate(e) === shownDay))}</ul> : <p className="py-4 text-sm text-ink/65">這天沒有紀錄。</p>}
+            </div>
+          </div>
+        ) : list.length === 0 ? (
+          <EmptyState
+            title={filter === 'all' ? (isCurrent ? '這個月還沒有紀錄' : '這個月沒有紀錄') : '這個分類沒有紀錄'}
+            en={filter === 'all' ? 'Nothing here yet.' : undefined}
+            action={
+              isCurrent && filter === 'all' ? (
+                <Button onClick={() => setAdding({})}>
+                  <Plus className="size-4" /> 記第一筆
+                </Button>
+              ) : undefined
+            }
+          />
+        ) : (
+          <div className="space-y-5">
+            {groups.map(([date, items]) => (
+              <div key={date}>
+                <div className="mb-1 flex items-baseline justify-between border-b hairline pb-1 text-xs text-ink/70">
+                  <span>{formatShort(date)}</span>
+                  <span className="tabular-nums">{dayText(date)}</span>
+                </div>
+                <ul>{rows(items)}</ul>
+              </div>
+            ))}
+            {!showAll && list.length > FIRST && (
+              <Button variant="secondary" onClick={() => setShowAll(true)}>
+                看全部 {list.length} 筆
+              </Button>
+            )}
+          </div>
+        )}
+        <p className="mt-6 text-xs text-ink/60">另一半的個人收支只有他自己看得到，不會出現在這裡，也不會算進上面的金額。</p>
+      </section>
+
+        {/* 類別 */}
+        <section aria-label="共同支出類別" className="min-w-0">
+          <SectionHeader eyebrow="By category" title="共同支出類別" />
+          {catRows.length === 0 ? (
+            <p className="py-2 text-sm text-ink/65">這個月還沒有共同支出。</p>
+          ) : (
+            <ul className="space-y-3.5">
+              {catRows.map((r) => {
+                const over = r.budget !== undefined && r.spent > r.budget
+                return (
+                  <li key={r.value}>
+                    <div className="mb-1 flex items-baseline justify-between gap-3 text-sm">
+                      <span>{r.label}</span>
+                      <span className={cx('tabular-nums', over ? 'text-clay' : 'text-ink/80')}>
+                        {money(r.spent)}
+                        {r.budget !== undefined && <span className="text-ink/55"> / {money(r.budget)}</span>}
+                      </span>
+                    </div>
+                    <Bar value={r.spent} max={r.budget ?? Math.max(...catRows.map((x) => x.spent))} over={over} />
+                  </li>
+                )
+              })}
+            </ul>
+          )}
+        </section>
+        </div>
+      )}
+
+      {tab === 'assets' && (
+        <div className="space-y-10">
+          <AssetsTab api={wallet} nameOf={nameOf} onAdd={setAdding} onOpen={setEditing} />
       {savings.length > 0 && (
         <section aria-label="存錢目標">
           <SectionHeader eyebrow="Savings" title="存錢目標" />
@@ -203,7 +405,11 @@ export function FinancePage({ onNavigate }: { onNavigate?: (v: View) => void }) 
         </section>
       )}
 
-      <div className="grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:gap-12">
+        </div>
+      )}
+
+      {tab === 'fixed' && (
+        <div>
         {/* 固定支出 */}
         <section aria-label="固定支出" className="min-w-0">
           <SectionHeader
@@ -236,7 +442,7 @@ export function FinancePage({ onNavigate }: { onNavigate?: (v: View) => void }) 
                             {formatShort(f.next_due)}
                             {daysFromToday(f.next_due) <= 7 && ` ${relativeDue(f.next_due)}`}
                           </span>
-                          {f.visibility === 'shared' && f.payer_id && ` · ${nameOf(f.payer_id)}`}
+                          {wallet.accountOf(f.account_id) ? ` · ${wallet.accountOf(f.account_id)!.name}` : f.visibility === 'shared' && f.payer_id && ` · ${nameOf(f.payer_id)}`}
                         </p>
                       </button>
                       {f.auto_pay ? (
@@ -267,118 +473,23 @@ export function FinancePage({ onNavigate }: { onNavigate?: (v: View) => void }) 
           )}
         </section>
 
-        {/* 類別 */}
-        <section aria-label="共同支出類別" className="min-w-0">
-          <SectionHeader eyebrow="By category" title="共同支出類別" />
-          {catRows.length === 0 ? (
-            <p className="py-2 text-sm text-ink/65">這個月還沒有共同支出。</p>
-          ) : (
-            <ul className="space-y-3.5">
-              {catRows.map((r) => {
-                const over = r.budget !== undefined && r.spent > r.budget
-                return (
-                  <li key={r.value}>
-                    <div className="mb-1 flex items-baseline justify-between gap-3 text-sm">
-                      <span>{r.label}</span>
-                      <span className={cx('tabular-nums', over ? 'text-clay' : 'text-ink/80')}>
-                        {money(r.spent)}
-                        {r.budget !== undefined && <span className="text-ink/55"> / {money(r.budget)}</span>}
-                      </span>
-                    </div>
-                    <Bar value={r.spent} max={r.budget ?? Math.max(...catRows.map((x) => x.spent))} over={over} />
-                  </li>
-                )
-              })}
-            </ul>
-          )}
-        </section>
-      </div>
+        </div>
+      )}
 
-      {/* 明細 */}
-      <section aria-label="支出明細">
-        <SectionHeader
-          eyebrow="Expenses"
-          title="支出明細"
-          action={
-            <Segmented<Filter>
-              label="篩選"
-              value={filter}
-              onChange={setFilter}
-              options={[
-                { value: 'all', label: '全部' },
-                { value: 'shared', label: '共同' },
-                { value: 'personal', label: '我的' },
-              ]}
-            />
-          }
-        />
-        {list.length === 0 ? (
-          <EmptyState
-            title={api.expenses.length === 0 ? (isCurrent ? '這個月還沒有支出' : '這個月沒有紀錄') : '這個分類沒有支出'}
-            en={api.expenses.length === 0 ? 'No expenses yet.' : undefined}
-            action={
-              isCurrent && api.expenses.length === 0 ? (
-                <Button onClick={() => setExpenseOpen(true)}>
-                  <Plus className="size-4" /> 記第一筆
-                </Button>
-              ) : undefined
-            }
-          />
-        ) : (
-          <div className="space-y-5">
-            {groups.map(([date, items]) => (
-              <div key={date}>
-                <div className="mb-1 flex items-baseline justify-between border-b hairline pb-1 text-xs text-ink/70">
-                  <span>{formatShort(date)}</span>
-                  <span className="tabular-nums">{money(items.reduce((t, e) => t + e.amount, 0))}</span>
-                </div>
-                <ul>
-                  {items.map((e) => (
-                    <li key={e.id} data-hit={`expenses:${e.id}`}>
-                      <button type="button" onClick={() => setEditingExpense(e)} className="flex w-full items-center gap-3 py-2.5 text-left">
-                        <div className="min-w-0 flex-1">
-                          <p className="truncate text-[0.9375rem]">{e.description || categoryLabel(e.category)}</p>
-                          <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-xs text-ink/70">
-                            {e.visibility === 'shared' ? (
-                              <Badge tone="shared">
-                                <Users className="size-3" /> 共同
-                              </Badge>
-                            ) : (
-                              <Badge tone="personal">
-                                <Lock className="size-3" /> 只有我
-                              </Badge>
-                            )}
-                            <span>{categoryLabel(e.category)}</span>
-                            {e.visibility === 'shared' && e.payer_id && <span>· {nameOf(e.payer_id)} 付</span>}
-                            {e.fixed_expense_id && <span>· 固定支出</span>}
-                          </p>
-                        </div>
-                        <span className="shrink-0 font-sans font-semibold tabular-nums text-lg tabular-nums">{money(e.amount)}</span>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ))}
-          </div>
-        )}
-        <p className="mt-6 text-xs text-ink/60">另一半的個人支出只有他自己看得到，不會出現在這裡，也不會算進上面的金額。</p>
-      </section>
-
-      <ExpenseForm
-        open={expenseOpen || !!editingExpense}
-        expense={editingExpense}
+      <EntryForm
+        open={!!adding || !!editing}
+        entry={editing}
+        start={adding ?? undefined}
+        fin={api}
         onClose={() => {
-          setExpenseOpen(false)
-          setEditingExpense(null)
+          setAdding(null)
+          setEditing(null)
         }}
-        onCreate={api.addExpense}
-        onUpdate={api.updateExpense}
-        onDelete={api.removeExpense}
       />
       <FixedExpenseForm
         open={fixedOpen || !!editingFixed}
         item={editingFixed}
+        accounts={wallet.ready ? wallet.accounts : null}
         onClose={() => {
           setFixedOpen(false)
           setEditingFixed(null)

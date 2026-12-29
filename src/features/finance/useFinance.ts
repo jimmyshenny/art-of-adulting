@@ -13,6 +13,16 @@ import {
   type FixedExpense,
 } from '../../lib/finance'
 import type { Visibility } from '../../lib/types'
+import { notifyMoney, onMoney } from '../../lib/accounts'
+
+/** 資料庫有沒有 account_id 欄位（還沒執行 phase24 就沒有，先照舊） */
+let hasAccounts = true
+function fit<T extends { account_id?: string | null }>(row: T): T {
+  if (hasAccounts || !('account_id' in row)) return row
+  const copy = { ...row }
+  delete copy.account_id
+  return copy
+}
 
 export interface ExpenseInput {
   visibility: Visibility
@@ -23,12 +33,13 @@ export interface ExpenseInput {
   payment_method: Expense['payment_method']
   description: string
   notes: string | null
+  account_id?: string | null
 }
 
 export type FixedInput = Pick<
   FixedExpense,
   'visibility' | 'name' | 'amount' | 'category' | 'cycle' | 'next_due' | 'payer_id' | 'auto_pay' | 'is_active' | 'notes'
->
+> & { account_id?: string | null }
 
 /**
  * 讀取某個月份的財務資料。RLS 會自動過濾：
@@ -42,32 +53,38 @@ export function useFinance(householdId: string | undefined, month: string) {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const timer = useRef<number | undefined>(undefined)
+  const me = useRef(Symbol('finance')).current
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (): Promise<void> => {
     if (!householdId) return
+    const acct = hasAccounts ? ', account_id' : ''
     const cur = monthRange(month)
     const prev = monthRange(shiftMonth(month, -1))
     const [eRes, pRes, fRes, bRes] = await Promise.all([
       supabase
         .from('expenses')
-        .select(EXPENSE_COLUMNS)
+        .select(EXPENSE_COLUMNS + acct)
         .eq('household_id', householdId)
         .gte('spent_on', cur.start)
         .lt('spent_on', cur.end)
         .order('spent_on', { ascending: false })
         .order('created_at', { ascending: false }),
       supabase.from('expenses').select('amount').eq('household_id', householdId).gte('spent_on', prev.start).lt('spent_on', prev.end),
-      supabase.from('fixed_expenses').select(FIXED_COLUMNS).eq('household_id', householdId).order('next_due', { ascending: true }),
+      supabase.from('fixed_expenses').select(FIXED_COLUMNS + acct).eq('household_id', householdId).order('next_due', { ascending: true }),
       supabase.from('budgets').select(BUDGET_COLUMNS).eq('household_id', householdId),
     ])
     const err = eRes.error ?? pRes.error ?? fRes.error ?? bRes.error
+    if (err && acct && /account_id/.test(err.message)) {
+      hasAccounts = false
+      return load()
+    }
     if (err) {
       setError(toMessage(err))
     } else {
       setError(null)
-      setExpenses((eRes.data ?? []) as Expense[])
+      setExpenses((eRes.data ?? []) as unknown as Expense[])
       setPrevTotal(((pRes.data ?? []) as { amount: number }[]).reduce((s, r) => s + r.amount, 0))
-      setFixed((fRes.data ?? []) as FixedExpense[])
+      setFixed((fRes.data ?? []) as unknown as FixedExpense[])
       setBudgets((bRes.data ?? []) as Budget[])
     }
     setLoading(false)
@@ -77,6 +94,8 @@ export function useFinance(householdId: string | undefined, month: string) {
   useEffect(() => {
     void load()
   }, [load])
+
+  useEffect(() => onMoney(me, () => void load()), [me, load])
 
   // 另一半記帳時即時更新
   useEffect(() => {
@@ -99,20 +118,22 @@ export function useFinance(householdId: string | undefined, month: string) {
 
   const addExpense = useCallback(
     async (input: ExpenseInput) => {
-      const { error } = await supabase.from('expenses').insert({ ...input, household_id: householdId })
+      const { error } = await supabase.from('expenses').insert({ ...fit(input), household_id: householdId })
       if (error) throw error
       await load()
+      notifyMoney(me)
     },
-    [householdId, load],
+    [householdId, load, me],
   )
 
   const updateExpense = useCallback(
     async (id: string, patch: Partial<ExpenseInput>) => {
-      const { error } = await supabase.from('expenses').update(patch).eq('id', id)
+      const { error } = await supabase.from('expenses').update(fit(patch)).eq('id', id)
       if (error) throw error
       await load()
+      notifyMoney(me)
     },
-    [load],
+    [load, me],
   )
 
   const removeExpense = useCallback(
@@ -120,26 +141,29 @@ export function useFinance(householdId: string | undefined, month: string) {
       const { error } = await supabase.from('expenses').delete().eq('id', id)
       if (error) throw error
       await load()
+      notifyMoney(me)
     },
-    [load],
+    [load, me],
   )
 
   const addFixed = useCallback(
     async (input: FixedInput) => {
-      const { error } = await supabase.from('fixed_expenses').insert({ ...input, household_id: householdId })
+      const { error } = await supabase.from('fixed_expenses').insert({ ...fit(input), household_id: householdId })
       if (error) throw error
       await load()
+      notifyMoney(me)
     },
-    [householdId, load],
+    [householdId, load, me],
   )
 
   const updateFixed = useCallback(
     async (id: string, patch: Partial<FixedInput>) => {
-      const { error } = await supabase.from('fixed_expenses').update(patch).eq('id', id)
+      const { error } = await supabase.from('fixed_expenses').update(fit(patch)).eq('id', id)
       if (error) throw error
       await load()
+      notifyMoney(me)
     },
-    [load],
+    [load, me],
   )
 
   const removeFixed = useCallback(
@@ -147,8 +171,9 @@ export function useFinance(householdId: string | undefined, month: string) {
       const { error } = await supabase.from('fixed_expenses').delete().eq('id', id)
       if (error) throw error
       await load()
+      notifyMoney(me)
     },
-    [load],
+    [load, me],
   )
 
   const payFixed = useCallback(
@@ -156,8 +181,9 @@ export function useFinance(householdId: string | undefined, month: string) {
       const { error } = await supabase.rpc('pay_fixed_expense', { p_fixed_id: id, p_paid_on: paidOn, p_amount: amount })
       if (error) throw error
       await load()
+      notifyMoney(me)
     },
-    [load],
+    [load, me],
   )
 
   /** 設定預算：amount 為 null 代表刪除 */

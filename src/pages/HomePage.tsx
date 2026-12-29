@@ -24,7 +24,7 @@ import { usePet } from '../features/pet/PetProvider'
 import { TaskSection } from '../features/tasks/TaskList'
 import { useTasks } from '../features/tasks/useTasks'
 import { useFinance } from '../features/finance/useFinance'
-import { ExpenseForm } from '../features/finance/ExpenseForm'
+import { EntryForm } from '../features/finance/EntryForm'
 import { money, thisMonth } from '../lib/finance'
 import { setLifeIntent } from '../lib/life'
 import { lastExport } from '../lib/exportData'
@@ -91,7 +91,7 @@ export function HomePage({ setView }: { setView: (v: View) => void }) {
         title: f.name,
         sub: `${money(f.amount)}${f.auto_pay ? ' · 自動扣款' : ' · 要繳費'}${f.visibility === 'personal' ? ' · 只有我' : ''}`,
         overdue: f.next_due < today,
-        go: () => setView('finances'),
+        go: () => (setTabIntent('finances', 'fixed'), setView('finances')),
         icon: Receipt,
       }))
     // 健康：回診日、定期檢查到期（自己的，加上對方共同的）
@@ -321,14 +321,7 @@ export function HomePage({ setView }: { setView: (v: View) => void }) {
           )}
         </div>
       </div>
-      <ExpenseForm
-        open={expenseOpen}
-        expense={null}
-        onClose={() => setExpenseOpen(false)}
-        onCreate={fin.addExpense}
-        onUpdate={fin.updateExpense}
-        onDelete={fin.removeExpense}
-      />
+      <EntryForm open={expenseOpen} entry={null} fin={fin} onClose={() => setExpenseOpen(false)} />
     </div>
   )
 }

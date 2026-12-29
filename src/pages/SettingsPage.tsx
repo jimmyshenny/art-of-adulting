@@ -302,7 +302,7 @@ function ExportCard({ onDone }: { onDone: () => void }) {
         onDone()
         toast('已下載完整備份')
       } else {
-        download(`art-of-adulting-expenses-${stamp}.csv`, expensesCsv(backup.tables.expenses ?? [], nameOf, categoryLabel), 'text/csv;charset=utf-8')
+        download(`art-of-adulting-expenses-${stamp}.csv`, expensesCsv(backup.tables.expenses ?? [], nameOf, categoryLabel, backup.tables.accounts ?? []), 'text/csv;charset=utf-8')
         toast('已下載支出 CSV')
       }
     } catch (e) {

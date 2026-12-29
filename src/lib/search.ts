@@ -1,6 +1,7 @@
 // 全站搜尋：用目前登入者的權限查詢（RLS 會自動過濾掉另一半的個人資料）
 import { supabase } from './supabase'
 import { money } from './finance'
+import { accountKindLabel, incomeLabel, type AccountKind } from './accounts'
 import { fmtQty } from './cooking'
 import { searchRecipe } from './pantry'
 import type { View } from '../components/Layout'
@@ -54,6 +55,23 @@ const SOURCES: Source[] = [
     view: 'finances',
     order: 'spent_on',
     toHit: (r) => ({ title: s(r.description) || '支出', text: `${s(r.description)} ${s(r.notes)}`, meta: `${money(Number(r.amount))} · ${s(r.spent_on)}`, date: s(r.spent_on) }),
+  },
+  {
+    table: 'incomes',
+    group: '收入',
+    columns: ['description', 'notes'],
+    select: 'id, description, notes, category, amount, received_on',
+    view: 'finances',
+    order: 'received_on',
+    toHit: (r) => ({ title: s(r.description) || incomeLabel(s(r.category)), text: `${s(r.description)} ${s(r.notes)}`, meta: `${money(Number(r.amount))} · ${s(r.received_on)}`, date: s(r.received_on) }),
+  },
+  {
+    table: 'accounts',
+    group: '資產庫',
+    columns: ['name'],
+    select: 'id, name, kind',
+    view: 'finances',
+    toHit: (r) => ({ title: s(r.name), text: s(r.name), meta: accountKindLabel(s(r.kind) as AccountKind) }),
   },
   {
     table: 'fixed_expenses',

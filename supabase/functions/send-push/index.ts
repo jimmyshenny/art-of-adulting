@@ -39,6 +39,8 @@ const ENTITY: Record<string, { label: string; view: string; tab?: string }> = {
   shopping: { label: '採買', view: 'life', tab: 'shopping' },
   note: { label: '筆記', view: 'life', tab: 'notes' },
   expense: { label: '支出', view: 'finances' },
+  income: { label: '收入', view: 'finances' },
+  account: { label: '帳戶', view: 'finances', tab: 'assets' },
   fixed: { label: '固定支出', view: 'finances' },
   budget: { label: '預算', view: 'finances' },
   recipe: { label: '食譜', view: 'cooking' },

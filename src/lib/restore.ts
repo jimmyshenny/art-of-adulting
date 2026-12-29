@@ -33,8 +33,12 @@ interface Spec {
 }
 
 const SPECS: Spec[] = [
-  { table: 'fixed_expenses', label: '固定支出', cols: ['visibility', 'name', 'amount', 'category', 'cycle', 'next_due', 'payer_id', 'auto_pay', 'is_active', 'notes'], key: ['visibility', 'name', 'amount', 'cycle'], userCols: ['payer_id'], mapIds: true },
-  { table: 'expenses', label: '支出', cols: ['visibility', 'amount', 'spent_on', 'category', 'payer_id', 'payment_method', 'description', 'notes'], key: ['visibility', 'amount', 'spent_on', 'category', 'description'], userCols: ['payer_id'] },
+  { table: 'accounts', label: '帳戶', cols: ['visibility', 'name', 'kind', 'opening_balance', 'in_total', 'is_archived', 'position'], key: ['visibility', 'name'], mapIds: true },
+  { table: 'incomes', label: '收入', cols: ['visibility', 'amount', 'received_on', 'category', 'description', 'notes'], key: ['visibility', 'amount', 'received_on', 'category', 'description'], fk: { account_id: 'accounts' } },
+  { table: 'transfers', label: '轉帳', cols: ['amount', 'moved_on', 'description'], key: ['from_account', 'to_account', 'amount', 'moved_on', 'description'], fk: { from_account: 'accounts', to_account: 'accounts' } },
+  { table: 'money_templates', label: '記帳範本', cols: ['visibility', 'kind', 'name', 'amount', 'category', 'position'], key: ['visibility', 'kind', 'name'], fk: { account_id: 'accounts' } },
+  { table: 'fixed_expenses', label: '固定支出', cols: ['visibility', 'name', 'amount', 'category', 'cycle', 'next_due', 'payer_id', 'auto_pay', 'is_active', 'notes'], key: ['visibility', 'name', 'amount', 'cycle'], userCols: ['payer_id'], fk: { account_id: 'accounts' }, mapIds: true },
+  { table: 'expenses', label: '支出', cols: ['visibility', 'amount', 'spent_on', 'category', 'payer_id', 'payment_method', 'description', 'notes'], key: ['visibility', 'amount', 'spent_on', 'category', 'description'], userCols: ['payer_id'], fk: { account_id: 'accounts' } },
   { table: 'budgets', label: '預算', cols: ['visibility', 'category', 'amount'], key: ['visibility', 'category'] },
   { table: 'household_tasks', label: '待辦', cols: ['visibility', 'title', 'notes', 'assignee_id', 'due_date', 'remind_on', 'priority', 'is_done', 'category', 'repeat', 'repeat_days'], key: ['visibility', 'title', 'due_date', 'is_done'], userCols: ['assignee_id'] },
   { table: 'shopping_items', label: '採買', cols: ['name', 'category', 'quantity', 'notes', 'is_bought'], key: ['name', 'quantity', 'is_bought'] },
@@ -249,9 +253,11 @@ export async function runRestore(
     for (const c of spec.cols) if (c in r) out[c] = r[c]
     for (const c of spec.userCols ?? []) if (out[c] && !members.has(String(out[c]))) out[c] = null
     for (const [col, parent] of Object.entries(spec.fk ?? {})) {
+      if (!(col in r)) continue // 比較舊的備份沒有這個欄位
       const old = r[col] as string | null
       out[col] = old ? (idMap[parent]?.[old] ?? null) : null
     }
+    if (spec.table === 'transfers' && (!out.from_account || !out.to_account)) return null // 另一半的個人帳戶：請他用自己的備份還原
     if (spec.table === 'meal_plan_items' && !out.recipe_id && !out.custom_title) return null
     return out
   }
