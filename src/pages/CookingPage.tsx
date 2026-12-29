@@ -15,6 +15,7 @@ import {
   isSideDish,
   isSoup,
   isStaple,
+  isPlainRice,
   isAgain,
   cookScale,
   mealItemCost,
@@ -371,7 +372,7 @@ function BudgetPlanner({ open, start, recipesApi, plan, onClose }: { open: boole
           const had = inRange.filter((i) => i.plan_date === d && i.meal === m).map((i) => ({ i, r: recipesApi.recipes.find((r) => r.id === i.recipe_id) }))
           const dishes = had.filter(({ i, r }) => !isExtraItem(i, r))
           const mains = dishes.filter(({ r }) => r && !isSideDish(r))
-          return mains.length === 1 && dishes.every(({ r }) => r && (!isSideDish(r) || isSoup(r) || isStaple(r))) ? [{ date: d, meal: m, recipe: mains[0].r! }] : []
+          return mains.length === 1 && dishes.every(({ r }) => r && (!isSideDish(r) || isSoup(r) || isStaple(r) || isPlainRice(r))) ? [{ date: d, meal: m, recipe: mains[0].r! }] : []
         }),
     )
 

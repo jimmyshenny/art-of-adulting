@@ -241,14 +241,16 @@ export interface PantryPlan {
 // 自訂分類和「其他」可以排進午餐、晚餐
 const isExtra = (c: string) => c === 'other' || c.startsWith('c:')
 const has = (r: Recipe, ...cats: string[]) => recipeCategories(r).some((c) => cats.includes(c))
-/** 配菜：配菜或湯品 */
-const isSide = (r: Recipe) => has(r, 'side', 'soup') && !isDrink(r)
+/** 只是煮飯、煮麵的做法（白飯、煮麵條）：可以自己加進菜單，但不會自動排，也不算一道菜 */
+export const isPlainRice = (r: Recipe) => /^(煮?白飯|煮飯|煮?(糙米|五穀|十穀|胚芽|紫米)飯|煮(白|烏龍)?麵條?)$/.test(r.title.replace(/[（(].*$/, '').trim())
+/** 配菜：配菜、湯品，或白飯、白麵 */
+const isSide = (r: Recipe) => (has(r, 'side', 'soup') || isPlainRice(r)) && !isDrink(r)
 /** 湯：不會自動排，想喝再自己加 */
 export const isSoup = (r: Recipe) => has(r, 'soup') && !has(r, 'dinner')
 /** 冰箱常備的小菜（配菜＋備餐）：每餐拿一點，不當一餐唯一的配菜 */
 export const isStaple = (r: Recipe) => has(r, 'side') && has(r, 'meal_prep') && !has(r, 'dinner', 'soup')
 /** 排菜單時可以當配菜的：配菜，不含湯和冰箱常備的小菜 */
-const isPlanSide = (r: Recipe) => has(r, 'side') && !isSoup(r) && !isDrink(r) && !isStaple(r)
+const isPlanSide = (r: Recipe) => has(r, 'side') && !isPlainRice(r) && !isSoup(r) && !isDrink(r) && !isStaple(r)
 /** 水果牛奶、奶昔這類喝的：當早餐的搭配，不會自己當一餐 */
 export const isDrink = (r: Recipe) => /(奶昔|果昔|冰沙|優格飲|牛奶|果汁|拿鐵)$/.test(r.title.replace(/[（(].*$/, '').trim())
 /** 能當一餐的主角：早餐，或午餐、晚餐的正餐。只標配菜的不算（例如溏心蛋是配菜＋備餐） */

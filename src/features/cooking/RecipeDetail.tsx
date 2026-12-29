@@ -14,7 +14,7 @@ import type { CutAhead } from '../../lib/cutAhead'
 import { Mark } from '../../components/Mark'
 import { portionText, recipePortions } from '../../lib/portions'
 import { cuisineLabel, cuisineOf, isSalty } from '../../lib/flavor'
-import { DIFFICULTIES, fmtMinutes, fmtQty, isSideDish, keepDays, recipeCategories, recipeCategoryLabel, type CookingLog, type Ingredient, type Recipe, type Step } from '../../lib/cooking'
+import { DIFFICULTIES, fmtMinutes, fmtQty, isPlainRice, isSideDish, keepDays, recipeCategories, recipeCategoryLabel, type CookingLog, type Ingredient, type Recipe, type Step } from '../../lib/cooking'
 import { CookSteps } from './CookSteps'
 import { addCookingLog, fetchRecipeDetail, type RecipesApi } from './useCooking'
 
@@ -50,6 +50,8 @@ export function RecipeDetail({ recipe, api, mark = '', ahead = [], onClose, onEd
   const [logging, setLogging] = useState(false)
   const [comment, setComment] = useState('')
   const stepsRef = useRef<HTMLDivElement>(null)
+  /** 疊在上面看的「白飯」「煮麵條」做法，關掉就回到這道菜 */
+  const [side, setSide] = useState<Recipe | null>(null)
 
   const load = (id: string) => {
     setErr(null)
@@ -60,6 +62,7 @@ export function RecipeDetail({ recipe, api, mark = '', ahead = [], onClose, onEd
 
   useEffect(() => {
     setDetail(null)
+    setSide(null)
     setChecked(new Set())
     setAdjust('')
     if (recipe) {
@@ -102,11 +105,14 @@ export function RecipeDetail({ recipe, api, mark = '', ahead = [], onClose, onEd
   const cuisine = detail && forMeal ? cuisineOf(recipe, detail.ingredients.map((g) => g.name), isSideDish(recipe)) : null
   const styleText = cuisine ? [cuisine === 'any' ? '什麼風格都能搭' : cuisineLabel(cuisine), isSalty(recipe, detail!.ingredients) ? '偏鹹' : ''].filter(Boolean).join('・') : ''
   const pair = detail ? pairOf(recipe, detail.ingredients) : null
+  const plain = api.recipes.filter(isPlainRice)
+  const howTo = !pair ? [] : [pair !== 'noodle' && plain.find((r) => /飯/.test(r.title)), (pair === 'noodle' || pair === 'both') && plain.find((r) => /麵/.test(r.title))].filter((r): r is Recipe => !!r)
   const marked = new Set(mark.trim() && detail ? (searchRecipe(mark, '', detail.ingredients.map((g) => g.name)) ?? []) : [])
   const minutes = (recipe.prep_minutes ?? 0) + (recipe.cook_minutes ?? 0)
 
   return (
-    <Modal open={!!recipe} onClose={onClose} eyebrow={`${recipeCategoryLabel(recipe)} · ${DIFFICULTIES.find((d) => d.value === recipe.difficulty)?.label}`} title={recipe.title}>
+    <>
+    <Modal open={!!recipe} onClose={side ? () => setSide(null) : onClose} eyebrow={`${recipeCategoryLabel(recipe)} · ${DIFFICULTIES.find((d) => d.value === recipe.difficulty)?.label}`} title={recipe.title}>
       <div className="space-y-7">
         {recipe.tools.length > 0 && (
           <div className="mb-4 flex items-start gap-2">
@@ -145,7 +151,16 @@ export function RecipeDetail({ recipe, api, mark = '', ahead = [], onClose, onEd
           )}
           {groupText && !portion && <p className="w-full text-[0.8125rem] text-ink/65">吃得到：{groupText}</p>}
           {portion && <p className="w-full text-[0.8125rem] text-ink/65">一人份大約：{portion}</p>}
-          {pair && <p className="w-full text-[0.8125rem] text-ink/65">適合{PAIR_TEXT[pair]}</p>}
+          {pair && (
+            <div className="flex w-full flex-wrap items-center gap-x-3 text-[0.8125rem] text-ink/65">
+              <span>適合{PAIR_TEXT[pair]}</span>
+              {howTo.map((r) => (
+                <button key={r.id} type="button" onClick={() => setSide(r)} className="inline-flex min-h-10 items-center text-olive underline-offset-2 hover:underline">
+                  {/麵/.test(r.title) ? '麵' : '飯'}怎麼煮
+                </button>
+              ))}
+            </div>
+          )}
           {styleText && <p className="w-full text-[0.8125rem] text-ink/65">風格：{styleText}</p>}
         </div>
 
@@ -274,5 +289,7 @@ export function RecipeDetail({ recipe, api, mark = '', ahead = [], onClose, onEd
         )}
       </div>
     </Modal>
+    {side && <RecipeDetail recipe={side} api={api} onClose={() => setSide(null)} onEdit={onEdit} />}
+    </>
   )
 }
