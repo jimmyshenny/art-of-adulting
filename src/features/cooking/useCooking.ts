@@ -32,12 +32,13 @@ export function useRecipes(householdId: string | undefined) {
   const [waitReady, setWaitReady] = useState(true)
   const [groupsReady, setGroupsReady] = useState(true)
   const [styleReady, setStyleReady] = useState(true)
+  const [pairReady, setPairReady] = useState(true)
 
   const load = useCallback(async () => {
     if (!householdId) return
     const query = (cols: string) => supabase.from('recipes').select(cols).eq('household_id', householdId).order('title')
     // 比較新的欄位：資料庫還沒有的話就拿掉再讀一次
-    let newer = ['tools', 'extra_categories', 'wait_note', 'food_groups', 'cuisine', 'is_salty']
+    let newer = ['tools', 'extra_categories', 'wait_note', 'food_groups', 'cuisine', 'is_salty', 'pair_with']
     let rRes = await query([RECIPE_COLUMNS, ...newer].join(', '))
     while (rRes.error && newer.some((c) => rRes.error!.message.includes(c))) {
       const msg = rRes.error.message
@@ -49,6 +50,7 @@ export function useRecipes(householdId: string | undefined) {
     setWaitReady(newer.includes('wait_note'))
     setGroupsReady(newer.includes('food_groups'))
     setStyleReady(newer.includes('cuisine') && newer.includes('is_salty'))
+    setPairReady(newer.includes('pair_with'))
     if (rRes.error) {
       setError(toMessage(rRes.error))
       setLoading(false)
@@ -56,7 +58,7 @@ export function useRecipes(householdId: string | undefined) {
     }
     const list = ((rRes.data ?? []) as unknown as Recipe[]).map((r) => {
       const [first, ...rest] = recipeCategories(r)
-      return { ...r, tools: r.tools ?? [], wait_note: r.wait_note ?? null, food_groups: r.food_groups ?? null, cuisine: r.cuisine ?? null, is_salty: r.is_salty ?? null, category: first as Recipe['category'], extra_categories: rest }
+      return { ...r, tools: r.tools ?? [], wait_note: r.wait_note ?? null, food_groups: r.food_groups ?? null, cuisine: r.cuisine ?? null, is_salty: r.is_salty ?? null, pair_with: r.pair_with ?? null, category: first as Recipe['category'], extra_categories: rest }
     })
     const ids = list.map((r) => r.id)
     const raRes = ids.length
@@ -96,6 +98,7 @@ export function useRecipes(householdId: string | undefined) {
         delete patch.cuisine
         delete patch.is_salty
       }
+      if (!pairReady) delete patch.pair_with
       if (rid) {
         if (!isOwner) delete patch.visibility
         const { error } = await supabase.from('recipes').update(patch).eq('id', rid)
@@ -123,7 +126,7 @@ export function useRecipes(householdId: string | undefined) {
       await load()
       return rid!
     },
-    [householdId, load, toolsReady, multiCatReady, waitReady, groupsReady, styleReady],
+    [householdId, load, toolsReady, multiCatReady, waitReady, groupsReady, styleReady, pairReady],
   )
 
   const remove = useCallback(
@@ -147,7 +150,7 @@ export function useRecipes(householdId: string | undefined) {
     [ratings, load],
   )
 
-  return { recipes, ratings, loading, error, toolsReady, multiCatReady, waitReady, groupsReady, styleReady, reload: load, avgRating, save, remove, rate }
+  return { recipes, ratings, loading, error, toolsReady, multiCatReady, waitReady, groupsReady, styleReady, pairReady, reload: load, avgRating, save, remove, rate }
 }
 
 export type RecipesApi = ReturnType<typeof useRecipes>

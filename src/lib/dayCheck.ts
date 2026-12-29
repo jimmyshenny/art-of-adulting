@@ -43,8 +43,11 @@ export function checkDay(items: MealPlanItem[], recipeOf: (id: string | null) =>
   let guessed = false
   const starch = new Map<Meal, number>()
   const planned = new Set<Meal>()
+  /** 自己選了「不用配」的餐，不提醒配飯 */
+  const noNeed = new Set<Meal>()
   for (const i of items) {
     const r = recipeOf(i.recipe_id)
+    if (r?.pair_with === 'none' && !isSideDish(r)) noNeed.add(i.meal)
     const eaters = Math.min(i.servings, people)
     if (!isExtraItem(i, r)) planned.add(i.meal)
     let one: Portions | null = null
@@ -74,7 +77,7 @@ export function checkDay(items: MealPlanItem[], recipeOf: (id: string | null) =>
     missing: (['breakfast', 'lunch', 'dinner'] as Meal[]).filter((m) => !planned.has(m)),
     unknown,
     guessed,
-    noRice: (['lunch', 'dinner'] as Meal[]).filter((m) => planned.has(m) && starch.has(m) && starch.get(m)! < 0.4),
+    noRice: (['lunch', 'dinner'] as Meal[]).filter((m) => planned.has(m) && !noNeed.has(m) && starch.has(m) && starch.get(m)! < 0.4),
   }
 }
 /** 平均一個人還少多少；差不到半份就算夠 */

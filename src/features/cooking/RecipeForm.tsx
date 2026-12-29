@@ -11,6 +11,7 @@ import { FOOD_GROUPS, recipeFoodGroups, type FoodGroup } from '../../lib/foodGro
 import { portionText, recipePortions } from '../../lib/portions'
 import { stepKinds, type StepKind } from '../../lib/cookFlow'
 import { CUISINES, cuisineOf, isSalty, type Cuisine } from '../../lib/flavor'
+import { PAIR_OPTIONS, pairOf, type Pair } from '../../lib/pairing'
 import type { Visibility } from '../../lib/types'
 import { fetchRecipeDetail, type RecipesApi } from './useCooking'
 
@@ -71,6 +72,8 @@ export function RecipeForm({ open, recipe, api, onClose, onSaved }: { open: bool
   const [groups, setGroups] = useState<FoodGroup[] | null>(null)
   const [cuisine, setCuisine] = useState<Cuisine | null>(null)
   const [salty, setSalty] = useState<boolean | null>(null)
+  /** 配飯還是配麵；null＝自動判斷 */
+  const [pair, setPair] = useState<Pair | 'none' | null>(null)
   const [loadingDetail, setLoadingDetail] = useState(false)
   const [saving, setSaving] = useState(false)
   const [err, setErr] = useState<string | null>(null)
@@ -96,6 +99,7 @@ export function RecipeForm({ open, recipe, api, onClose, onSaved }: { open: bool
     setGroups(recipe?.food_groups ?? null)
     setCuisine(recipe?.cuisine ?? null)
     setSalty(recipe?.is_salty ?? null)
+    setPair(recipe?.pair_with ?? null)
     setNewTool('')
     setIngs([emptyIng()])
     setSteps([emptyStep()])
@@ -140,6 +144,16 @@ export function RecipeForm({ open, recipe, api, onClose, onSaved }: { open: bool
   const sideOnly = !cats.includes('dinner') && (cats.includes('side') || cats.includes('soup'))
   const shownCuisine = cuisineOf(like, ings.map((g) => g.name), sideOnly)
   const shownSalty = isSalty(like, ings.map((g) => ({ name: g.name, quantity: g.quantity.trim() ? Number(g.quantity) || null : null, unit: g.unit })))
+
+  // 早餐、配菜、湯、甜點不用配飯
+  const needPair = pair !== null || cats.some((c) => !['breakfast', 'side', 'soup', 'dessert'].includes(c))
+  const shownPair =
+    pair ??
+    pairOf(
+      { ...like, category: cats[0], extra_categories: cats.slice(1), tips, notes, pair_with: null } as Recipe,
+      ings.filter((g) => g.name.trim()).map((g) => ({ name: g.name, quantity: g.quantity.trim() ? Number(g.quantity) || null : null, unit: g.unit })),
+    ) ??
+    'none'
 
   // 份量：填食材的時候馬上算給你看
   const estimate = recipePortions(like, ings.filter((g) => g.name.trim()).map((g) => ({ name: g.name, quantity: g.quantity.trim() && !Number.isNaN(Number(g.quantity)) ? Number(g.quantity) : null, unit: g.unit })))
@@ -198,6 +212,7 @@ export function RecipeForm({ open, recipe, api, onClose, onSaved }: { open: bool
           food_groups: groups,
           cuisine,
           is_salty: salty,
+          pair_with: pair,
         },
         ingredients,
         stepList,
@@ -277,6 +292,42 @@ export function RecipeForm({ open, recipe, api, onClose, onSaved }: { open: bool
               </div>
               {cats.includes('meal_prep') && <p className="mt-1.5 text-xs text-ink/65">「備餐」是可以一次多煮、冰起來分幾天吃的菜。</p>}
             </div>
+            {needPair && (
+              <div>
+                <p className="mb-2 text-sm font-medium text-ink/80">配飯還是配麵</p>
+                {api.pairReady ? (
+                  <>
+                    <div className="flex flex-wrap gap-1.5" role="group" aria-label="配飯還是配麵">
+                      {PAIR_OPTIONS.map(({ value, label }) => (
+                        <button
+                          key={value}
+                          type="button"
+                          onClick={() => setPair(value)}
+                          aria-pressed={shownPair === value}
+                          className={cx('min-h-9 rounded-full border px-3 text-[0.8125rem]', shownPair === value ? 'border-olive bg-olive text-cream' : 'border-ink/15 bg-paper text-ink/75')}
+                        >
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+                    <p className="mt-1.5 text-xs text-ink/65">
+                      {pair ? (
+                        <>
+                          這是自己選的。
+                          <button type="button" onClick={() => setPair(null)} className="text-olive underline underline-offset-2">
+                            改回自動判斷
+                          </button>
+                        </>
+                      ) : (
+                        '會自動判斷，不對的話點一下就能改。菜單上會照這個寫。'
+                      )}
+                    </p>
+                  </>
+                ) : (
+                  <p className="text-xs text-ink/65">要先把新版的 recipes.sql 貼到 Supabase 執行一次，這裡才能選。</p>
+                )}
+              </div>
+            )}
             {api.toolsReady && (
               <div>
                 <p className="mb-2 text-sm font-medium text-ink/80">使用器具</p>

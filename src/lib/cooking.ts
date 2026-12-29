@@ -80,6 +80,8 @@ export interface Recipe {
   /** 料理風格、偏不偏鹹（phase18）；null＝自動判斷 */
   cuisine: Cuisine | null
   is_salty: boolean | null
+  /** 自己選的配飯還是配麵（phase23）；null＝自動判斷 */
+  pair_with: 'rice' | 'noodle' | 'both' | 'bread' | 'none' | null
   updated_by: string | null
   created_at: string
   updated_at: string

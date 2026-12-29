@@ -565,6 +565,19 @@ if has18 == "1":
     expect_error("210c. 不能亂填風格", f"update public.recipes set cuisine='hacker' where id='{RS}'", S, "check constraint")
     run(f"delete from public.recipes where id='{RS}'", S)
 
+# ---------- Phase 23 ----------
+code, has23, _ = run("select count(*) from information_schema.columns where table_name='recipes' and column_name='pair_with'", None, None)
+if has23 == "1":
+    print("\n== Phase 23 配飯配麵 ==")
+    _, RP, rperr = run(f"insert into public.recipes (household_id, title, visibility, pair_with) values ('{HID}','配麵測試','personal','noodle') returning id", S)
+    check("260. 可以自己選配飯配麵", len(RP) == 36, rperr)
+    run(f"update public.recipes set pair_with='rice' where id='{RP}'", J)
+    expect_value("260b. 別人不能改個人食譜的配飯配麵", f"select pair_with from public.recipes where id='{RP}'", S, "noodle")
+    expect_error("260c. 不能亂填", f"update public.recipes set pair_with='hacker' where id='{RP}'", S, "check constraint")
+    code, _, err = run(f"update public.recipes set pair_with='rice' where id='{RP}'", None, "anon")
+    check("260d. 沒登入不能改", code != 0 and "permission denied" in err, err)
+    run(f"delete from public.recipes where id='{RP}'", S)
+
 # ---------- Phase 19 ----------
 code, has19, _ = run("select count(*) from information_schema.tables where table_schema='public' and table_name='household_pet'", None, None)
 if has19 == "1":
