@@ -10,8 +10,8 @@ import { money } from '../lib/finance'
 import {
   MEALS,
   RECIPE_CATEGORIES,
-  costFor,
   isSideDish,
+  mealItemCost,
   needsAhead,
   totalMinutes,
   planByBudget,
@@ -37,6 +37,57 @@ import { useShopping } from '../features/life/useLife'
 type Tab = 'plan' | 'recipes' | 'nutrition'
 const mealLabel = (m: Meal) => MEALS.find((x) => x.value === m)?.label ?? ''
 
+/** 金額欄位：空白＝沒填 */
+const parseCost = (s: string) => (s.trim() === '' ? null : Math.min(100000, Number(s) || 0))
+
+/* ---------------- 改外食那一餐 ---------------- */
+
+function CustomMealForm({ item, plan, onClose }: { item: MealPlanItem | null; plan: MealPlanApi; onClose: () => void }) {
+  const toast = useToast()
+  const [title, setTitle] = useState('')
+  const [cost, setCost] = useState('')
+  const [busy, setBusy] = useState(false)
+  useEffect(() => {
+    if (!item) return
+    setTitle(item.custom_title ?? '')
+    setCost(item.custom_cost?.toString() ?? '')
+  }, [item])
+
+  async function save() {
+    if (!item || !title.trim()) return
+    setBusy(true)
+    try {
+      await plan.updateCustom(item.id, { custom_title: title.trim(), ...(plan.costReady ? { custom_cost: parseCost(cost) } : {}) })
+      toast('已更新')
+      onClose()
+    } catch (e) {
+      toast(toMessage(e), 'error')
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <Modal
+      open={!!item}
+      onClose={onClose}
+      eyebrow="Edit meal"
+      title={item ? `${formatShort(item.plan_date)} ${mealLabel(item.meal)}` : ''}
+      footer={
+        <div className="flex justify-end">
+          <Button onClick={() => void save()} loading={busy} disabled={!title.trim()}>
+            儲存
+          </Button>
+        </div>
+      }
+    >
+      <div className="space-y-4">
+        <Field label="吃什麼" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={80} />
+        {plan.costReady && <Field label="整餐金額（NT$，選填）" inputMode="numeric" value={cost} onChange={(e) => setCost(e.target.value.replace(/\D/g, '').slice(0, 6))} placeholder="例如：500" hint="依預算排菜單時會先扣掉。" />}
+      </div>
+    </Modal>
+  )
+}
+
 /* ---------------- 加一餐 ---------------- */
 
 function SlotPicker({ date, recipes, plan, onClose }: { date: string | null; recipes: Recipe[]; plan: MealPlanApi; onClose: () => void }) {
@@ -44,6 +95,7 @@ function SlotPicker({ date, recipes, plan, onClose }: { date: string | null; rec
   const [meal, setMeal] = useState<Meal>('dinner')
   const [q, setQ] = useState('')
   const [custom, setCustom] = useState('')
+  const [cost, setCost] = useState('')
   const [servings, setServings] = useState('2')
   const [busy, setBusy] = useState(false)
 
@@ -51,6 +103,7 @@ function SlotPicker({ date, recipes, plan, onClose }: { date: string | null; rec
     if (date) {
       setQ('')
       setCustom('')
+      setCost('')
     }
   }, [date])
 
@@ -62,7 +115,7 @@ function SlotPicker({ date, recipes, plan, onClose }: { date: string | null; rec
     const sv = Math.min(50, Math.max(1, Number(servings) || 2))
     setBusy(true)
     try {
-      await plan.addMany([{ plan_date: date, meal, recipe_id, custom_title, servings: sv }])
+      await plan.addMany([{ plan_date: date, meal, recipe_id, custom_title, custom_cost: recipe_id ? null : parseCost(cost), servings: sv }])
       toast('已排進菜單')
       onClose()
     } catch (e) {
@@ -108,10 +161,15 @@ function SlotPicker({ date, recipes, plan, onClose }: { date: string | null; rec
           )}
         </ul>
         <div className="flex items-end gap-2">
-          <div className="flex-1">
-            <Field label="或直接輸入（不在食譜庫裡的）" value={custom} onChange={(e) => setCustom(e.target.value)} maxLength={80} placeholder="例如：外食、回家吃" />
+          <div className="min-w-0 flex-1">
+            <Field label="或直接輸入" value={custom} onChange={(e) => setCustom(e.target.value)} maxLength={80} placeholder="例如：外食" />
           </div>
-          <Button disabled={!custom.trim()} loading={busy} onClick={() => void add(null, custom.trim())}>
+          {plan.costReady && (
+            <div className="w-28 shrink-0">
+              <Field label="整餐金額" inputMode="numeric" value={cost} onChange={(e) => setCost(e.target.value.replace(/\D/g, '').slice(0, 6))} placeholder="選填" />
+            </div>
+          )}
+          <Button className="shrink-0" disabled={!custom.trim()} loading={busy} onClick={() => void add(null, custom.trim())}>
             加入
           </Button>
         </div>
@@ -223,6 +281,15 @@ function BudgetPlanner({ open, start, recipesApi, plan, onClose }: { open: boole
   const unpriced = recipesApi.recipes.filter((r) => r.visibility === 'shared' && !r.est_cost).length
   const today = todayISO()
 
+  // 這幾天已經排好的：花多少、幾餐、哪些沒有金額
+  const range = weekDays(start).slice(0, Number(span))
+  const inRange = plan.items.filter((i) => range.includes(i.plan_date))
+  const costOf = (i: MealPlanItem) => mealItemCost(i, recipesApi.recipes.find((r) => r.id === i.recipe_id))
+  const spent = inRange.reduce((t, i) => t + (costOf(i) ?? 0), 0)
+  const plannedMeals = new Set(inRange.map((i) => `${i.plan_date}-${i.meal}`)).size
+  const noPrice = [...new Set(inRange.filter((i) => costOf(i) === null).map((i) => recipesApi.recipes.find((r) => r.id === i.recipe_id)?.title ?? i.custom_title ?? ''))].filter(Boolean)
+  const left = (Number(budget) || 0) - spent
+
   async function generate() {
     const b = Number(budget)
     if (!Number.isFinite(b) || b <= 0) return toast('請輸入預算金額。', 'error')
@@ -231,15 +298,9 @@ function BudgetPlanner({ open, start, recipesApi, plan, onClose }: { open: boole
     } catch {
       /* ignore */
     }
-    const range = weekDays(start).slice(0, Number(span))
-    const inRange = plan.items.filter((i) => range.includes(i.plan_date))
+    if (left <= 0) return toast('已經排好的就用完預算了，可以把預算調高。', 'error')
     const days = range.filter((d) => d >= today)
     const slots = days.flatMap((d) => meals.filter((m) => !plan.items.some((i) => i.plan_date === d && i.meal === m)).map((m) => ({ date: d, meal: m })))
-    // 已經排好的花費先扣掉
-    const spent = inRange.reduce((t, i) => {
-      const r = recipesApi.recipes.find((x) => x.id === i.recipe_id)
-      return t + (r ? costFor(r, i.servings) : 0)
-    }, 0)
     const sv = Math.min(50, Math.max(1, Number(servings) || 2))
 
     // 打了字還沒按「加入」，也一起算
@@ -378,6 +439,26 @@ function BudgetPlanner({ open, start, recipesApi, plan, onClose }: { open: boole
               <Field label={`這 ${span} 天的食物預算`} inputMode="numeric" value={budget} onChange={(e) => changeBudget(e.target.value.replace(/\D/g, ''))} hint="每月 13,000 約等於每週 3,000" />
               <Field label="每餐幾人份" inputMode="numeric" value={servings} onChange={(e) => setServings(e.target.value.replace(/\D/g, ''))} />
             </div>
+            {plannedMeals > 0 && (
+              <div className="rounded-lg bg-cream px-3.5 py-3 text-sm" role="status">
+                <p>
+                  已排好 {plannedMeals} 餐，約 <span className="font-medium tabular-nums">{money(spent)}</span>
+                  {Number(budget) > 0 && (
+                    <>
+                      ，{left > 0 ? '還剩 ' : '超過預算 '}
+                      <span className={cx('font-semibold tabular-nums', left > 0 ? 'text-olive' : 'text-clay')}>{money(Math.abs(left))}</span>
+                      {left > 0 && ' 可以排'}
+                    </>
+                  )}
+                </p>
+                {noPrice.length > 0 && (
+                  <p className="mt-1 text-xs text-ink/65">
+                    {noPrice.slice(0, 3).join('、')}
+                    {noPrice.length > 3 ? `等 ${noPrice.length} 道` : ''}沒填金額，沒有算進去。
+                  </p>
+                )}
+              </div>
+            )}
             <div>
               <p className="mb-1.5 text-sm font-medium text-ink/80">家裡有的食材（選填，想先用掉的）</p>
               <div className="flex gap-2">
@@ -442,7 +523,7 @@ function BudgetPlanner({ open, start, recipesApi, plan, onClose }: { open: boole
                 <span className="text-sm">平日先排 1 小時內做得完的菜</span>
               </label>
               <p className="mt-2 text-xs text-ink/65">
-                只會填這 {span} 天還空著的餐；已經排好的不會動。想外食或休息的那餐，先用「加一餐」寫上外食就會跳過。配菜會挑風格一樣、不會兩道都偏鹹的，也會補正餐少的蔬菜或蛋白質；同一道配菜可以重複，正餐最多兩次。
+                只會填這 {span} 天還空著的餐；已經排好的不會動。想外食或休息的那餐，先用「加一餐」寫上外食和金額，就會跳過並先扣掉。配菜會挑風格一樣、不會兩道都偏鹹的，也會補正餐少的蔬菜或蛋白質；同一道配菜可以重複，正餐最多兩次。
               </p>
             </div>
             {unpriced > 0 && <p className="text-xs text-ink/60">有 {unpriced} 道食譜還沒填花費，這次不會被排進來。</p>}
@@ -683,12 +764,10 @@ function WeekPlan({ recipesApi }: { recipesApi: RecipesApi }) {
   const [groceryOpen, setGroceryOpen] = useState(false)
   const [viewing, setViewing] = useState<Recipe | null>(null)
   const [editing, setEditing] = useState<Recipe | null>(null)
+  const [customItem, setCustomItem] = useState<MealPlanItem | null>(null)
 
   const recipeOf = (id: string | null) => recipesApi.recipes.find((r) => r.id === id)
-  const weekCost = plan.items.reduce((t, i) => {
-    const r = recipeOf(i.recipe_id)
-    return t + (r ? costFor(r, i.servings) : 0)
-  }, 0)
+  const weekCost = plan.items.reduce((t, i) => t + (mealItemCost(i, recipeOf(i.recipe_id)) ?? 0), 0)
   const order: Record<Meal, number> = { breakfast: 0, lunch: 1, dinner: 2 }
 
   // 看每一餐有沒有蛋白質和蔬菜
@@ -769,6 +848,7 @@ function WeekPlan({ recipesApi }: { recipesApi: RecipesApi }) {
                 <div className="min-w-0 flex-1 space-y-1.5">
                   {dayItems.map((i, n) => {
                     const r = recipeOf(i.recipe_id)
+                    const cost = mealItemCost(i, r)
                     const sameMeal = n > 0 && dayItems[n - 1].meal === i.meal
                     const lastOfMeal = dayItems[n + 1]?.meal !== i.meal
                     const check = lastOfMeal && i.meal !== 'breakfast' && d >= today && planIngs.length > 0 ? dayItems.filter((x) => x.meal === i.meal) : []
@@ -778,11 +858,11 @@ function WeekPlan({ recipesApi }: { recipesApi: RecipesApi }) {
                       <div key={i.id}>
                         <div className="flex items-center gap-2">
                           <span className="w-9 shrink-0 text-xs text-ink/65">{sameMeal ? <span className="sr-only">{mealLabel(i.meal)}</span> : mealLabel(i.meal)}</span>
-                          <button type="button" disabled={!r} onClick={() => r && setViewing(r)} className="min-w-0 flex-1 truncate text-left text-[0.9375rem] disabled:cursor-default">
+                          <button type="button" onClick={() => (r ? setViewing(r) : setCustomItem(i))} className="min-w-0 flex-1 truncate text-left text-[0.9375rem]" aria-label={r ? undefined : `編輯「${i.custom_title}」`}>
                             {r ? r.title : i.custom_title}
                             {i.servings !== 2 && <span className="ml-1 text-xs text-ink/60">{i.servings} 人份</span>}
                           </button>
-                          {r?.est_cost != null && <span className="text-xs tabular-nums text-ink/60">{money(costFor(r, i.servings))}</span>}
+                          {cost !== null && <span className="text-xs tabular-nums text-ink/60">{money(cost)}</span>}
                           <button
                             type="button"
                             onClick={() => void plan.remove(i.id).catch((e) => toast(toMessage(e), 'error'))}
@@ -807,6 +887,7 @@ function WeekPlan({ recipesApi }: { recipesApi: RecipesApi }) {
         </ol>
       )}
 
+      <CustomMealForm item={customItem} plan={plan} onClose={() => setCustomItem(null)} />
       <SlotPicker date={slotDate} recipes={recipesApi.recipes} plan={plan} onClose={() => setSlotDate(null)} />
       <BudgetPlanner open={budgetOpen} start={start} recipesApi={recipesApi} plan={plan} onClose={() => setBudgetOpen(false)} />
       <GroceryBuilder open={groceryOpen} recipes={recipesApi.recipes} plan={plan} onClose={() => setGroceryOpen(false)} />

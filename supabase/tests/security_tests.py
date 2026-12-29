@@ -609,6 +609,19 @@ if has19 == "1":
     run("alter table public.household_pet_x rename to household_pet", None, None)
     run(f"delete from public.household_tasks where id='{PT}'", S); run(f"delete from public.shopping_items where id='{PS}'", J); run(f"delete from public.recipes where id='{PR}'", S)
 
+# ---------- Phase 20 ----------
+code, has20, _ = run("select count(*) from information_schema.columns where table_name='meal_plan_items' and column_name='custom_cost'", None, None)
+if has20 == "1":
+    print("\n== Phase 20 外食金額 ==")
+    _, MC, mcerr = run(f"insert into public.meal_plan_items (household_id, plan_date, meal, custom_title, custom_cost) values ('{HID}','2026-12-30','dinner','外食',500) returning id", S)
+    check("230. 可以填外食金額", len(MC) == 36, mcerr)
+    run(f"update public.meal_plan_items set custom_cost=650 where id='{MC}'", J)
+    expect_value("230b. 另一半可以改", f"select custom_cost from public.meal_plan_items where id='{MC}'", S, 650)
+    run(f"update public.meal_plan_items set custom_cost=1 where id='{MC}'", X)
+    expect_value("230c. 別人家改不到", f"select custom_cost from public.meal_plan_items where id='{MC}'", S, 650)
+    expect_error("230d. 金額不能是負的", f"update public.meal_plan_items set custom_cost=-1 where id='{MC}'", S, "check constraint")
+    run(f"delete from public.meal_plan_items where id='{MC}'", S)
+
 passed = sum(1 for _, ok in results if ok)
 print(f"\n{passed}/{len(results)} PASS")
 sys.exit(0 if passed == len(results) else 1)

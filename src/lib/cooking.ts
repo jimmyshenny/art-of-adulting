@@ -131,6 +131,8 @@ export interface MealPlanItem {
   meal: Meal
   recipe_id: string | null
   custom_title: string | null
+  /** 自己打字加的那餐大約多少錢（phase20），整餐的金額 */
+  custom_cost: number | null
   servings: number
   notes: string | null
 }
@@ -199,6 +201,10 @@ const PLAIN = { cuisine: 'any' as Cuisine, salty: false }
 
 /** 每道菜換算成 servings 人份的花費 */
 export const costFor = (r: Recipe, servings: number) => ((r.est_cost ?? 0) * servings) / r.servings
+
+/** 菜單上這一道多少錢；沒填就是 null */
+export const mealItemCost = (i: MealPlanItem, r: Recipe | undefined): number | null =>
+  i.recipe_id ? (r && r.est_cost !== null ? costFor(r, i.servings) : null) : (i.custom_cost ?? null)
 
 const MAX_REPEAT = 2 // 同一道正餐一週最多幾次
 const MAX_SIDE_REPEAT = 3 // 配菜可以多排幾次：同一道青菜配不同主菜，吃起來不一樣，菜也不會剩
