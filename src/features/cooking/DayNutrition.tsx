@@ -204,7 +204,7 @@ export function DayNutritionSheet({
                     {g === 'fruit' && fruits.map((f) => chip(f.name, f.name, `當季・${f.one ?? ''}＝1 份`, () => void add('dinner', null, f.name)))}
                     {g === 'dairy' && chip('鮮奶', '鮮奶', '早餐・1 杯 240ml', () => void add('breakfast', null, '鮮奶'))}
                   </div>
-                  {g === 'fruit' && <p className="mt-1.5 text-xs text-ink/60">水果不用一餐吃完，飯後或下午當點心都可以。</p>}
+                  {g === 'fruit' && <p className="mt-1.5 text-xs text-ink/60">1 份不多：半根大香蕉，或 1 顆拳頭大的橘子、蘋果。不用一餐吃完，飯後或下午當點心都可以。</p>}
                 </section>
               )
             })}
