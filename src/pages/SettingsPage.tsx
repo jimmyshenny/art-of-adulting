@@ -13,6 +13,7 @@ import { categoryLabel } from '../lib/finance'
 import { allItems, CAT_KINDS, type CatItem, type CatKind } from '../lib/categories'
 import { FONT_SCALES, THEMES, readAppearance, saveAppearance, type Appearance } from '../lib/appearance'
 import { useHomeHero, photoToDataUrl, type HeroLayout, type PhotoFocus } from '../features/home/useHomeHero'
+import { PET_SHOW, usePet } from '../features/pet/PetProvider'
 import { onIntent, takeTabIntent, openSetting } from '../lib/intent'
 import { disablePush, enablePush, generateVapidKeys, pushState, sendTestPush, type PushState } from '../lib/push'
 import { planRestore, readBackupFile, runRestore, summarize, type BackupFile, type RestorePlan, type RestoreResult } from '../lib/restore'
@@ -694,6 +695,7 @@ function NotificationsCard() {
 }
 
 function AppearanceCard() {
+  const pet = usePet()
   const [a, setA] = useState<Appearance>(readAppearance)
   const update = (patch: Partial<Appearance>) => {
     const next = { ...a, ...patch }
@@ -710,6 +712,10 @@ function AppearanceCard() {
         <div>
           <p className="mb-2 text-sm font-medium text-ink/80">顏色</p>
           <Segmented label="顏色" value={a.theme} onChange={(v) => update({ theme: v })} options={THEMES} />
+        </div>
+        <div>
+          <p className="mb-2 text-sm font-medium text-ink/80">貓咪{pet.name}出現在</p>
+          <Segmented label="貓咪出現在" value={pet.show} onChange={pet.setShow} options={PET_SHOW} />
         </div>
         <p className="text-xs text-ink/60">只會改這支手機，對方的手機可以自己設定。</p>
       </div>
@@ -1096,7 +1102,7 @@ export function SettingsPage() {
         <Fold title="通知" summary="對方更新共同的東西時，這支手機會收到" tour="notify">
           <NotificationsCard />
         </Fold>
-        <Fold title="外觀" summary="字體大小、淺色或深色" tour="appearance">
+        <Fold title="外觀" summary="字體大小、淺色或深色、貓咪" tour="appearance">
           <AppearanceCard />
         </Fold>
         <Fold title="首頁照片與經文" summary="首頁最上面的合照和經文" tour="home-hero">

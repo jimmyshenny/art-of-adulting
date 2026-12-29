@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { notifyPet } from '../../lib/intent'
 import { supabase } from '../../lib/supabase'
 import { toMessage } from '../../lib/errors'
 import { TASK_COLUMNS, type Task, type TaskInsert, type TaskUpdate } from '../../lib/types'
@@ -95,6 +96,7 @@ export function useTasks(householdId: string | undefined) {
       try {
         const { error } = await supabase.from('household_tasks').update({ is_done: next }).eq('id', task.id)
         if (error) throw error
+        if (next) notifyPet()
       } finally {
         await load()
       }

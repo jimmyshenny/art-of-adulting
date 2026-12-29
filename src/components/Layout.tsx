@@ -7,6 +7,7 @@ import { SearchDialog } from './SearchDialog'
 import { ActivityBell } from '../features/activity/ActivityBell'
 import { setTabIntent } from '../lib/intent'
 import { onOfflineServed } from '../lib/offlineCache'
+import { NavCat } from '../features/pet/NavCat'
 
 export type View = 'home' | 'finances' | 'life' | 'cooking' | 'insurance' | 'grow' | 'settings'
 
@@ -167,6 +168,7 @@ export function Layout({ view, setView, onNavigate, children }: { view: View; se
 
         {/* 手機：底部導覽列 */}
         <nav className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t hairline bg-paper/95 backdrop-blur lg:hidden" aria-label="主要功能">
+          <NavCat active={view !== 'home'} />
           <div className="grid grid-cols-6">
             {NAV.map(({ view: v, zh, icon: Icon }) => {
               const active = view === v

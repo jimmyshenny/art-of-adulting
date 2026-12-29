@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { notifyPet } from '../../lib/intent'
 import { supabase } from '../../lib/supabase'
 import { toMessage } from '../../lib/errors'
 import {
@@ -128,7 +129,10 @@ export function useGrow(householdId: string | undefined) {
       run(supabase.from('growth_plans').update({ review_progress: progress, review_note: note, reviewed_at: new Date().toISOString() }).eq('id', id)),
     removePlan: (id: string) => run(supabase.from('growth_plans').delete().eq('id', id)),
     addGratitude: (kind: GratitudeKind, body: string, entryDate: string, visibility: Visibility) =>
-      run(supabase.from('gratitude_entries').insert({ household_id: householdId, kind, body, entry_date: entryDate, visibility })),
+      run(supabase.from('gratitude_entries').insert({ household_id: householdId, kind, body, entry_date: entryDate, visibility })).then((x) => {
+        notifyPet()
+        return x
+      }),
     removeGratitude: (id: string) => run(supabase.from('gratitude_entries').delete().eq('id', id)),
   }
 }

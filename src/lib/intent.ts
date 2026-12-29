@@ -38,3 +38,6 @@ export function openSetting(tour: string) {
     window.setTimeout(() => document.querySelector(`[data-tour="${tour}"]`)?.scrollIntoView({ block: 'start' }), 60)
   }, 80)
 }
+
+/** 做完一件事：讓 Kiwi 看看有沒有得到小魚餅乾 */
+export const notifyPet = () => window.dispatchEvent(new Event('aoa:pet-check'))

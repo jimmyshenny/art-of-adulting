@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { notifyPet } from '../../lib/intent'
 import { supabase } from '../../lib/supabase'
 import { toMessage } from '../../lib/errors'
 import { addDaysISO } from '../../lib/dates'
@@ -182,6 +183,7 @@ export async function fetchIngredientsFor(recipeIds: string[]): Promise<Ingredie
 export async function addCookingLog(recipeId: string, cookedOn: string, adjust: string | null) {
   const { error } = await supabase.from('cooking_logs').insert({ recipe_id: recipeId, cooked_on: cookedOn, adjust })
   if (error) throw error
+  notifyPet()
 }
 
 /** 每道食譜的食材名稱（搜尋用）；食譜有改就重新讀 */

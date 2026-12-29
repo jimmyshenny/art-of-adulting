@@ -19,6 +19,7 @@ import { ResetPasswordPage } from './pages/ResetPasswordPage'
 import { SettingsPage } from './pages/SettingsPage'
 import { WelcomeTour, hasSeenTour } from './components/WelcomeTour'
 import { setTabIntent } from './lib/intent'
+import { PetProvider } from './features/pet/PetProvider'
 
 function FullScreenLoading() {
   return (
@@ -135,7 +136,9 @@ function Gate() {
   if (!session) return <AuthPage />
   return (
     <HouseholdProvider key={session.user.id}>
-      <SignedInApp />
+      <PetProvider>
+        <SignedInApp />
+      </PetProvider>
     </HouseholdProvider>
   )
 }

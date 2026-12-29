@@ -108,3 +108,104 @@
 @media (prefers-reduced-motion: reduce) {
   .tour-card-in { animation: none; }
 }
+
+/* ---------------------------------------------------------------------
+   Kiwi（貓咪）：畫法在 src/features/pet/catArt.ts，動作在 catLife.ts
+   --------------------------------------------------------------------- */
+.kiwi { color: #2A2321; }
+.kiwi-walker { position: absolute; bottom: 0; left: calc((100% - var(--cw)) * 0.5); width: var(--cw); }
+.kiwi-body { display: block; width: 100%; border-radius: 40px; }
+.kiwi-poses { display: block; }
+.kiwi-body.left .kiwi-poses { transform: scaleX(-1); }
+.kiwi-poses svg { display: none; width: 100%; overflow: visible; }
+.kiwi-poses svg.p-box { overflow: hidden; }
+[data-pose='sit'] .p-sit, [data-pose='play'] .p-play, [data-pose='knead'] .p-knead, [data-pose='walk'] .p-walk,
+[data-pose='roll'] .p-roll, [data-pose='sleep'] .p-sleep, [data-pose='stretch'] .p-stretch, [data-pose='box'] .p-box { display: block !important; }
+/* 眼睛：睜開、閉上、笑；會跟著手指看 */
+.kiwi .e-shut, .kiwi .e-glad { display: none; }
+.kiwi[data-mood='sleep'] .e-open, .kiwi[data-mood='glad'] .e-open { display: none; }
+.kiwi[data-mood='sleep'] .e-shut, .kiwi[data-mood='glad'] .e-glad { display: inline; }
+.kiwi .e-open { translate: var(--lx, 0) var(--ly, 0); transition: translate 0.18s ease-out; }
+.kiwi-body.left .e-open { translate: calc(var(--lx, 0px) * -1) var(--ly, 0); }
+/* 炸毛：平常收著的毛一下子彈出來，過一陣子再順回去 */
+.kiwi .fur { opacity: 0; transform: scale(0.7); transform-box: fill-box; transform-origin: 50% 60%; transition: transform 0.3s ease-in, opacity 0.12s 0.16s; }
+.kiwi.puff .fur { opacity: 1; transform: none; transition: transform 0.36s cubic-bezier(0.2, 2.4, 0.45, 1) 0.18s, opacity 0.05s 0.18s; }
+.kiwi .slim { transition: opacity 0.1s 0.14s; }
+.kiwi.puff .slim { opacity: 0; transition: opacity 0.05s 0.18s; }
+/* 深色模式：黑貓加一圈淡淡的邊，才看得到 */
+:root[data-theme='dark'] .kiwi-out .kiwi-poses, :root[data-theme='dark'] .kiwi-pop-face { filter: drop-shadow(0 0 0.7px #EEE7DB) drop-shadow(0 0 0.7px #EEE7DB); }
+
+.kiwi-bubble { position: absolute; top: 14px; left: 50%; max-width: calc(100% - 32px); transform: translateX(-50%); border-radius: 20px; background: #FFFDF8; color: #2A241E; padding: 7px 16px; font-size: 0.9375rem; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; box-shadow: 0 2px 10px rgb(60 50 40 / 0.12); }
+.kiwi-bubble:empty { display: none; }
+.kiwi-ball { position: absolute; bottom: 14px; left: calc((100% - 36px) * 0.86); width: 36px; height: 36px; transition: left 0.9s cubic-bezier(0.2, 0.7, 0.4, 1); }
+/* 首頁：玩的時候球才出現 */
+.kiwi-out .kiwi-ball { bottom: 3px; width: 22px; height: 22px; opacity: 0; transition: left 0.9s cubic-bezier(0.2, 0.7, 0.4, 1), opacity 0.25s; }
+.kiwi-out.ball-on .kiwi-ball { opacity: 1; }
+.kiwi-ball::before { content: ''; position: absolute; inset: -6px; }
+.kiwi-ball svg { rotate: var(--turn, 0deg); transition: rotate 0.9s cubic-bezier(0.2, 0.7, 0.4, 1); }
+.kiwi-feather { position: absolute; top: 0; left: 0; margin: -10px 0 0 -46px; pointer-events: none; }
+.kiwi-drop { position: absolute; right: -4px; bottom: 6px; width: 42px; visibility: hidden; }
+.kiwi.r-eat .kiwi-drop { visibility: visible; }
+.kiwi-heart { position: absolute; top: 0; color: #E8694A; font-size: 22px; pointer-events: none; opacity: 0; animation: kiwi-heart 1.4s ease-out; }
+/* 獲得小魚餅乾 */
+.kiwi-pop-face { position: absolute; left: 50%; bottom: calc(100% - 12px); width: 72px; margin-left: -36px; }
+.kiwi-pop-face svg { display: block; width: 100%; }
+
+@keyframes kiwi-heart { 0% { opacity: 0; transform: none; } 20% { opacity: 1; } 100% { opacity: 0; transform: translateY(-64px); } }
+@media (prefers-reduced-motion: no-preference) {
+  .kiwi .body { transform-origin: 100px 149px; animation: kiwi-breathe 3.4s ease-in-out infinite; }
+  .kiwi .tail { animation: kiwi-tail 3.8s ease-in-out infinite; }
+  .kiwi .e-open { transform-origin: 0 2px; animation: kiwi-wink 5s infinite; }
+  .kiwi .head { transform-origin: 0 30px; }
+  .kiwi[data-mood='sleep'] .head { animation: kiwi-nod 3.4s ease-in-out infinite; }
+  .kiwi .leg { animation: kiwi-step 0.56s ease-in-out infinite; }
+  .kiwi .l2, .kiwi .l3 { animation-delay: -0.28s; }
+  .kiwi .bob { animation: kiwi-bob 0.28s ease-in-out infinite alternate; }
+  .kiwi .sway { transform-origin: 90px 149px; animation: kiwi-sway 1.3s ease-in-out infinite; }
+  .kiwi .kick { transform-origin: 0 8px; animation: kiwi-kick 0.5s ease-in-out infinite alternate; }
+  .kiwi .k2, .kiwi .k3 { animation-delay: -0.25s; }
+  .kiwi .arm { transform-origin: 126px 104px; animation: kiwi-arm 0.34s ease-in-out infinite alternate; }
+  .kiwi .kn1, .kiwi .kn2 { animation: kiwi-knead 0.9s ease-in-out infinite; }
+  .kiwi .kn2 { animation-delay: -0.45s; }
+  .kiwi .pull { transform-origin: 55px 148px; animation: kiwi-pull 1.2s ease-in-out infinite alternate; }
+  .kiwi .peekaboo { animation: kiwi-peek 4.2s ease-in-out both; }
+  .kiwi-bird { animation: kiwi-bird 9s ease-in-out infinite; }
+  .kiwi.r-jump .kiwi-body { animation: kiwi-jump 0.7s ease-out; }
+  .kiwi.r-purr .kiwi-body { animation: kiwi-purr 0.16s linear 8; }
+  .kiwi.r-shake .head { animation: kiwi-shake 0.28s ease-in-out 3; }
+  .kiwi.r-eat .head { animation: kiwi-eat 0.36s ease-in-out 0.5s 4; }
+  .kiwi.r-eat .kiwi-drop { animation: kiwi-fall 0.5s ease-in, kiwi-gone 0.3s 1.6s forwards; }
+  .kiwi.r-puff .kiwi-poses { animation: kiwi-puff 0.66s ease-out; }
+  .kiwi.r-puff .left .kiwi-poses { animation: none; }
+  .kiwi.r-blink .e-open { animation: kiwi-slow 2.6s ease-in-out; }
+  /* 睡覺時飄 z */
+  .kiwi[data-mood='sleep'] .kiwi-walker::after { content: 'z'; position: absolute; top: 6%; right: 16%; color: #6F8790; font-size: calc(var(--cw) * 0.13); font-weight: 600; animation: kiwi-z 2.8s ease-in-out infinite; pointer-events: none; }
+  .kiwi-pop { animation: kiwi-pop-in 0.45s cubic-bezier(0.2, 1.5, 0.4, 1), kiwi-pop-out 0.3s 2.3s ease-in forwards; }
+  .kiwi-pop-face { animation: kiwi-pop-up 0.4s 0.22s cubic-bezier(0.2, 1.6, 0.4, 1) backwards; }
+
+  @keyframes kiwi-breathe { 50% { transform: scale(1.012, 0.985); } }
+  @keyframes kiwi-tail { 0%, 100% { transform: rotate(-3deg); } 50% { transform: rotate(9deg); } }
+  @keyframes kiwi-wink { 0%, 94%, 100% { transform: none; } 97% { transform: scaleY(0.08); } }
+  @keyframes kiwi-slow { 0%, 12%, 88%, 100% { transform: none; } 38%, 62% { transform: scaleY(0.08); } }
+  @keyframes kiwi-nod { 50% { transform: translateY(4px) rotate(3deg); } }
+  @keyframes kiwi-step { 0%, 100% { transform: rotate(20deg); } 50% { transform: rotate(-20deg); } }
+  @keyframes kiwi-bob { to { transform: translateY(-3px); } }
+  @keyframes kiwi-sway { 0%, 100% { transform: rotate(-7deg); } 50% { transform: rotate(7deg); } }
+  @keyframes kiwi-kick { from { transform: rotate(-12deg); } to { transform: rotate(12deg); } }
+  @keyframes kiwi-arm { from { transform: rotate(-26deg); } to { transform: rotate(14deg); } }
+  @keyframes kiwi-knead { 0%, 50%, 100% { transform: none; } 25% { transform: translateY(-11px); } }
+  @keyframes kiwi-pull { to { transform: scale(1.03, 0.97); } }
+  @keyframes kiwi-peek { 0%, 100% { transform: translateY(46px); } 18%, 40% { transform: none; } 52%, 60% { transform: translateY(30px); } 72%, 90% { transform: none; } }
+  @keyframes kiwi-bird { 0%, 100% { transform: translate(0, 0); } 30% { transform: translate(34px, -10px); } 60% { transform: translate(70px, 6px); } 80% { transform: translate(20px, 12px); } }
+  @keyframes kiwi-jump { 0%, 100% { transform: none; } 15% { transform: scale(1.08, 0.88); } 50% { transform: translateY(calc(var(--cw) * -0.24)) scale(0.97, 1.05); } 85% { transform: scale(1.07, 0.92); } }
+  @keyframes kiwi-purr { 50% { transform: translateX(1.5px); } }
+  @keyframes kiwi-shake { 25% { transform: rotate(-9deg); } 75% { transform: rotate(9deg); } }
+  @keyframes kiwi-eat { 50% { transform: translateY(8px) rotate(5deg); } }
+  @keyframes kiwi-fall { 0% { transform: translateY(-150px); } 80% { transform: none; } 90% { transform: translateY(-8px); } }
+  @keyframes kiwi-gone { to { opacity: 0; transform: scale(0.3); } }
+  @keyframes kiwi-puff { 0%, 100% { transform: none; } 7%, 21% { transform: translateX(-3px); } 14%, 28% { transform: translateX(3px); } 48% { transform: translateY(-14px) scale(1.14, 1.1); } 72% { transform: scale(1.05, 0.95); } }
+  @keyframes kiwi-z { 0% { opacity: 0; transform: translate(0, 8px) scale(0.7); } 35% { opacity: 0.9; } 100% { opacity: 0; transform: translate(14px, -20px) scale(1.25); } }
+  @keyframes kiwi-pop-in { from { opacity: 0; transform: translateY(-24px) scale(0.9); } }
+  @keyframes kiwi-pop-out { to { opacity: 0; transform: translateY(-14px); } }
+  @keyframes kiwi-pop-up { from { transform: translateY(34px); } }
+}

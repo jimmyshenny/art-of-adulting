@@ -29,6 +29,7 @@ const HOUSEHOLD_TABLES = [
   'shopping_items',
   'household_notes',
   'household_info',
+  'household_pet',
   'recipes',
   'meal_plan_items',
   'insurance_policies',

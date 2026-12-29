@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { notifyPet } from '../../lib/intent'
 import { supabase } from '../../lib/supabase'
 import { toMessage } from '../../lib/errors'
 import {
@@ -125,6 +126,7 @@ export function useMemories(householdId: string | undefined) {
     }
     const { data, error } = await supabase.from('memories').insert({ ...input, household_id: householdId }).select('id').single()
     if (error) throw error
+    notifyPet()
     await load()
     return (data as { id: string }).id
   }

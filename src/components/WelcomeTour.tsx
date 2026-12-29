@@ -67,6 +67,7 @@ function buildSteps(me: string, partner: string | undefined, householdName: stri
       ),
     },
     { view: 'home', target: '[data-tour="nav-home"]', title: '首頁', body: '每天打開先看這裡：今日料理、待辦、購買清單、接下來要繳的帳單和回診，還有紀念日倒數。' },
+    { view: 'home', target: 'section[aria-label="今日料理"]', title: '我們的貓咪', body: '牠會在卡片上走來走去、睡覺、打滾。完成待辦、買好東西、煮菜、寫感謝，都會得到小魚餅乾；點牠就能去牠的家，餵點心、摸摸牠、陪牠玩。' },
     {
       view: 'home',
       target: '[aria-label="快速新增待辦"]',

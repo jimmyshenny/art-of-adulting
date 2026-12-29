@@ -17,6 +17,8 @@ import { useAuth } from '../context/AuthContext'
 import { addDaysISO, formatLong, formatShort, relativeDue, useToday } from '../lib/dates'
 import { infoDueSoon } from '../lib/householdInfo'
 import { useHouseholdInfo } from '../features/life/InfoTab'
+import { HomeCat } from '../features/pet/HomeCat'
+import { usePet } from '../features/pet/PetProvider'
 import { TaskSection } from '../features/tasks/TaskList'
 import { useTasks } from '../features/tasks/useTasks'
 import { useFinance } from '../features/finance/useFinance'
@@ -147,6 +149,21 @@ export function HomePage({ setView }: { setView: (v: View) => void }) {
     return r && needsAhead(r) ? [{ id: m.id, meal: MEALS.find((x) => x.value === m.meal)?.label ?? '', r }] : []
   })
 
+  // 讓 Kiwi 知道家裡今天的事，牠會拿來聊天
+  const pet = usePet()
+  const dinner = todayMeals.find((m) => m.meal === 'dinner')
+  const dinnerName = dinner ? (recipeOf(dinner)?.title ?? dinner.custom_title) : null
+  const coming = soon[0]
+  const petHints = [
+    dinnerName ? `晚餐是${dinnerName}嗎？好香喔` : '今天晚餐吃什麼呀？',
+    coming ? (coming.u.days === 0 ? `今天是${coming.a.title}耶！` : `再 ${coming.u.days} 天就是${coming.a.title}`) : '',
+    api.loading ? '' : api.open.length === 0 ? '待辦都做完了，好厲害' : `還有 ${api.open.length} 件待辦，慢慢來`,
+    prepTonight.length ? `記得先準備明天的${prepTonight[0].r.title}` : '',
+  ].filter(Boolean)
+  const petHintKey = petHints.join('|')
+  const { setHints } = pet
+  useEffect(() => setHints(petHintKey ? petHintKey.split('|') : []), [petHintKey, setHints])
+
   const sharedSpent = fin.expenses.filter((e) => e.visibility === 'shared').reduce((t, e) => t + e.amount, 0)
   const sharedBudget = fin.budgets.find((b) => b.visibility === 'shared' && b.category === null)
 
@@ -168,42 +185,45 @@ export function HomePage({ setView }: { setView: (v: View) => void }) {
       />
 
       {/* 今日料理 */}
-      <section aria-label="今日料理">
-        <button type="button" onClick={() => setView('cooking')} className="block w-full rounded-xl border border-ink/10 bg-paper px-4 py-3.5 text-left">
-          <div className="flex items-center justify-between">
-            <p className="eyebrow">Today’s meals · 今日料理</p>
-            <ChevronRight className="size-4 text-ink/55" />
-          </div>
-          {todayMeals.length === 0 ? (
-            <p className="mt-1.5 text-sm text-ink/65">今天還沒排菜，去排一下 →</p>
-          ) : (
-            <ul className="mt-2 space-y-1">
-              {todayMeals.map((m, n) => {
-                const r = recipeOf(m)
-                const time = r ? [totalMinutes(r) ? fmtMinutes(totalMinutes(r)) : '', r.wait_note ?? ''].filter(Boolean).join('＋') : ''
-                return (
-                  <li key={m.id} className="flex gap-3 text-[0.9375rem]">
-                    <span className="w-8 shrink-0 text-xs leading-6 text-ink/65">{todayMeals[n - 1]?.meal === m.meal ? '' : MEALS.find((x) => x.value === m.meal)?.label}</span>
-                    <span className="min-w-0 flex-1">{r?.title ?? m.custom_title}</span>
-                    {time && <span className="shrink-0 text-xs leading-6 text-ink/60">{time}</span>}
-                  </li>
-                )
-              })}
-            </ul>
-          )}
-          {prepTonight.length > 0 && (
-            <div className="mt-3 space-y-1 border-t hairline pt-2.5">
-              {prepTonight.map((p) => (
-                <p key={p.id} className="flex gap-1.5 text-sm text-ink/80">
-                  <Timer className="mt-0.5 size-4 shrink-0 text-olive" aria-hidden />
-                  <span>
-                    今天先準備：明天{p.meal}的<span className="font-medium">{p.r.title}</span>（{p.r.wait_note}）
-                  </span>
-                </p>
-              ))}
+      <section aria-label="今日料理" className={cx(pet.show !== 'off' && 'pt-8')}>
+        <div className="relative">
+          <HomeCat />
+          <button type="button" onClick={() => setView('cooking')} className="block w-full rounded-xl border border-ink/10 bg-paper px-4 py-3.5 text-left">
+            <div className="flex items-center justify-between">
+              <p className="eyebrow">Today’s meals · 今日料理</p>
+              <ChevronRight className="size-4 text-ink/55" />
             </div>
-          )}
-        </button>
+            {todayMeals.length === 0 ? (
+              <p className="mt-1.5 text-sm text-ink/65">今天還沒排菜，去排一下 →</p>
+            ) : (
+              <ul className="mt-2 space-y-1">
+                {todayMeals.map((m, n) => {
+                  const r = recipeOf(m)
+                  const time = r ? [totalMinutes(r) ? fmtMinutes(totalMinutes(r)) : '', r.wait_note ?? ''].filter(Boolean).join('＋') : ''
+                  return (
+                    <li key={m.id} className="flex gap-3 text-[0.9375rem]">
+                      <span className="w-8 shrink-0 text-xs leading-6 text-ink/65">{todayMeals[n - 1]?.meal === m.meal ? '' : MEALS.find((x) => x.value === m.meal)?.label}</span>
+                      <span className="min-w-0 flex-1">{r?.title ?? m.custom_title}</span>
+                      {time && <span className="shrink-0 text-xs leading-6 text-ink/60">{time}</span>}
+                    </li>
+                  )
+                })}
+              </ul>
+            )}
+            {prepTonight.length > 0 && (
+              <div className="mt-3 space-y-1 border-t hairline pt-2.5">
+                {prepTonight.map((p) => (
+                  <p key={p.id} className="flex gap-1.5 text-sm text-ink/80">
+                    <Timer className="mt-0.5 size-4 shrink-0 text-olive" aria-hidden />
+                    <span>
+                      今天先準備：明天{p.meal}的<span className="font-medium">{p.r.title}</span>（{p.r.wait_note}）
+                    </span>
+                  </p>
+                ))}
+              </div>
+            )}
+          </button>
+        </div>
         <div className="mt-2.5 grid grid-cols-2 gap-2.5">
           <Button variant="secondary" onClick={() => setExpenseOpen(true)}>
             <Wallet className="size-4" /> 記一筆支出

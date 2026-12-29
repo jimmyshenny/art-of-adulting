@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { notifyPet } from '../../lib/intent'
 import { supabase } from '../../lib/supabase'
 import { toMessage } from '../../lib/errors'
 import { NOTE_COLUMNS, SHOP_COLUMNS, type Note, type NoteCategory, type ShopCategory, type ShoppingItem } from '../../lib/life'
@@ -71,8 +72,10 @@ export function useShopping(householdId: string | undefined) {
 
   const toggle = useCallback(
     async (item: ShoppingItem) => {
-      setItems((l) => l.map((x) => (x.id === item.id ? { ...x, is_bought: !x.is_bought } : x)))
-      const { error } = await supabase.from('shopping_items').update({ is_bought: !item.is_bought }).eq('id', item.id)
+      const bought = !item.is_bought
+      setItems((l) => l.map((x) => (x.id === item.id ? { ...x, is_bought: bought } : x)))
+      const { error } = await supabase.from('shopping_items').update({ is_bought: bought }).eq('id', item.id)
+      if (!error && bought) notifyPet()
       await load()
       if (error) throw error
     },
