@@ -33,7 +33,7 @@ interface Spec {
 }
 
 const SPECS: Spec[] = [
-  { table: 'accounts', label: '帳戶', cols: ['visibility', 'name', 'kind', 'opening_balance', 'in_total', 'is_archived', 'position'], key: ['visibility', 'name'], mapIds: true },
+  { table: 'accounts', label: '帳戶', cols: ['visibility', 'holder_id', 'name', 'kind', 'opening_balance', 'in_total', 'is_archived', 'position'], key: ['visibility', 'name'], userCols: ['holder_id'], mapIds: true },
   { table: 'incomes', label: '收入', cols: ['visibility', 'amount', 'received_on', 'category', 'description', 'notes'], key: ['visibility', 'amount', 'received_on', 'category', 'description'], fk: { account_id: 'accounts' } },
   { table: 'fixed_incomes', label: '固定收入', cols: ['visibility', 'name', 'amount', 'category', 'cycle', 'next_due', 'auto_add', 'is_active', 'notes'], key: ['visibility', 'name', 'amount', 'cycle'], fk: { account_id: 'accounts' } },
   { table: 'transfers', label: '轉帳', cols: ['kind', 'amount', 'moved_on', 'description'], key: ['from_account', 'to_account', 'amount', 'moved_on', 'description'], fk: { from_account: 'accounts', to_account: 'accounts' }, mapIds: true },

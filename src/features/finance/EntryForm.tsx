@@ -10,7 +10,7 @@ import { optionsWith } from '../../lib/categories'
 import { calc } from '../../lib/calc'
 import { supabase } from '../../lib/supabase'
 import { PAYMENT_METHODS, money, parseAmount, type Category, type Expense, type PaymentMethod } from '../../lib/finance'
-import { MAX_TEMPLATES, accountsFor, defaultAccount, payOf, rememberAccount, type Income, type IncomeCategory, type MoneyTemplate, type Transfer } from '../../lib/accounts'
+import { MAX_TEMPLATES, accountsFor, defaultAccount, payOf, payerOf, rememberAccount, type Income, type IncomeCategory, type MoneyTemplate, type Transfer } from '../../lib/accounts'
 import type { Visibility } from '../../lib/types'
 import type { ExpenseInput, FinanceApi } from './useFinance'
 import { useMoney } from './useMoney'
@@ -208,7 +208,7 @@ export function EntryForm({ open, entry, start, fin, onClose }: { open: boolean;
           spent_on: d.date,
           category: d.category,
           // 個人支出的付款人一定是自己；共同帳戶付的不算在誰頭上；用自己的帳戶付就是自己付
-          payer_id: d.visibility === 'personal' ? (expense ? expense.owner_id : me) : account ? (account.visibility === 'shared' ? null : account.owner_id) : d.payer_id || null,
+          payer_id: d.visibility === 'personal' ? (expense ? expense.owner_id : me) : account ? payerOf(account) : d.payer_id || null,
           payment_method: account ? payOf(account.kind) : d.payment_method,
           description,
           notes: d.notes.trim() || null,
@@ -467,7 +467,7 @@ export function EntryForm({ open, entry, start, fin, onClose }: { open: boolean;
                   ? `這筆由 ${nameOf(entry?.row.owner_id)} 記錄，只有記錄的人可以切換。`
                   : d.visibility === 'shared'
                     ? `家庭共同${KIND_TEXT[d.kind]}，兩個人都看得到。`
-                    : `個人${KIND_TEXT[d.kind]}，另一半看不到${mine.some((a) => a.visibility === 'shared') ? '，所以不能用共同帳戶' : ''}。`}
+                    : `個人${KIND_TEXT[d.kind]}，另一半看不到${mine.some((a) => a.visibility === 'shared') ? '，所以只能用「只有我」的帳戶' : ''}。`}
               </p>
             </div>
           )}

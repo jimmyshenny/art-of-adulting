@@ -19,7 +19,7 @@ import {
   type Transfer,
 } from '../../lib/accounts'
 
-export type AccountInput = Pick<Account, 'visibility' | 'name' | 'kind' | 'opening_balance' | 'in_total' | 'is_archived'>
+export type AccountInput = Pick<Account, 'visibility' | 'holder_id' | 'name' | 'kind' | 'opening_balance' | 'in_total' | 'is_archived'>
 export type IncomeInput = Pick<Income, 'visibility' | 'amount' | 'received_on' | 'category' | 'account_id' | 'description' | 'notes'>
 export interface TransferInput {
   from: string
@@ -34,6 +34,8 @@ export type AdjustInput = Pick<Transfer, 'from_account' | 'to_account' | 'amount
 export type FixedIncomeInput = Omit<FixedIncome, 'id' | 'household_id' | 'owner_id'>
 export type TemplateInput = Pick<MoneyTemplate, 'visibility' | 'kind' | 'name' | 'amount' | 'category' | 'account_id'>
 
+/** 資料庫有沒有「誰的帳戶」欄位（比較早執行 phase24 的還沒有） */
+let hasHolder = true
 const notReady = (msg: string) => /does not exist|Could not find|schema cache/i.test(msg)
 
 /**
@@ -53,11 +55,12 @@ export function useMoney(householdId: string | undefined, month: string | null) 
   const me = useRef(Symbol('money')).current
   const timer = useRef<number | undefined>(undefined)
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (): Promise<void> => {
     if (!householdId) return
+    const holder = hasHolder
     const r = month ? monthRange(month) : null
     const [a, b, t, i, m, f] = await Promise.all([
-      supabase.from('accounts').select(ACCOUNT_COLUMNS).eq('household_id', householdId).order('position', { ascending: true }).order('created_at', { ascending: true }),
+      supabase.from('accounts').select(ACCOUNT_COLUMNS + (holder ? ', holder_id' : '')).eq('household_id', householdId).order('position', { ascending: true }).order('created_at', { ascending: true }),
       supabase.from('account_balances').select('account_id, balance').eq('household_id', householdId),
       supabase.from('money_templates').select(TEMPLATE_COLUMNS).eq('household_id', householdId).order('position', { ascending: true }),
       r ? supabase.from('incomes').select(INCOME_COLUMNS).eq('household_id', householdId).gte('received_on', r.start).lt('received_on', r.end).order('received_on', { ascending: false }) : null,
@@ -65,13 +68,17 @@ export function useMoney(householdId: string | undefined, month: string | null) 
       r ? supabase.from('fixed_incomes').select(FIXED_INCOME_COLUMNS).eq('household_id', householdId).order('next_due', { ascending: true }) : null,
     ])
     const err = a.error ?? b.error ?? t.error ?? i?.error ?? m?.error ?? f?.error
+    if (holder && a.error && /holder_id/.test(a.error.message)) {
+      hasHolder = false
+      return load()
+    }
     if (err) {
       if (notReady(err.message)) setReady(false)
       else setError(toMessage(err))
       return
     }
     const bal = new Map(((b.data ?? []) as unknown as { account_id: string; balance: number }[]).map((x) => [x.account_id, Number(x.balance)]))
-    setAccounts(((a.data ?? []) as unknown as Account[]).map((x) => ({ ...x, balance: bal.get(x.id) ?? x.opening_balance })))
+    setAccounts(((a.data ?? []) as unknown as Account[]).map((x) => ({ ...x, holder_id: x.visibility === 'personal' ? x.owner_id : (x.holder_id ?? null), balance: bal.get(x.id) ?? x.opening_balance })))
     setTemplates((t.data ?? []) as unknown as MoneyTemplate[])
     if (i) setIncomes((i.data ?? []) as unknown as Income[])
     if (m) setTransfers((m.data ?? []) as unknown as Transfer[])
@@ -126,8 +133,8 @@ export function useMoney(householdId: string | undefined, month: string | null) 
     error,
     reload: load,
     accountOf: (id: string | null) => accounts.find((a) => a.id === id),
-    addAccount: (x: AccountInput) => insert('accounts', { ...x, position: Math.min(1000, Math.max(0, ...accounts.map((a) => a.position)) + 10) }),
-    updateAccount: (id: string, x: Partial<AccountInput>) => update('accounts', id, x),
+    addAccount: ({ holder_id, ...x }: AccountInput) => insert('accounts', { ...x, ...(hasHolder ? { holder_id } : {}), position: Math.min(1000, Math.max(0, ...accounts.map((a) => a.position)) + 10) }),
+    updateAccount: (id: string, { holder_id, ...x }: Partial<AccountInput>) => update('accounts', id, { ...x, ...(hasHolder && holder_id !== undefined ? { holder_id } : {}) }),
     removeAccount: (id: string) => remove('accounts', id),
     addIncome: (x: IncomeInput) => insert('incomes', x),
     updateIncome: (id: string, x: Partial<IncomeInput>) => update('incomes', id, x),

@@ -1,7 +1,8 @@
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Banknote, CreditCard, Landmark, Lock, PiggyBank, Smartphone, TrendingUp } from 'lucide-react'
 import { cx } from '../../components/ui'
-import type { Account, AccountKind } from '../../lib/accounts'
+import { sortForPicking, type Account, type AccountKind } from '../../lib/accounts'
+import { useAuth } from '../../context/AuthContext'
 import { money } from '../../lib/finance'
 
 const ICONS = { bank: Landmark, cash: Banknote, card: CreditCard, emoney: Smartphone, invest: TrendingUp, other: PiggyBank }
@@ -10,8 +11,16 @@ export function AccountIcon({ kind, className }: { kind: AccountKind; className?
   return <I className={className} aria-hidden />
 }
 
-/** 點選帳戶：名稱＋現在剩多少 */
+/** 一開始先露出幾個，其他按「更多」 */
+const FIRST = 5
+
+/** 點選帳戶：名稱＋現在剩多少。共用的排前面，再來是自己的 */
 export function AccountPicker({ label, accounts, value, onChange, hidden, none }: { label: string; accounts: Account[]; value: string; onChange: (id: string) => void; /** 選到的是另一半的個人帳戶：只寫是誰的 */ hidden?: string; none?: string }) {
+  const { user } = useAuth()
+  const [all, setAll] = useState(false)
+  const sorted = sortForPicking(accounts, user?.id ?? '')
+  // 只多一個就不用收起來；選到的一定看得到
+  const shown = all || sorted.length <= FIRST + 1 ? sorted : sorted.filter((a, i) => i < FIRST || a.id === value)
   const chip = (id: string, on: boolean, body: ReactNode) => (
     <button
       key={id || 'none'}
@@ -28,7 +37,7 @@ export function AccountPicker({ label, accounts, value, onChange, hidden, none }
       <p className="mb-2 text-sm font-medium text-ink/80">{label}</p>
       <div className="flex flex-wrap gap-1.5" role="group" aria-label={label}>
         {hidden && chip(value, true, hidden)}
-        {accounts.map((a) =>
+        {shown.map((a) =>
           chip(
             a.id,
             a.id === value,
@@ -47,6 +56,11 @@ export function AccountPicker({ label, accounts, value, onChange, hidden, none }
           ),
         )}
         {none && chip('', value === '', none)}
+        {shown.length < sorted.length && (
+          <button type="button" onClick={() => setAll(true)} className="min-h-11 px-2 text-[0.8125rem] text-olive">
+            更多（{sorted.length - shown.length}）
+          </button>
+        )}
       </div>
     </div>
   )

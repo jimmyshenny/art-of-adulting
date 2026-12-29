@@ -48,7 +48,7 @@ export function AccountDetail({ account, accountOf, nameOf, onClose, onEdit, onA
   if (!account) return null
   const card = account.kind === 'card'
   return (
-    <Modal open onClose={onClose} eyebrow={`${accountKindLabel(account.kind)} · ${account.visibility === 'shared' ? '共同' : '只有我'}`} title={account.name}>
+    <Modal open onClose={onClose} eyebrow={`${accountKindLabel(account.kind)} · ${account.visibility === 'personal' ? '只有我看得到' : account.holder_id ? nameOf(account.holder_id) : '共用'}`} title={account.name}>
       <p className="text-xs text-ink/70">{card && account.balance <= 0 ? '還沒繳的卡費' : '現在有'}</p>
       <p className="mt-1 font-sans text-[2.25rem] font-semibold leading-none tabular-nums">{money(card && account.balance <= 0 ? -account.balance : account.balance)}</p>
       <div className="mt-4 flex flex-wrap gap-2">

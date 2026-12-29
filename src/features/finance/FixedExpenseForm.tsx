@@ -9,7 +9,7 @@ import { addDaysISO, todayISO } from '../../lib/dates'
 import { optionsWith } from '../../lib/categories'
 import { CYCLES, money, parseAmount, type Category, type Cycle, type FixedExpense } from '../../lib/finance'
 import type { Visibility } from '../../lib/types'
-import { accountsFor, type Account } from '../../lib/accounts'
+import { accountsFor, payerOf, type Account } from '../../lib/accounts'
 import type { FixedInput } from './useFinance'
 import { AccountPicker } from './AccountPicker'
 
@@ -97,7 +97,7 @@ export function FixedExpenseForm({
       category: d.category,
       cycle: d.cycle,
       next_due: d.next_due,
-      payer_id: d.visibility === 'personal' ? (item ? item.owner_id : me) : account ? (account.visibility === 'shared' ? null : account.owner_id) : d.payer_id || null,
+      payer_id: d.visibility === 'personal' ? (item ? item.owner_id : me) : account ? payerOf(account) : d.payer_id || null,
       ...(accounts ? { account_id: d.account || null } : {}),
       auto_pay: d.auto_pay,
       is_active: d.is_active,

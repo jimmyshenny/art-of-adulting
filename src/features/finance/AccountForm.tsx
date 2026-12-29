@@ -2,6 +2,8 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { Lock, Trash2, Users } from 'lucide-react'
 import { Button, ConfirmDialog, Field, Modal, Segmented, cx } from '../../components/ui'
 import { useToast } from '../../components/Toast'
+import { useAuth } from '../../context/AuthContext'
+import { useHousehold } from '../../context/HouseholdContext'
 import { toMessage } from '../../lib/errors'
 import { ACCOUNT_KINDS, looksLikeNumber, type Account, type AccountKind } from '../../lib/accounts'
 import type { Visibility } from '../../lib/types'
@@ -38,9 +40,14 @@ function readBalance(s: string): number | null {
 
 export function AccountForm({ open, account, start, api, onClose }: { open: boolean; account: Account | null; start?: AccountStart; api: MoneyApi; onClose: () => void }) {
   const toast = useToast()
+  const { user } = useAuth()
+  const { members } = useHousehold()
+  const me = user?.id ?? ''
   const [name, setName] = useState('')
   const [kind, setKind] = useState<AccountKind>('bank')
   const [visibility, setVisibility] = useState<Visibility>('shared')
+  /** 誰的帳戶；空白＝共用 */
+  const [holder, setHolder] = useState('')
   const [balance, setBalance] = useState('')
   const [inTotal, setInTotal] = useState(true)
   const [archived, setArchived] = useState(false)
@@ -53,6 +60,7 @@ export function AccountForm({ open, account, start, api, onClose }: { open: bool
     setName(account?.name ?? start?.name ?? '')
     setKind(account?.kind ?? start?.kind ?? 'bank')
     setVisibility(account?.visibility ?? 'shared')
+    setHolder(account?.holder_id ?? '')
     setBalance('')
     setInTotal(account?.in_total ?? true)
     setArchived(account?.is_archived ?? false)
@@ -71,10 +79,10 @@ export function AccountForm({ open, account, start, api, onClose }: { open: bool
     setErr(null)
     try {
       if (account) {
-        await api.updateAccount(account.id, { name: n, kind, in_total: inTotal, is_archived: archived })
+        await api.updateAccount(account.id, { ...(account.visibility === 'shared' ? { holder_id: holder || null } : {}), name: n, kind, in_total: inTotal, is_archived: archived })
         toast('已儲存變更')
       } else {
-        await api.addAccount({ name: n, kind, visibility, opening_balance: now, in_total: inTotal, is_archived: false })
+        await api.addAccount({ name: n, kind, visibility: holder === me ? visibility : 'shared', holder_id: holder || null, opening_balance: now, in_total: inTotal, is_archived: false })
         toast(`「${n}」加進資產庫了`)
       }
       onClose()
@@ -158,19 +166,28 @@ export function AccountForm({ open, account, start, api, onClose }: { open: bool
             placeholder="0"
             hint="之後記帳會自動加減，不用再改。"
           />}
-          {!account && (
-            <div className="space-y-1.5">
-              <p className="text-sm font-medium text-ink/80">誰看得到</p>
-              <Segmented<Visibility>
-                label="誰看得到"
-                value={visibility}
-                onChange={setVisibility}
-                options={[
-                  { value: 'shared', label: '共同', icon: <Users className="size-3.5" /> },
-                  { value: 'personal', label: '只有我', icon: <Lock className="size-3.5" /> },
-                ]}
-              />
-              <p className="text-xs text-ink/65">{visibility === 'shared' ? '兩個人都看得到餘額，也都可以用它記帳。' : '另一半看不到這個帳戶和餘額。'}新增後就不能改。</p>
+          {account?.visibility === 'personal' ? (
+            <p className="flex items-center gap-1.5 text-sm text-ink/70">
+              <Lock className="size-3.5" aria-hidden /> 我的帳戶，只有我看得到。
+            </p>
+          ) : (
+            <div className="space-y-2">
+              <p className="text-sm font-medium text-ink/80">誰的帳戶</p>
+              <Segmented label="誰的帳戶" value={holder} onChange={setHolder} options={[{ value: '', label: '共用', icon: <Users className="size-3.5" /> }, ...members.map((m) => ({ value: m.user_id, label: m.display_name }))]} />
+              {!account && holder === me && (
+                <Segmented<Visibility>
+                  label="誰看得到"
+                  value={visibility}
+                  onChange={setVisibility}
+                  options={[
+                    { value: 'shared', label: '兩個人都看得到' },
+                    { value: 'personal', label: '只有我看得到', icon: <Lock className="size-3.5" /> },
+                  ]}
+                />
+              )}
+              <p className="text-xs text-ink/65">
+                {!account && holder === me && visibility === 'personal' ? '另一半看不到這個帳戶和餘額。新增後就不能改。' : `兩個人都看得到餘額，也都可以用它記帳。${!account && holder === me ? '新增後就不能改成只有我看得到。' : ''}`}
+              </p>
             </div>
           )}
           <div className="space-y-1.5">

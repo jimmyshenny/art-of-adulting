@@ -1,6 +1,8 @@
 import { useState, type ReactNode } from 'react'
 import { ArrowLeftRight, Lock, Plus, Users } from 'lucide-react'
-import { Button, EmptyState, ErrorState, LoadingBlock, SectionHeader, cx } from '../../components/ui'
+import { Avatar, Button, EmptyState, ErrorState, LoadingBlock, SectionHeader, cx } from '../../components/ui'
+import { useAuth } from '../../context/AuthContext'
+import { useHousehold } from '../../context/HouseholdContext'
 import { useHit } from '../../lib/hit'
 import { money } from '../../lib/finance'
 import { accountKindLabel, totalsOf, type Account, type AccountKind } from '../../lib/accounts'
@@ -19,6 +21,8 @@ const QUICK: { name: string; kind: AccountKind }[] = [
 
 /** 資產庫：錢放在哪裡、各剩多少 */
 export function AssetsTab({ api, nameOf, onAdd, onOpen }: { api: MoneyApi; nameOf: (id: string | null | undefined) => string; onAdd: (s: EntryStart) => void; onOpen: (e: Entry) => void }) {
+  const { user } = useAuth()
+  const { members } = useHousehold()
   const [viewing, setViewing] = useState<string | null>(null)
   const [form, setForm] = useState<{ account: Account | null; start?: AccountStart } | null>(null)
   const [adjusting, setAdjusting] = useState<string | null>(null)
@@ -33,7 +37,9 @@ export function AssetsTab({ api, nameOf, onAdd, onOpen }: { api: MoneyApi; nameO
   const on = api.accounts.filter((a) => !a.is_archived)
   const old = api.accounts.filter((a) => a.is_archived)
   const t = totalsOf(on)
-  const aside = on.filter((a) => !a.in_total)
+  const usable = totalsOf(on, true).net
+  // 自己、另一半、共用；名單外的（已離開的成員）歸到共用
+  const ids = members.map((m) => m.user_id).sort((a, b) => Number(b === user?.id) - Number(a === user?.id))
   const row = (a: Account) => (
     <li key={a.id} data-hit={`accounts:${a.id}`}>
       <button type="button" onClick={() => setViewing(a.id)} className="flex min-h-14 w-full items-center gap-3 py-2 text-left">
@@ -41,7 +47,10 @@ export function AssetsTab({ api, nameOf, onAdd, onOpen }: { api: MoneyApi; nameO
           <AccountIcon kind={a.kind} className="size-[1.125rem]" />
         </span>
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-[0.9375rem]">{a.name}</span>
+          <span className="flex items-center gap-1.5 text-[0.9375rem]">
+            <span className="truncate">{a.name}</span>
+            {a.visibility === 'personal' && <Lock className="size-3 shrink-0 text-ink/55" aria-label="只有我看得到" />}
+          </span>
           <span className="block text-xs text-ink/65">
             {accountKindLabel(a.kind)}
             {!a.in_total && ' · 不計入餘額'}
@@ -54,14 +63,14 @@ export function AssetsTab({ api, nameOf, onAdd, onOpen }: { api: MoneyApi; nameO
       </button>
     </li>
   )
-  const group = (title: string, icon: ReactNode, list: Account[]) =>
+  const group = (key: string, title: string, icon: ReactNode, list: Account[]) =>
     list.length > 0 && (
-      <div>
-        <div className="flex items-baseline justify-between border-b hairline pb-1 text-xs text-ink/70">
-          <span className="inline-flex items-center gap-1">
+      <div key={key} role="group" aria-label={title}>
+        <div className="flex items-center justify-between border-b hairline pb-2 text-sm">
+          <span className="inline-flex items-center gap-2 font-medium">
             {icon} {title}
           </span>
-          <span className="tabular-nums">{money(totalsOf(list).net)}</span>
+          <span className="font-medium tabular-nums text-ink/80">{money(totalsOf(list).net)}</span>
         </div>
         <ul className="divide-y divide-ink/10">{list.map(row)}</ul>
       </div>
@@ -102,17 +111,29 @@ export function AssetsTab({ api, nameOf, onAdd, onOpen }: { api: MoneyApi; nameO
         />
       ) : (
         <>
-          <p className="text-xs text-ink/70">餘額</p>
-          <p className={cx('mt-1 font-sans text-[2.25rem] font-semibold leading-none tabular-nums', t.net < 0 && 'text-clay')}>{money(t.net)}</p>
-          {t.debts > 0 && (
-            <p className="mt-2 text-sm text-ink/70">
-              有 {money(t.assets)}，要繳 {money(t.debts)}
+          <div className="rounded-2xl bg-olive px-5 py-5 text-cream">
+            <p className="text-center text-sm opacity-85">淨資產</p>
+            <p className="mt-1 text-center font-sans text-[min(2.25rem,9vw)] font-semibold leading-tight tabular-nums">{money(t.net)}</p>
+            <div className="mt-4 grid grid-cols-2 divide-x divide-cream/25 border-t border-cream/25 pt-3 text-center">
+              <div>
+                <p className="text-xs opacity-85">總資產</p>
+                <p className="mt-0.5 font-sans text-lg font-semibold tabular-nums">{money(t.assets)}</p>
+              </div>
+              <div>
+                <p className="text-xs opacity-85">負債</p>
+                <p className="mt-0.5 font-sans text-lg font-semibold tabular-nums">{money(t.debts)}</p>
+              </div>
+            </div>
+          </div>
+          {usable !== t.net && (
+            <p className="mt-3 flex items-baseline justify-between gap-3 px-1 text-sm text-ink/75">
+              <span>計入餘額的</span>
+              <span className="font-semibold tabular-nums text-ink">{money(usable)}</span>
             </p>
           )}
-          {aside.length > 0 && <p className="mt-1 text-sm text-ink/70">不計入餘額的另外有 {money(aside.reduce((n, a) => n + a.balance, 0))}</p>}
-          <div className="mt-6 grid gap-7 lg:grid-cols-2 lg:gap-12">
-            {group('共同', <Users className="size-3" />, on.filter((a) => a.visibility === 'shared'))}
-            {group('只有我', <Lock className="size-3" />, on.filter((a) => a.visibility === 'personal'))}
+          <div className="mt-7 grid gap-7 lg:grid-cols-2 lg:gap-12">
+            {ids.map((id) => group(id, nameOf(id), <Avatar name={nameOf(id)} size="sm" />, on.filter((a) => a.holder_id === id)))}
+            {group('all', '共用', <span className="grid size-6 place-items-center rounded-full bg-linen/45 text-wood"><Users className="size-3.5" aria-hidden /></span>, on.filter((a) => !a.holder_id || !ids.includes(a.holder_id)))}
           </div>
         </>
       )}
@@ -124,7 +145,7 @@ export function AssetsTab({ api, nameOf, onAdd, onOpen }: { api: MoneyApi; nameO
           {showOld && <ul className="divide-y divide-ink/10 opacity-70">{old.map(row)}</ul>}
         </div>
       )}
-      <p className="mt-5 text-xs text-ink/60">另一半的個人帳戶只有他自己看得到，不會出現在這裡，也不會算進餘額。</p>
+      <p className="mt-5 text-xs text-ink/60">有鎖頭的帳戶只有自己看得到。另一半設成「只有我」的，不會出現在這裡，也不會算進來。</p>
 
       <AccountDetail
         account={api.accountOf(viewing) ?? null}

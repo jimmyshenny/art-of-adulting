@@ -8,9 +8,9 @@ export const ACCOUNT_KINDS: { value: AccountKind; label: string; example: string
   { value: 'bank', label: '銀行', example: '共同帳戶', pay: 'transfer' },
   { value: 'cash', label: '現金', example: '家用錢包', pay: 'cash' },
   { value: 'card', label: '信用卡', example: '國泰信用卡', pay: 'card' },
-  { value: 'emoney', label: '電子錢包', example: '悠遊卡、LINE Pay', pay: 'mobile' },
+  { value: 'emoney', label: '電子支付', example: '悠遊卡、LINE Pay', pay: 'mobile' },
   { value: 'invest', label: '投資', example: '股票、基金', pay: 'other' },
-  { value: 'other', label: '其他', example: '定存、外幣', pay: 'other' },
+  { value: 'other', label: '其他', example: '定存、儲蓄險', pay: 'other' },
 ]
 export const accountKindLabel = (k: AccountKind) => ACCOUNT_KINDS.find((x) => x.value === k)?.label ?? '其他'
 /** 用這個帳戶付，付款方式就是什麼 */
@@ -21,6 +21,8 @@ export interface Account {
   household_id: string
   owner_id: string
   visibility: Visibility
+  /** 誰的帳戶；null＝共用 */
+  holder_id: string | null
   name: string
   kind: AccountKind
   opening_balance: number
@@ -109,14 +111,23 @@ export interface MoneyTemplate {
 export const TEMPLATE_COLUMNS = 'id, household_id, owner_id, visibility, kind, name, amount, category, account_id, position'
 export const MAX_TEMPLATES = 20
 
+/** 用這個帳戶付，算誰付的：共用帳戶不算在誰頭上 */
+export const payerOf = (a: Account) => (a.visibility === 'personal' ? a.owner_id : a.holder_id)
+
+/** 排順序：共用的先、再來是自己的、另一半的；不計入餘額的（保險、定存）排最後 */
+export const sortForPicking = (list: Account[], me: string) => {
+  const rank = (a: Account) => (a.in_total ? 0 : 10) + (payerOf(a) === null ? 0 : payerOf(a) === me ? 1 : 2)
+  return [...list].sort((a, b) => rank(a) - rank(b) || a.position - b.position)
+}
+
 export interface Totals {
   assets: number
   debts: number
   net: number
 }
-/** 資產、負債、淨額；「不再使用」和「不計入餘額」的不算 */
-export function totalsOf(list: Account[]): Totals {
-  const on = list.filter((a) => a.in_total && !a.is_archived)
+/** 資產、負債、淨額；「不再使用」的不算。only＝只算「計入餘額」的 */
+export function totalsOf(list: Account[], only = false): Totals {
+  const on = list.filter((a) => !a.is_archived && (!only || a.in_total))
   const assets = on.reduce((t, a) => t + Math.max(0, a.balance), 0)
   const debts = on.reduce((t, a) => t + Math.max(0, -a.balance), 0)
   return { assets, debts, net: assets - debts }
@@ -134,7 +145,8 @@ export function rememberAccount(kind: string, v: Visibility, id: string) {
     /* ignore */
   }
 }
-/** 先選上次用的；沒有就選第一個（共同的帳優先用共同帳戶） */
+const KIND_RANK: Record<AccountKind, number> = { bank: 0, cash: 1, card: 2, emoney: 3, invest: 9, other: 9 }
+/** 先選上次用的；沒有就選共用的銀行帳戶（只有我的帳就選自己的） */
 export function defaultAccount(list: Account[], kind: string, v: Visibility): string {
   const can = accountsFor(list, v)
   let last: string | null = null
@@ -144,7 +156,9 @@ export function defaultAccount(list: Account[], kind: string, v: Visibility): st
     /* ignore */
   }
   if (last !== null && (last === '' || can.some((a) => a.id === last))) return last
-  return (can.find((a) => a.visibility === v) ?? can[0])?.id ?? ''
+  const rank = (a: Account) => (a.in_total ? 0 : 100) + (v === 'shared' && payerOf(a) !== null ? 20 : 0) + KIND_RANK[a.kind]
+  const first = [...can].sort((a, b) => rank(a) - rank(b) || a.position - b.position)[0]
+  return first && rank(first) < 100 ? first.id : ''
 }
 
 /** 名稱裡有 8 碼以上的數字，很可能是帳號或卡號 */

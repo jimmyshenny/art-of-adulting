@@ -692,6 +692,15 @@ if has24 == "1":
     expect_error("270k. 名稱不能放帳號", f"insert into public.accounts (household_id, name, visibility) values ('{HID}','國泰 0123-4567-8901','shared')", S, "check constraint")
     expect_error("270l. 名稱不能放卡號", f"update public.accounts set name='4111 1111 1111 1' where id='{AJ}'", S, "check constraint")
 
+    expect_value("270m. 只有我的帳戶，自動標成我的", f"select holder_id from public.accounts where id='{AS}'", S, S)
+    _, AH, ae = run(f"insert into public.accounts (household_id, name, visibility, holder_id, opening_balance) values ('{HID}','Jimmy 銀行','shared','{J}',100) returning id", S)
+    check("270n. 可以加另一半的帳戶（兩個人都看得到）", len(AH) == 36, ae)
+    code, _, err = run(f"insert into public.accounts (household_id, name, visibility, holder_id) values ('{HID}','x','shared','{X}')", S)
+    check("270o. 不能標成別人家的人", code != 0 and "家裡的人" in err, err)
+    run(f"update public.accounts set holder_id='{J}' where id='{AS}'", S)
+    expect_value("270p. 只有我的帳戶不能改標成別人的", f"select holder_id from public.accounts where id='{AS}'", S, S)
+    run(f"delete from public.accounts where id='{AH}'", S)
+
     # 記一筆自動扣
     _, X1, xe = spend(S, 1200, "shared", AJ)
     check("271. 共同支出可以用共同帳戶付", len(X1) == 36, xe)
@@ -702,7 +711,7 @@ if has24 == "1":
     run(f"delete from public.expenses where id='{X1}'", S)
     expect_value("271e. 刪掉，錢加回來", bal(AJ), S, 50000)
     code, _, err = spend(S, 100, "personal", AJ)
-    check("271f. 個人支出不能用共同帳戶付", code != 0 and "共同帳戶" in err, err)
+    check("271f. 個人支出不能用共同帳戶付", code != 0 and "要記成「共同」" in err, err)
     code, _, err = spend(J, 100, "shared", AS)
     check("271g. 不能把支出記到另一半的個人帳戶", code != 0 and "找不到這個帳戶" in err, err)
     code, _, err = spend(S, 100, "shared", AX)
@@ -716,10 +725,10 @@ if has24 == "1":
     _, X3, _ = spend(S, 300, "personal", AS)
     expect_value("271m. 個人支出扣自己的帳戶", bal(AS), S, 28900)
     code, _, err = run(f"update public.expenses set account_id='{AJ}' where id='{X3}'", S)
-    check("271n. 個人支出也不能改成共同帳戶付", code != 0 and "共同帳戶" in err, err)
+    check("271n. 個人支出也不能改成共同帳戶付", code != 0 and "要記成「共同」" in err, err)
     _, X4, _ = spend(S, 50, "shared", AJ)
     code, _, err = run(f"update public.expenses set visibility='personal' where id='{X4}'", S)
-    check("271o. 共同帳戶付的不能改成只有我", code != 0 and "共同帳戶" in err, err)
+    check("271o. 共同帳戶付的不能改成只有我", code != 0 and "要記成「共同」" in err, err)
     run(f"delete from public.expenses where id='{X4}'", S)
 
     # 收入
@@ -729,7 +738,7 @@ if has24 == "1":
     expect_value("272c. 另一半看不到我的個人收入", f"select count(*) from public.incomes where id='{I1}'", J, 0)
     _, I2, _ = run(f"insert into public.incomes (household_id, visibility, amount, received_on, category, account_id) values ('{HID}','shared',5000,'2026-12-05','gift','{AJ}') returning id", J)
     expect_value("272d. 共同收入兩個人都看得到餘額", bal(AJ), S, 55000)
-    expect_error("272e. 個人收入不能進共同帳戶", f"insert into public.incomes (household_id, visibility, amount, received_on, account_id) values ('{HID}','personal',1,'2026-12-05','{AJ}')", S, "共同帳戶")
+    expect_error("272e. 個人收入不能進共同帳戶", f"insert into public.incomes (household_id, visibility, amount, received_on, account_id) values ('{HID}','personal',1,'2026-12-05','{AJ}')", S, "要記成「共同」")
     expect_error("272f. 不能亂填收入分類", f"insert into public.incomes (household_id, visibility, amount, received_on, category) values ('{HID}','shared',1,'2026-12-05','hacker')", S, "check constraint")
     expect_error("272g. 收入不能是負的", f"insert into public.incomes (household_id, visibility, amount, received_on) values ('{HID}','shared',-5,'2026-12-05')", S, "check constraint")
     run(f"update public.incomes set amount=1 where id='{I2}'", X)

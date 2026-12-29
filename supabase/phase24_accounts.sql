@@ -36,6 +36,8 @@ create table if not exists public.accounts (
   created_at      timestamptz not null default now(),
   updated_at      timestamptz not null default now()
 );
+-- 誰的帳戶：null＝共用。只是標示，看不看得到由 visibility 決定
+alter table public.accounts add column if not exists holder_id uuid references auth.users(id) on delete set null;
 create index if not exists accounts_household_idx on public.accounts (household_id, position);
 
 -- 這個帳戶在這個家，而且我看得到（共同的，或自己的）
@@ -159,6 +161,27 @@ create index if not exists expenses_account_idx on public.expenses (account_id);
 drop trigger if exists accounts_guard on public.accounts;
 create trigger accounts_guard before insert or update on public.accounts
   for each row execute function public.guard_owned_row();
+create or replace function public.guard_account_holder()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if new.visibility = 'personal' then
+    new.holder_id := new.owner_id; -- 只有我看得到的，一定是我的
+  elsif new.holder_id is not null and (tg_op = 'INSERT' or new.holder_id is distinct from old.holder_id)
+        and not public.is_user_in_household(new.household_id, new.holder_id) then
+    raise exception '帳戶只能標成家裡的人' using errcode = '23514';
+  end if;
+  return new;
+end;
+$$;
+drop trigger if exists accounts_holder on public.accounts;
+create trigger accounts_holder before insert or update on public.accounts
+  for each row execute function public.guard_account_holder();
+update public.accounts set holder_id = owner_id where visibility = 'personal' and holder_id is null;
+
 drop trigger if exists incomes_guard on public.incomes;
 create trigger incomes_guard before insert or update on public.incomes
   for each row execute function public.guard_owned_row();
@@ -237,7 +260,7 @@ begin
     raise exception '找不到這個帳戶' using errcode = '23514';
   end if;
   if tg_table_name <> 'money_templates' and a.visibility = 'shared' and new.visibility = 'personal' then
-    raise exception '共同帳戶的收支要記成「共同」，不然兩個人看到的餘額會不一樣' using errcode = '23514';
+    raise exception '兩個人都看得到的帳戶，收支要記成「共同」，不然看到的餘額會不一樣' using errcode = '23514';
   end if;
   return new;
 end;
@@ -432,7 +455,7 @@ begin
     select * into v_from from public.accounts where id = p_from;
     insert into public.expenses (household_id, visibility, amount, spent_on, category, payer_id, payment_method, description, account_id, transfer_id)
     values (p_household_id, v_from.visibility, p_fee, p_moved_on, 'other',
-            case when v_from.visibility = 'shared' then null else auth.uid() end,
+            case when v_from.visibility = 'shared' then v_from.holder_id else auth.uid() end,
             (case v_from.kind when 'cash' then 'cash' when 'card' then 'card' when 'emoney' then 'mobile' when 'bank' then 'transfer' else 'other' end)::public.payment_method,
             '轉帳手續費', p_from, v_id);
   end if;
@@ -772,8 +795,8 @@ revoke all on public.accounts, public.incomes, public.fixed_incomes, public.tran
 
 -- 「共同／只有我」建立後不能改：帳戶裡可能已經有另一半看不到的紀錄
 grant select, delete on public.accounts to authenticated;
-grant insert (household_id, visibility, name, kind, opening_balance, in_total, is_archived, position) on public.accounts to authenticated;
-grant update (name, kind, opening_balance, in_total, is_archived, position) on public.accounts to authenticated;
+grant insert (household_id, visibility, holder_id, name, kind, opening_balance, in_total, is_archived, position) on public.accounts to authenticated;
+grant update (holder_id, name, kind, opening_balance, in_total, is_archived, position) on public.accounts to authenticated;
 
 grant select, delete on public.incomes to authenticated;
 grant insert (household_id, visibility, amount, received_on, category, account_id, description, notes) on public.incomes to authenticated;
@@ -803,6 +826,7 @@ revoke execute on function
   public.save_transfer(uuid, uuid, uuid, uuid, integer, date, text, integer),
   public.account_payment(uuid, public.payment_method),
   public.guard_transfer(),
+  public.guard_account_holder(),
   public.guard_money_account(),
   public.guard_account_delete(),
   public.log_money_activity(),

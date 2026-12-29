@@ -228,7 +228,7 @@ export function FinancePage({ onNavigate }: { onNavigate?: (v: View) => void }) 
 
   // 餘額：資產庫裡「計入餘額」的帳戶加起來
   const hasWallet = wallet.accounts.length > 0
-  const balance = totalsOf(wallet.accounts).net
+  const balance = totalsOf(wallet.accounts, true).net
   const addStart: EntryStart = look === 'calendar' ? { date: shownDay } : {}
   const figure = (label: string, n: number, color: string, link = false) => {
     const text = `${n < 0 ? '−' : ''}$${Math.abs(n).toLocaleString('zh-TW')}`
