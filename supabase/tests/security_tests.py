@@ -992,6 +992,23 @@ if has26 == "1":
     check("299. 刪除帳號時不會被留言卡住", code == 0, err)
     run(f"delete from {M} where id='{G4}'", J)
 
+# ---------- Phase 27 ----------
+code, has27, _ = run("select count(*) from information_schema.columns where table_schema='public' and table_name='anniversaries' and column_name='remind'", None, None)
+if has27 == "1":
+    print("\n== Phase 27 紀念日不提醒 ==")
+    _, R1, re1 = ins("anniversaries", {"household_id": f"'{HID}'", "title": "'結婚紀念日'", "event_date": "'2027-02-27'"}, S)
+    expect_value("300. 沒特別設定就是要提醒", f"select remind from public.anniversaries where id='{R1}'", S, "t")
+    run(f"update public.anniversaries set remind=false where id='{R1}'", S)
+    expect_value("300b. 可以勾不提醒，另一半也看得到這個設定", f"select remind from public.anniversaries where id='{R1}'", J, "f")
+    run(f"update public.anniversaries set remind=true where id='{R1}'", X)
+    expect_value("300c. 別人家改不了", f"select remind from public.anniversaries where id='{R1}'", S, "f")
+    _, R2, _ = ins("anniversaries", {"household_id": f"'{HID}'", "visibility": "'personal'", "title": "'驚喜'", "event_date": "'2027-03-01'", "remind": "false"}, S)
+    run(f"update public.anniversaries set remind=true where id='{R2}'", J)
+    expect_value("300d. 個人的紀念日另一半改不了", f"select remind from public.anniversaries where id='{R2}'", S, "f")
+    code, _, err = run("update public.anniversaries set remind=true", None, "anon")
+    check("300e. 沒登入不能改", code != 0 and "permission denied" in err, err)
+    run(f"delete from public.anniversaries where id in ('{R1}','{R2}')", S)
+
 passed = sum(1 for _, ok in results if ok)
 print(f"\n{passed}/{len(results)} PASS")
 sys.exit(0 if passed == len(results) else 1)

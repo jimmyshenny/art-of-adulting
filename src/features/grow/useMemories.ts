@@ -14,7 +14,7 @@ import {
   type MemoryPhoto,
 } from '../../lib/memories'
 
-export type AnniversaryInput = Pick<Anniversary, 'visibility' | 'title' | 'kind' | 'event_date' | 'yearly' | 'note'>
+export type AnniversaryInput = Pick<Anniversary, 'visibility' | 'title' | 'kind' | 'event_date' | 'yearly' | 'note' | 'remind'>
 export type MemoryInput = Pick<Memory, 'visibility' | 'title' | 'body' | 'memory_date' | 'place'>
 
 const SIGNED_SECONDS = 600
@@ -103,9 +103,13 @@ export function useMemories(householdId: string | undefined) {
 
   const saveAnniversary = async (input: AnniversaryInput, existing?: Anniversary) => {
     if (!householdId) return
+    // 提醒沒有改就不送，資料庫還沒執行 phase27 也能照常存
+    const { remind, ...rest } = input
+    const patch = remind === (existing?.remind ?? true) ? rest : input
     const { error } = existing
-      ? await supabase.from('anniversaries').update(input).eq('id', existing.id)
-      : await supabase.from('anniversaries').insert({ ...input, household_id: householdId })
+      ? await supabase.from('anniversaries').update(patch).eq('id', existing.id)
+      : await supabase.from('anniversaries').insert({ ...patch, household_id: householdId })
+    if (error && /remind/.test(error.message)) throw new Error('還不能勾「不提醒」：要先到 Supabase 執行一次 phase27_remind.sql。')
     if (error) throw error
     await load()
   }

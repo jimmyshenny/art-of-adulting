@@ -202,7 +202,8 @@ export function Modal({
           </button>
         </div>
         <div className="flex-1 overflow-y-auto px-5 py-5">{children}</div>
-        {footer && <div className="pb-safe border-t hairline px-5 py-3">{footer}</div>}
+        {/* 裡面只有按鈕時自動排成一排靠右（index.css 的 .modal-foot） */}
+        {footer && <div className="pb-safe border-t hairline px-5 py-3 modal-foot">{footer}</div>}
       </div>
     </div>
   )

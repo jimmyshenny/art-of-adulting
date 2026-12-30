@@ -2,13 +2,14 @@ import { useHealth } from '../features/health/useHealth'
 import { HomeHero } from '../features/home/HomeHero'
 import { useHomeHero } from '../features/home/useHomeHero'
 import { HomeShopping } from '../features/life/HomeShopping'
+import { useRealtime } from '../features/life/useLife'
 import { useGoals } from '../features/grow/useGoals'
 import { ProgressBar } from '../features/grow/GoalsTab'
 import { progressOf } from '../lib/goals'
 import { supabase } from '../lib/supabase'
 import { setTabIntent } from '../lib/intent'
-import { ANNIVERSARY_COLUMNS, sortUpcoming, type Anniversary, type Upcoming } from '../lib/memories'
-import { useEffect, useMemo, useState } from 'react'
+import { ANNIVERSARY_COLUMNS, SOON_DAYS, sortUpcoming, type Anniversary } from '../lib/memories'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { CalendarClock, ChevronRight, HeartPulse, Receipt, Timer, Wallet } from 'lucide-react'
 import { SectionHeader, cx } from '../components/ui'
 import type { View } from '../components/Layout'
@@ -33,25 +34,17 @@ import { lastExport } from '../lib/exportData'
 import { MEALS, fmtMinutes, isAgain, needsAhead, totalMinutes, type MealPlanItem } from '../lib/cooking'
 import { useMealPlan, useRecipes } from '../features/cooking/useCooking'
 
-/** 首頁紀念日倒數：前 30 天開始顯示 */
-function useSoonAnniversaries(householdId: string | undefined) {
-  const [list, setList] = useState<{ a: Anniversary; u: Upcoming }[]>([])
-  useEffect(() => {
+/** 首頁紀念日倒數：前 10 天開始，勾了「不提醒」的不算 */
+function useSoonAnniversaries(householdId: string | undefined, today: string) {
+  const [list, setList] = useState<Anniversary[]>([])
+  const load = useCallback(async () => {
     if (!householdId) return
-    let active = true
-    void supabase
-      .from('anniversaries')
-      .select(ANNIVERSARY_COLUMNS)
-      .eq('household_id', householdId)
-      .then(({ data, error }) => {
-        if (!active || error) return
-        setList(sortUpcoming((data ?? []) as Anniversary[]).filter((x) => !x.u.past && x.u.days <= 30))
-      })
-    return () => {
-      active = false
-    }
+    const { data, error } = await supabase.from('anniversaries').select(ANNIVERSARY_COLUMNS).eq('household_id', householdId)
+    if (!error) setList((data ?? []) as unknown as Anniversary[])
   }, [householdId])
-  return list
+  useEffect(() => void load(), [load])
+  useRealtime('anniversaries', householdId, load) // 改了提醒，首頁馬上跟著變
+  return useMemo(() => sortUpcoming(list, today).filter((x) => !x.u.past && x.u.days <= SOON_DAYS && x.a.remind !== false), [list, today])
 }
 
 export function HomePage({ setView }: { setView: (v: View) => void }) {
@@ -60,9 +53,9 @@ export function HomePage({ setView }: { setView: (v: View) => void }) {
   const api = useTasks(household?.id)
   const fin = useFinance(household?.id, thisMonth())
   const today = useToday()
+  const soon = useSoonAnniversaries(household?.id, today)
   const mealPlan = useMealPlan(household?.id, today)
   const recipes = useRecipes(household?.id)
-  const soon = useSoonAnniversaries(household?.id)
   const heroApi = useHomeHero(household?.id)
   const health = useHealth(household?.id)
   const goalsApi = useGoals(household?.id)
@@ -176,6 +169,9 @@ export function HomePage({ setView }: { setView: (v: View) => void }) {
   const { setHints } = pet
   useEffect(() => setHints(petHintKey ? petHintKey.split('|') : []), [petHintKey, setHints])
 
+  // 照片正下方就是貓咪時，泡泡浮在照片下緣，中間不用留那麼高；有紀念日倒數就不疊，免得擋到字
+  const float = !!note && pet.show !== 'off' && heroApi.loaded && !heroApi.missing && soon.length === 0
+
   const sharedSpent = fin.expenses.filter((e) => e.visibility === 'shared').reduce((t, e) => t + e.amount, 0)
   const sharedBudget = fin.budgets.find((b) => b.visibility === 'shared' && b.category === null)
 
@@ -206,14 +202,15 @@ export function HomePage({ setView }: { setView: (v: View) => void }) {
       <HomeHero
         api={heroApi}
         soon={soon}
+        lift={float}
         onOpenSettings={() => (setTabIntent('settings', 'home-hero'), setView('settings'))}
         onOpenMemories={() => (setTabIntent('grow', 'memories'), setView('grow'))}
       />
 
       {/* 今日料理：貓咪在卡片上走，頭上的泡泡是對方說的話 */}
-      <section aria-label="今日料理" className={cx(pet.show !== 'off' && (note ? '-mt-7' : 'pt-8'))}>
-        {note && pet.show !== 'off' && (
-          <div className="pb-[78px]">
+      <section aria-label="今日料理" className={cx(pet.show !== 'off' && (float ? 'pt-12' : note ? '-mt-7' : 'pt-8'))}>
+        {note && pet.show !== 'off' && !float && (
+          <div className="pb-[68px]">
             <NoteSpace text={note.text} />
           </div>
         )}

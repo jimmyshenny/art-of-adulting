@@ -8,8 +8,10 @@ import { spaced } from '../pet/lines'
 import { usePet } from '../pet/PetProvider'
 import { MAX_CHARS, useMessages } from './MessagesProvider'
 
+// 還沒選字的注音：一個音算一個字，選完字數字也不會跳（ㄨㄛˇ → 我，都是 1）
+const ZHUYIN = /(?:[ㄅ-ㄙ][ㄧ-ㄩ]?[ㄚ-ㄦ]?|[ㄧ-ㄩ][ㄚ-ㄦ]?|[ㄚ-ㄦ])[ˊˇˋ˙ˉ ]?/g
 /** 照看到的算：❤️、👨‍👩‍👧 這種也是一個字 */
-const count = (s: string) => [...new Intl.Segmenter('zh', { granularity: 'grapheme' }).segment(s)].length
+const count = (s: string) => [...new Intl.Segmenter('zh', { granularity: 'grapheme' }).segment(s.replace(ZHUYIN, '字'))].length
 
 /** 打一句話，貓咪傳過去。打到一半滑出去，回來還在 */
 export function MessageInput({ onSent }: { onSent: () => void }) {

@@ -9,11 +9,14 @@ const focusClass = { top: 'object-top', center: 'object-center', bottom: 'object
 export function HomeHero({
   api,
   soon,
+  lift,
   onOpenSettings,
   onOpenMemories,
 }: {
   api: ReturnType<typeof useHomeHero>
   soon: { a: Anniversary; u: Upcoming }[]
+  /** 貓咪的泡泡會浮在照片下緣：經文往上讓一點，才不會被蓋住 */
+  lift: boolean
   onOpenSettings: () => void
   onOpenMemories: () => void
 }) {
@@ -34,7 +37,7 @@ export function HomeHero({
       {h.layout === 'overlay' ? (
         <div className="relative aspect-[4/3] overflow-hidden rounded-3xl bg-paper sm:aspect-[16/9]">
           {photo}
-          <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/65 via-black/25 to-transparent px-5 pb-5 pt-16 text-white">
+          <div className={cx('pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/65 via-black/25 to-transparent px-5 pt-16 text-white', lift ? 'pb-14' : 'pb-5')}>
             <p className="font-serif text-xl leading-snug tracking-wide">{h.verse_text}</p>
             {h.verse_ref && <p className="mt-1 text-xs tracking-[0.15em] opacity-85">{h.verse_ref}</p>}
           </div>
@@ -42,7 +45,7 @@ export function HomeHero({
       ) : (
         <div className="grid grid-cols-2 overflow-hidden rounded-3xl bg-paper">
           <div className="aspect-[4/5] overflow-hidden">{photo}</div>
-          <div className="flex flex-col justify-center px-4 py-5 sm:px-6">
+          <div className={cx('flex flex-col justify-center px-4 pt-5 sm:px-6', lift ? 'pb-14' : 'pb-5')}>
             <span className="mb-3 block h-px w-6 bg-olive/50" aria-hidden />
             <p className="font-serif text-lg leading-relaxed tracking-wide text-ink sm:text-xl">{h.verse_text}</p>
             {h.verse_ref && <p className="mt-2 text-xs tracking-[0.15em] text-olive">{h.verse_ref}</p>}

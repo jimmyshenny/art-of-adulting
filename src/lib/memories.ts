@@ -19,9 +19,14 @@ export interface Anniversary {
   event_date: string
   yearly: boolean
   note: string | null
+  /** 首頁要不要倒數（phase27 以後才有這一欄；沒有就當作要） */
+  remind?: boolean
   created_at: string
 }
-export const ANNIVERSARY_COLUMNS = 'id, household_id, owner_id, visibility, title, kind, event_date, yearly, note, created_at'
+// 用 * 是因為 remind 要執行過 phase27 才有，直接點名會整個讀不到
+export const ANNIVERSARY_COLUMNS = '*'
+/** 幾天前開始在首頁倒數 */
+export const SOON_DAYS = 10
 
 export interface Memory {
   id: string

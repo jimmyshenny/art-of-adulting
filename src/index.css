@@ -144,10 +144,10 @@
 .note-cloud { min-width: 6.5rem; color: var(--color-ink); }
 .note-cloud path { fill: var(--color-paper); stroke: color-mix(in srgb, var(--color-ink) 14%, var(--color-paper)); stroke-width: 1; stroke-linejoin: round; }
 .note-dot { position: absolute; border: 1px solid color-mix(in srgb, var(--color-ink) 14%, var(--color-paper)); border-radius: 50%; background: var(--color-paper); }
-.note-dot-1 { left: 54%; bottom: 65px; width: 6px; height: 6px; }
-.note-dot-2 { left: 60%; bottom: 72px; width: 10px; height: 10px; }
+.note-dot-1 { left: 54%; bottom: 58px; width: 6px; height: 6px; }
+.note-dot-2 { left: 60%; bottom: 64px; width: 9px; height: 9px; }
 /* 對準貓咪的頭，但不超出畫面左右（12px、76px 是舞台兩邊的空間） */
-.note-follow { position: absolute; bottom: 82px; left: 0; width: max-content; transform-origin: 40% 110%;
+.note-follow { position: absolute; bottom: 72px; left: 0; width: max-content; transform-origin: 40% 110%;
   --at: calc(12px + (100cqw - var(--cw)) * var(--x, 0.5));
   translate: clamp(-1 * var(--at), 58px - 50%, 100cqw + 88px - var(--at) - 100%) 0; }
 .note-dot, .note-follow { transition: opacity 0.25s, scale 0.4s cubic-bezier(0.2, 1.6, 0.4, 1), translate 0s 0.2s; }
@@ -234,3 +234,6 @@
 /* 從搜尋點過來的那一列：亮一下 */
 @keyframes hit-flash { 0%, 55% { background-color: color-mix(in srgb, var(--color-olive) 22%, transparent); box-shadow: 0 0 0 6px color-mix(in srgb, var(--color-olive) 22%, transparent); } 100% { background-color: transparent; box-shadow: 0 0 0 6px transparent; } }
 .hit-flash { animation: hit-flash 2.4s ease-out; border-radius: 0.5rem; }
+
+/* 視窗最下面：只有按鈕時排成一排靠右；有數字鍵盤、錯誤訊息或自己排版的不動 */
+.modal-foot:not(:has(> :not(button))) { display: flex; align-items: center; justify-content: flex-end; gap: 0.5rem; }

@@ -9,6 +9,7 @@ import { parseISODate, todayISO } from '../../lib/dates'
 import {
   ANNIVERSARY_KINDS,
   MAX_PHOTOS,
+  SOON_DAYS,
   countdownText,
   sortUpcoming,
   yearsText,
@@ -39,6 +40,7 @@ function AnniversaryForm({ open, item, api, onClose }: { open: boolean; item: An
   const [kind, setKind] = useState<AnniversaryKind>('anniversary')
   const [date, setDate] = useState(todayISO())
   const [yearly, setYearly] = useState(true)
+  const [remind, setRemind] = useState(true)
   const [note, setNote] = useState('')
   const [vis, setVis] = useState<Visibility>('shared')
   const [saving, setSaving] = useState(false)
@@ -52,6 +54,7 @@ function AnniversaryForm({ open, item, api, onClose }: { open: boolean; item: An
       setKind(item?.kind ?? 'anniversary')
       setDate(item?.event_date ?? todayISO())
       setYearly(item?.yearly ?? true)
+      setRemind(item?.remind ?? true)
       setNote(item?.note ?? '')
       setVis(item?.visibility ?? 'shared')
     }
@@ -64,7 +67,7 @@ function AnniversaryForm({ open, item, api, onClose }: { open: boolean; item: An
     if (!date) return toast('請選日期', 'error')
     setSaving(true)
     try {
-      await api.saveAnniversary({ title: t.slice(0, 40), kind, event_date: date, yearly, note: note.trim().slice(0, 300) || null, visibility: vis }, item ?? undefined)
+      await api.saveAnniversary({ title: t.slice(0, 40), kind, event_date: date, yearly, note: note.trim().slice(0, 300) || null, visibility: vis, remind }, item ?? undefined)
       toast(item ? '已更新' : '已新增紀念日')
       onClose()
     } catch (err) {
@@ -118,7 +121,14 @@ function AnniversaryForm({ open, item, api, onClose }: { open: boolean; item: An
           <Field label={kind === 'birthday' ? '出生日期' : '日期'} type="date" value={date} onChange={(e) => setDate(e.target.value)} required />
           <label className="flex items-center gap-3 text-sm">
             <input type="checkbox" checked={yearly} onChange={(e) => setYearly(e.target.checked)} className="size-5 accent-[var(--color-olive)]" />
-            每年都提醒（週年、生日）
+            每年都有（週年、生日）
+          </label>
+          <label className="flex items-center gap-3 text-sm">
+            <input type="checkbox" checked={!remind} onChange={(e) => setRemind(!e.target.checked)} className="size-5 shrink-0 accent-[var(--color-olive)]" />
+            <span>
+              不提醒
+              <span className="block text-xs text-ink/65">{remind ? `沒勾的話，${SOON_DAYS} 天前開始在首頁倒數` : '首頁不會倒數，只留在紀念日清單'}</span>
+            </span>
           </label>
           <TextArea label="備註（選填）" value={note} onChange={(e) => setNote(e.target.value)} maxLength={300} placeholder="例如：想一起去的餐廳" />
           <div>
@@ -434,13 +444,13 @@ export function MemoriesTab({ api }: { api: MemoriesApi }) {
           </Button>
         </div>
         {upcoming.length === 0 ? (
-          <EmptyState title="還沒有紀念日" body="加上結婚紀念日、生日，首頁會在前 30 天開始倒數。" />
+          <EmptyState title="還沒有紀念日" body="加上結婚紀念日、生日，首頁會在 10 天前開始倒數。" />
         ) : (
           <ul className="divide-y divide-ink/10 border-y hairline">
             {upcoming.map(({ a, u }) => (
               <li key={a.id} data-hit={`anniversaries:${a.id}`}>
                 <button type="button" onClick={() => setAnnForm({ open: true, item: a })} className="flex w-full items-center gap-3 py-3 text-left">
-                  <div className={cx('grid size-12 shrink-0 place-items-center rounded-xl text-center', u.days <= 30 && !u.past ? 'bg-olive text-cream' : 'bg-paper text-ink/70')}>
+                  <div className={cx('grid size-12 shrink-0 place-items-center rounded-xl text-center', u.days <= SOON_DAYS && !u.past && a.remind !== false ? 'bg-olive text-cream' : 'bg-paper text-ink/70')}>
                     {u.past ? (
                       <CalendarHeart className="size-5" />
                     ) : (
@@ -458,6 +468,7 @@ export function MemoriesTab({ api }: { api: MemoriesApi }) {
                     <p className="text-xs text-ink/65">
                       {ymd(u.date)}
                       {yearsText(a.kind, u.years) && ` · ${yearsText(a.kind, u.years)}`} · {countdownText(u)}
+                      {a.remind === false && ' · 不提醒'}
                     </p>
                   </div>
                 </button>

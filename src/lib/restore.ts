@@ -52,7 +52,7 @@ const SPECS: Spec[] = [
   { table: 'study_notes', label: '研讀心得', cols: ['visibility', 'quality_id', 'body'], key: ['body'], fk: { quality_id: 'qualities' }, ownOnly: 'owner_id' },
   { table: 'growth_plans', label: '成長計畫', cols: ['visibility', 'month', 'weaknesses', 'quality_id', 'quality_title', 'goal'], key: ['month'], fk: { quality_id: 'qualities' }, ownOnly: 'owner_id', after: ['review_progress', 'review_note', 'reviewed_at'] },
   { table: 'gratitude_entries', label: '感謝', cols: ['visibility', 'kind', 'body', 'entry_date'], key: ['kind', 'body', 'entry_date'], ownOnly: 'owner_id' },
-  { table: 'anniversaries', label: '紀念日', cols: ['visibility', 'title', 'kind', 'event_date', 'yearly', 'note'], key: ['visibility', 'title', 'event_date'] },
+  { table: 'anniversaries', label: '紀念日', cols: ['visibility', 'title', 'kind', 'event_date', 'yearly', 'note', 'remind'], key: ['visibility', 'title', 'event_date'] },
   { table: 'memories', label: '回憶', cols: ['visibility', 'title', 'body', 'memory_date', 'place'], key: ['visibility', 'title', 'memory_date'] },
   { table: 'goals', label: '目標', cols: ['visibility', 'title', 'why', 'kind', 'target_count', 'unit', 'target_amount', 'habit_period', 'habit_times', 'due_date', 'status'], key: ['visibility', 'title', 'kind'], mapIds: true },
   { table: 'medications', label: '用藥', cols: ['visibility', 'name', 'dosage', 'frequency', 'start_date', 'end_date', 'notes'], key: ['owner_id', 'name', 'start_date'], ownOnly: 'owner_id' },
