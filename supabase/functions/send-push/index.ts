@@ -33,7 +33,7 @@ const cors = {
   'Access-Control-Allow-Headers': 'content-type',
 }
 
-// 跟 App 裡小鈴鐺的文字一致
+// 每種資料的中文名字，和點通知後要打開哪一頁
 const ENTITY: Record<string, { label: string; view: string; tab?: string }> = {
   task: { label: '待辦', view: 'life', tab: 'tasks' },
   shopping: { label: '採買', view: 'life', tab: 'shopping' },
@@ -72,36 +72,73 @@ interface Msg {
   id?: string
 }
 
+// 沒寫備註的支出、收入會帶分類代號過來，換成看得懂的字（自訂分類查不到名字就不寫）
+const CATEGORY: Record<string, string> = {
+  food: '食材雜貨',
+  dining: '外食',
+  transport: '交通',
+  household: '居家',
+  shopping: '購物',
+  entertainment: '娛樂',
+  medical: '醫療',
+  insurance: '保險與年金',
+  bills: '帳單與通訊',
+  gifts: '禮物',
+  travel: '旅行',
+  other: '其他',
+  salary: '薪水',
+  bonus: '獎金',
+  interest: '利息投資',
+  gift: '禮金',
+  refund: '退款',
+}
+const MONEY = ['expense', 'income', 'budget']
+const word = (m: Msg) => (!m.title ? '' : !MONEY.includes(m.entity ?? '') ? m.title : /^c:/.test(m.title) ? '' : (CATEGORY[m.title] ?? m.title))
+
+/** 每一種通知都長一樣：
+ *    鳴鳴新增了留言       ← 誰、做了什麼
+ *    from 家庭小窩        ← iPhone 自己加的，網站拿不掉，所以標題不再重複寫 App 名字
+ *    ❤️羊羊              ← 內容
+ */
 function compose(m: Msg): { title: string; body: string; url: string; tag: string } {
-  if (m.test) return { title: '鳴日之心 家庭小窩', body: '通知設定成功！之後對方更新共同的東西時，會在這裡通知你。', url: APP_URL, tag: 'test' }
-  const e = ENTITY[m.entity ?? ''] ?? { label: '資料', view: 'home' }
-  const q = m.title ? `「${m.title}」` : ''
-  let text: string
-  if (m.entity === 'health') text = m.action === 'delete' ? '刪除了一筆健康紀錄' : '更新了健康紀錄'
-  else if (m.entity === 'home') text = '更新了首頁的照片或經文'
-  else if (m.entity === 'message') text = m.title ?? ''
-  else if (m.entity === 'notice') text = [m.title, m.detail].filter(Boolean).join('\n')
-  else if (m.entity === 'goal_entry') text = `${m.detail?.startsWith('NT$') ? `存了 ${m.detail} 到` : '記錄了一次'}目標${q}`
-  else if (m.entity === 'photo') text = m.action === 'delete' ? `刪除了回憶${q}的一張照片` : `在回憶${q}加了照片`
-  else if (m.entity === 'gratitude') text = m.action === 'insert' ? '寫了一則感謝' : m.action === 'delete' ? '刪除了一則感謝' : '修改了一則感謝'
-  else {
-    const verb: Record<string, string> = {
-      insert: `新增了${e.label}`,
-      update: `修改了${e.label}`,
-      delete: `刪除了${e.label}`,
-      complete: '完成了',
-      reopen: '取消完成',
-      bought: '買好了',
-      share: `分享了${e.label}`,
-      unshare: `把${e.label}改成只有自己看得到：`,
-    }
-    text = `${verb[m.action ?? ''] ?? '更新了'}${q}`
-    if (m.entity === 'expense' && m.detail) text += ` ${m.detail}`
+  if (m.test) return { title: '通知設定成功', body: '之後對方更新共同的東西時，會在這裡通知你。', url: APP_URL, tag: 'test' }
+  const e = ENTITY[m.entity ?? ''] ?? { label: '', view: 'home' }
+  const del = m.action === 'delete'
+  const money = m.detail?.startsWith('NT$') ? m.detail : ''
+  let what: string
+  let body = [m.entity === 'budget' && m.title === 'total' ? '每月總預算' : word(m), money].filter(Boolean).join('　')
+
+  if (!e.label) what = '更新了家庭小窩' // 之後新加的功能，還沒有名字也能看
+  else if (m.entity === 'health') what = del ? '刪除了一筆健康紀錄' : '更新了健康紀錄'
+  else if (m.entity === 'home') what = '更新了首頁的照片或經文'
+  else if (m.entity === 'photo') what = del ? '刪除了回憶的一張照片' : '在回憶加了照片'
+  else if (m.entity === 'goal_entry') what = money ? '存了一筆目標' : '記錄了一次目標'
+  else if (m.entity === 'gratitude') what = m.action === 'insert' ? `寫了一則${m.detail === 'jehovah' ? '感謝耶和華' : '感謝'}` : del ? '刪除了一則感謝' : '修改了一則感謝'
+  else
+    what =
+      {
+        insert: `新增了${e.label}`,
+        update: `修改了${e.label}`,
+        delete: `刪除了${e.label}`,
+        complete: `完成了${e.label}`,
+        reopen: m.entity === 'shopping' ? '把採買改回還沒買' : `把${e.label}改回未完成`,
+        bought: '買好了',
+        share: `分享了${e.label}`,
+        unshare: `把${e.label}改成只有自己看得到`,
+      }[m.action ?? ''] ?? `更新了${e.label}`
+  // 菜單多寫是哪一天的
+  const day = m.entity === 'meal' ? /^\d{4}-(\d{2})-(\d{2})/.exec(m.detail ?? '') : null
+  if (day) body = `${Number(day[1])}/${Number(day[2])}　${body}`
+
+  const actor = m.actor || '對方'
+  let title = `${actor}${/[A-Za-z0-9]$/.test(actor) ? ' ' : ''}${what}`
+  if (m.entity === 'notice') {
+    title = '系統公告'
+    body = [m.title, m.detail].filter(Boolean).join('\n')
   }
   const params = new URLSearchParams({ view: e.view })
   if (e.tab) params.set('tab', e.tab)
-  const title = m.entity === 'notice' ? '鳴日之心 家庭小窩・系統公告' : m.entity === 'message' ? `${m.actor ?? '對方'}請貓咪傳話` : (m.actor ?? '對方')
-  return { title, body: text, url: `${APP_URL}?${params}`, tag: m.id ?? 'activity' }
+  return { title, body, url: `${APP_URL}?${params}`, tag: m.id ?? 'activity' }
 }
 
 function timingSafeEqual(a: string, b: string) {
