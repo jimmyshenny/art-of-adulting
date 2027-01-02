@@ -1,0 +1,12 @@
+import { chromium } from '../modules.mjs'
+const b = await chromium.launch(); const p=await (await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1.5 })).newPage(); const errs=[]; p.on('pageerror', e=>errs.push(e.message))
+await p.goto('http://localhost:8765/?mock=home'); await p.evaluate(()=>localStorage.setItem('aoa.tour.v2.u-an','done')); await p.goto('http://localhost:8765/?mock=home&view=cooking'); await p.waitForTimeout(1300)
+const week=()=>p.locator('section[aria-label="本週菜單"]').getByText(/^約/).first().innerText()
+const line=()=>p.locator('[role=dialog] [role=status]').first().innerText()
+console.log('原本', (await week()).replace(/\s+/g,' '))
+await p.getByRole('button',{name:'依預算排菜單'}).click(); await p.waitForTimeout(400); console.log('7 天', await line()); await p.screenshot({path:'/tmp/cat/c1.png'})
+await p.getByText('3 天',{exact:true}).click(); console.log('3 天', await line()); await p.getByLabel(/天的食物預算/).fill('500'); console.log('500', await line()); await p.getByRole('button',{name:'幫我排'}).click(); await p.waitForTimeout(500); console.log('擋下', await p.getByText('已經排好的就用完預算了').count()); await p.getByRole('button',{name:'關閉'}).click()
+await p.getByRole('button',{name:'加一餐'}).first().click(); await p.waitForTimeout(400); await p.getByLabel('或直接輸入').fill('外食吃火鍋'); await p.getByLabel('整餐金額').fill('900'); await p.screenshot({path:'/tmp/cat/c2.png'}); await p.locator('[role=dialog]').getByRole('button',{name:'加入',exact:true}).click(); await p.waitForTimeout(700); console.log('加 900', (await week()).replace(/\s+/g,' '))
+await p.getByRole('button',{name:'編輯「外食」'}).click(); await p.waitForTimeout(300); await p.getByLabel(/整餐金額/).fill('450'); await p.screenshot({path:'/tmp/cat/c3.png'}); await p.getByRole('button',{name:'儲存'}).click(); await p.waitForTimeout(600); console.log('外食改 450', (await week()).replace(/\s+/g,' ')); await p.waitForTimeout(2500); await p.screenshot({path:'/tmp/cat/c4.png'})
+await p.getByRole('button',{name:'依預算排菜單'}).click(); await p.waitForTimeout(400); await p.getByText('7 天',{exact:true}).last().click(); await p.getByLabel(/天的食物預算/).fill('4000'); console.log('再看', await line()); await p.getByRole('button',{name:'幫我排'}).click(); await p.waitForTimeout(1200); console.log((await p.getByText(/天合計約/).innerText()).replace(/\s+/g,' '))
+console.log('錯誤',errs); await b.close()

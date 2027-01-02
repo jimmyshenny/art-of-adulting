@@ -7,6 +7,7 @@
 - 設定步驟：[docs/SETUP.md](docs/SETUP.md)
 - 安全檢查：[docs/SECURITY.md](docs/SECURITY.md)
 - 資料庫：[supabase/phase1.sql](supabase/phase1.sql)
+- 預覽與測試（假資料）：[tools/README.md](tools/README.md)
 
 ## 資料夾結構
 ```

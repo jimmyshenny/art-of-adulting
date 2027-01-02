@@ -1,0 +1,20 @@
+import { chromium } from '../modules.mjs'
+const b = await chromium.launch(); const errs=[]
+const p = await b.newPage({ viewport:{width:390,height:844}, deviceScaleFactor:2 }); p.on('pageerror',e=>errs.push(e.message))
+await p.addInitScript(()=>localStorage.setItem('aoa.tour.v2.u-an','done'))
+await p.goto('http://localhost:8765/?mock=home&view=cooking'); await p.waitForTimeout(1500)
+const add=async(n)=>{ await p.getByText(/再加一道|加一餐/).filter({visible:true}).nth(n).click(); await p.waitForTimeout(500) }
+const d=()=>p.locator('[role=dialog]').last()
+const box=()=>d().locator('[aria-live=polite]').innerText()
+await add(1); await d().getByRole('radio',{name:'午餐'}).or(d().getByText('午餐',{exact:true})).first().click()
+const inp=()=>d().getByLabel('或直接輸入')
+await inp().fill('外食雞腿便當'); await p.waitForTimeout(150); console.log('1', (await box()).replace(/\n/g,' ')); await inp().scrollIntoViewIfNeeded(); await p.screenshot({path:'/tmp/pr1.png'})
+await d().getByRole('button',{name:'加入',exact:true}).click(); await p.waitForTimeout(900)
+await add(1); await inp().fill('同事推薦的店'); await p.waitForTimeout(150); console.log('2', (await box()).replace(/\n/g,' '))
+await d().getByRole('button',{name:'自己填'}).click(); await p.waitForTimeout(200); for(let i=0;i<2;i++) await d().getByRole('button',{name:'蔬菜多半份'}).click(); await d().getByRole('button',{name:'飯、麵少半碗'}).click(); await p.waitForTimeout(150); console.log('3', (await box()).replace(/\n/g,' ')); await d().getByRole('button',{name:'加入',exact:true}).scrollIntoViewIfNeeded(); await p.screenshot({path:'/tmp/pr2.png'})
+await d().getByRole('button',{name:'加入',exact:true}).click(); await p.waitForTimeout(1000)
+await p.screenshot({path:'/tmp/pr3.png'})
+await add(3); await inp().fill('外食 同事推薦的店'); await p.waitForTimeout(150); console.log('4 記住', (await box()).replace(/\n/g,' ')); await p.keyboard.press('Escape'); await p.waitForTimeout(400)
+await p.getByRole('button',{name:'編輯「外食雞腿便當」'}).click(); await p.waitForTimeout(400); console.log('5 編輯', (await box()).replace(/\n/g,' ')); await d().getByRole('button',{name:'調整'}).click(); await d().getByRole('button',{name:'豆魚蛋肉多半份'}).click(); await p.waitForTimeout(150); await p.screenshot({path:'/tmp/pr4.png'}); console.log('6', (await box()).replace(/\n/g,' ')); await d().getByRole('button',{name:'儲存'}).click(); await p.waitForTimeout(900)
+await p.getByRole('button',{name:'看這天吃得夠不夠'}).nth(1).click(); await p.waitForTimeout(500); await p.screenshot({path:'/tmp/pr5.png'}); console.log('7', (await d().innerText()).replace(/\n+/g,' ').slice(0,420))
+console.log('橫向', await p.evaluate(()=>document.documentElement.scrollWidth),'錯誤',errs); await b.close()
